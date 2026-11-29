@@ -2,6 +2,8 @@
 
 [Herdr T3](https://github.com/JinJieBeWater/herdr-t3) by [JinJieBeWater](https://github.com/JinJieBeWater), a layout for [Herdr App](https://herdr.dev), with GitHub and Linear in the space panel, more for Review, and a simpler sidebar. Its README covers the layout itself; this one covers only what's different here. Files and mods keep Herdr T3's names (`herdr-t3`, `t3-*`).
 
+![Herdr T4: the Lists sidebar with Spaces over Agents, an agent at work, and a pull request in the space panel's Pull requests page](docs/user/herdr-t4.png)
+
 ## New in Herdr T4
 
 - **Pull requests** (`cmd-shift-u`): a panel page with Branch (the pull requests of the branch the tab works on) and Repo (the repository's open ones, searchable), read through your `gh` login. A pull request shows its checks, reviews and merge state, its stack, reviewers, description and comments, each section folding. Reply to a review thread, resolve or reopen it, and leave a comment. **Review** opens it in Review (Review extra, local spaces); `⋯` opens it in pulls.review, on GitHub or in Linear. No merging.
