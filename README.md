@@ -1,8 +1,10 @@
-# Herdr T3
+# Herdr T4
 
 A layout for [Herdr App](https://herdr.dev) that lets you keep many agents running and look only at the ones that need you.
 
-![Herdr T3](preview.png)
+Herdr T4 continues [Herdr T3](https://github.com/JinJieBeWater/herdr-t3) by [JinJieBeWater](https://github.com/JinJieBeWater), who built the layout and its mods. Its files and mods keep Herdr T3's names (`herdr-t3`, `t3-*`).
+
+![Herdr T4](preview.png)
 
 ## Why
 
@@ -37,7 +39,7 @@ Each in detail: [the guide](docs/user/guide.md).
 
 Requires Herdr 0.1.16 or newer.
 
-Ask your Herdr agent to add `herdr.dev/layouts/JinJieBeWater/herdr-t3`. By hand: copy `layouts/herdr-t3.json`, `layouts/herdr-t3.svg` and every `mods/t3-*` into `~/.config/herdr-app/`, and merge `keys.json` (`keys.linux.json` on Linux) into yours.
+Ask your Herdr agent to add `herdr.dev/layouts/CaoKha/herdr-t4`. By hand: copy `layouts/herdr-t3.json`, `layouts/herdr-t3.svg` and every `mods/t3-*` into `~/.config/herdr-app/`, and merge `keys.json` (`keys.linux.json` on Linux) into yours.
 
 ## Quick start
 
@@ -68,7 +70,7 @@ On Linux `cmd` is the Super key, which the desktop keeps, so the layout binds `c
 ## Update
 
 ```sh
-git clone --depth 1 https://github.com/JinJieBeWater/herdr-t3 && herdr-t3/scripts/update.sh
+git clone --depth 1 https://github.com/CaoKha/herdr-t4 && herdr-t4/scripts/update.sh
 ```
 
 It checks your configuration and required mod entry points before copying files. It updates the layout and its mods and merges `keys.json`. Your pins, actions, theme, focus ring and installed Review bar settings stay. Uninstalled extras lose their layout blocks. See [Update](docs/user/guide.md#update).
@@ -101,11 +103,8 @@ How to add them: [the extras](docs/user/extras.md).
 
 ## Credits and license
 
+The layout, its mods and extras are [Herdr T3](https://github.com/JinJieBeWater/herdr-t3)'s, by [JinJieBeWater](https://github.com/JinJieBeWater) (Apache-2.0); Herdr T4 continues it.
+
 Pull requests' stacks, its conversation and its way of reading and writing GitHub through `gh` are adapted from Branch PR in [munza/herdr-mods](https://github.com/munza/herdr-mods) (Apache-2.0, Copyright 2026 Tawsif Aqib).
 
 `t3-chrome`, `t3-spaces`, `t3-agents`, `t3-tabs`, `t3-pane`, `t3-new-menu`, `t3-picker` and the layout start from Herdr App's shipped `workspace-chrome`, `spaces`, `agents`, `tabs`, `pane`, `new-menu`, `picker` and `main`. The Catppuccin themes use the [Catppuccin](https://github.com/catppuccin/catppuccin) palette (MIT License, Copyright (c) 2021 Catppuccin); the T3 Code themes take [T3 Code](https://github.com/pingdotgg/t3code)'s default colors (MIT License, Copyright (c) 2026 T3 Tools Inc.). Icons are [Lucide](https://lucide.dev)'s (ISC License, Copyright (c) Lucide Contributors). The file trees in Files and Review and the panel labels use original [T3 Code](https://github.com/pingdotgg/t3code) (MIT) and [Pierre](https://github.com/pierrecomputer/trees) (Apache-2.0) icon shapes, colored by the active theme. Review counts characters' widths with [get-east-asian-width](https://github.com/sindresorhus/get-east-asian-width)'s table (MIT License, Copyright (c) Sindre Sorhus). Apache-2.0, as Herdr App.
-
-## More
-
-- [herdling](https://github.com/JinJieBeWater/herdling): a macOS menu bar companion for Herdr.
-- [pi-stuff](https://github.com/JinJieBeWater/pi-stuff): my Pi extensions and skills.
