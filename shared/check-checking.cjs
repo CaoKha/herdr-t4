@@ -15,7 +15,7 @@ async function check(checking) {
     theme: () => ({ background: "#000" }), settings: () => ({ theme: "test", zoom: 2 }), zoom: () => 2,
     shared: key => key === "layout" ? "herdr-t3" : undefined, layout: () => ({ titlebar: "none", traffic_lights: [16, 12] }),
     window: () => ({ platform: "macos", active: true }),
-    sidebarRail: () => undefined, toggleLeft: () => 8, BRAND_FIXED: 17, placeOf: (s) => s.folder,
+    sidebarRail: () => undefined, toggleLeft: () => 8, BRAND_FIXED: 17, placeOf: (s) => s.folder, GIT: [],
     exec: async (...args) => { effects.push(["exec", ...args]); return { code: 0, stdout: "", stderr: "" }; },
     hc: async (...args) => { effects.push(["hc", ...args]); return { code: 0, stdout: '{"machines":[]}' }; },
     readTextFile: async () => '{"titlebar":"none","traffic_lights":[16,12]}',

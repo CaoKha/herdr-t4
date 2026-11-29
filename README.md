@@ -75,7 +75,7 @@ It checks your configuration and required mod entry points before copying files.
 
 ## What it runs
 
-- `t3-spaces`: read-only `git status` / `git rev-parse` in your spaces' folders, watches those repos for changes (`watchFolder`), and `hc machine ls --json`. Clicking Connect on a rebuilt machine runs `hc machine rm` and `hc machine add`.
+- `t3-spaces`: read-only `git status` (through `env LC_ALL=C`) / `git rev-parse` in your spaces' folders, watches those repos for changes (`watchFolder`), and `hc machine ls --json`. Clicking Connect on a rebuilt machine runs `hc machine rm` and `hc machine add`.
 - `t3-tabs`: `hc get` before closing a terminal, to see whether a program is running in it. `hc label <agent> herdr.seen=<turn>` when giving back an unread done that Herdr cleared on a tab you didn't pick.
 - `t3-tabs`: `hc get` to check whether a shell is idle and eligible for **Clean up**, and which process a running one shows.
 - `t3-actions`: reads ComputerName, probes installed editors with `open -Ra`, and opens the selected directory with `open`. Its Review row uses the Review page's shared, read-only Git scope helpers asynchronously; it performs no Git writes.
