@@ -12,7 +12,7 @@ import { keycap } from "./palette.js";
 import { listPRs, prDetail, writePR, OPEN_PAGE } from "./gh.js";
 import { discoverRepo, ghProblem, githubParts } from "./github.js";
 import { ownBranchPRs, prState, rollupKind, CHECK_LOOK, checksOf, reviewersOf, REVIEW_LOOK, verdict, tallies, TONE_COLOR, stackOf, matches,
-  fetchArgs, fetchHeadShas, comparePage, conversationEntries, threadPlace, hunkTail, threadShut, checksOpenByDefault, sectionSummary } from "./model.js";
+  fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace, hunkTail, threadShut, checksOpenByDefault, sectionSummary } from "./model.js";
 import { initPictures } from "./pictures.js";
 import { codeFont, diffRowsOf } from "./code.js";
 import { inlineMenu } from "./inline-menu.js";
@@ -251,12 +251,13 @@ export default class Pulls extends View {
         .child(this.moreMenu(st, sp, pr, pages, t)));
   }
 
-  // ⋯: the PR in pulls.review (greyed with why where it can't) and on GitHub, its link copied.
+  // ⋯: the PR in pulls.review (greyed with why where it can't), on GitHub and in Linear, its link copied.
   moreMenu(st, sp, pr, pages, t) {
-    const pullsReason = this.pullsReason(st, sp, pages);
+    const pullsReason = this.pullsReason(st, sp, pages), linear = linearReview(pr.url);
     return inlineMenu(this, t, "t3-pulls-more", { label: "More", icon: icon("ellipsis"), items: [
       { label: "Open in pulls.review", icon: image(`${MOD}/icons/pulls-review.svg`).size(16), disabled: Boolean(pullsReason), hint: pullsReason, pick: (cx) => this.pullsReview(st, sp, pr, pages, cx) },
       { label: "Open on GitHub", icon: icon("external-link"), pick: (cx) => browse(st, pr.url, cx) },
+      { label: "Open in Linear", icon: icon("external-link"), disabled: !linear, hint: linear ? "" : "Linear reviews only github.com pull requests.", pick: (cx) => browse(st, linear, cx) },
       { label: "Copy link", icon: icon("link"), pick: (cx) => cx.write_to_clipboard(pr.url) }] });
   }
 

@@ -212,3 +212,5 @@ export const fetchArgs = (remote, pr) => ["fetch", "--no-tags", "--quiet", remot
 export const fetchHeadShas = (text) => String(text ?? "").split("\n").map((l) => /^([0-9a-f]{40,64})\b/.exec(l)?.[1]).filter(Boolean);
 /** Review's page for what GitHub shows of a PR: what head adds since it forked from base. */
 export const comparePage = (base, head) => `/compare/${base}...${head}`;
+/** Linear's review of a github.com PR: linear.review redirects to it in the viewer's workspace. */
+export const linearReview = (url) => /^https:\/\/github\.com\//.test(url) ? url.replace("https://github.com/", "https://linear.review/") : null;

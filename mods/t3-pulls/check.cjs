@@ -14,7 +14,7 @@ const read = (file) => fs.readFileSync(path.join(__dirname, file), "utf8");
 const m = (() => {
   const c = vm.createContext({});
   vm.runInContext(`${kit.strip(read("model.js"))}\nglobalThis.m = { ownBranchPRs, prState, checkKind, rollupKind, checksOf,
-    reviewersOf, verdict, tallies, stackOf, matches, fetchArgs, fetchHeadShas, comparePage, conversationEntries, threadPlace,
+    reviewersOf, verdict, tallies, stackOf, matches, fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace,
     hunkTail, threadShut, checksOpenByDefault, sectionSummary };`, c);
   return c.m;
 })();
@@ -85,6 +85,8 @@ function handoff() {
   same(json(m.fetchHeadShas(`${HEAD_SHA}\t\t'refs/pull/7/head' of github.com:org/app\n${BASE_SHA}\tnot-for-merge\tbranch 'main' of github.com:org/app\n`)), [HEAD_SHA, BASE_SHA],
     "FETCH_HEAD in the order the fetch asked");
   assert.equal(m.comparePage("b1", "h1"), "/compare/b1...h1", "three dots: what GitHub shows of a PR");
+  assert.equal(m.linearReview("https://github.com/org/app/pull/7"), "https://linear.review/org/app/pull/7", "Linear's redirect to its review of a PR");
+  assert.equal(m.linearReview("https://github.example.com/org/app/pull/7"), null, "Linear reviews github.com PRs only");
 }
 
 const HEAD_SHA = "a".repeat(40), BASE_SHA = "b".repeat(40);
@@ -351,21 +353,26 @@ async function reviewHandoff() {
   assert.equal(p.sh.review, undefined);
   assert.ok(strings(find(root, "t3-pulls-action-error")).some((s) => s.includes("couldn't find remote ref")));
 
-  // ⋯: pulls.review (the fork's daemon, from the clone), GitHub, the link copied.
+  // ⋯: pulls.review (the fork's daemon, from the clone), GitHub, Linear, the link copied.
   const press = (id) => { const n = find(root, id); n.handlers["on_mouse_down:left"]({ bounds: { x: 0, y: 0, width: 24, height: 24 } }, p.cx); n.handlers.on_click({}, p.cx); };
   assert.equal(find(root, "t3-pulls-actions"), null, "no row of its own above the title");
   assert.ok(find(root, "t3-pulls-refresh") && find(root, "t3-pulls-review") && find(root, "t3-pulls-more"), "one header row: Refresh, Review, ⋯");
   press("t3-pulls-more");
   root = (await p.draw()).root;
-  same(["t3-pulls-more-item-0", "t3-pulls-more-item-1", "t3-pulls-more-item-2"].map((id) => strings(find(root, id)).find((x) => /^(Open|Copy)/.test(x))),
-    ["Open in pulls.review", "Open on GitHub", "Copy link"]);
+  same([0, 1, 2, 3].map((i) => strings(find(root, `t3-pulls-more-item-${i}`)).find((x) => /^(Open|Copy)/.test(x))),
+    ["Open in pulls.review", "Open on GitHub", "Open in Linear", "Copy link"]);
   find(root, "t3-pulls-more-item-0").handlers.on_click({}, p.cx); await p.settle();
   const jin = p.w.ran.find((r) => r.cmd === "jin.review");
   same([jin.args, jin.cwd, p.view.menu], [["-d", "org/app#7"], "/r", null]);
   root = (await p.draw()).root;
   press("t3-pulls-more");
   root = (await p.draw()).root;
-  find(root, "t3-pulls-more-item-2").handlers.on_click({}, p.cx);
+  find(root, "t3-pulls-more-item-2").handlers.on_click({}, p.cx); await p.settle();
+  same(p.w.ran.at(-1).args, ["https://linear.review/org/app/pull/7"], "Open in Linear");
+  root = (await p.draw()).root;
+  press("t3-pulls-more");
+  root = (await p.draw()).root;
+  find(root, "t3-pulls-more-item-3").handlers.on_click({}, p.cx);
   assert.equal(p.w.clipboard, "https://github.com/org/app/pull/7", "Copy link");
   root = (await p.draw()).root;
   press("t3-pulls-more");
