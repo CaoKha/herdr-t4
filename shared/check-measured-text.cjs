@@ -2,8 +2,8 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
 const kit = require("./check-kit.js"), element = kit.elements(), { find } = kit;
 let zoom = 1, notices = 0;
 const cx = { notify() { notices++; } }, view = {}, tips = [];
-const c = vm.createContext({ ui: (n) => n, div: element, zoom: () => zoom, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
-  tip: (_v, _t, id, label, trigger, options) => { tips.push({ id, label, options }); return trigger; }, tipCard: (_t, id) => element().id(id), FADE: {} });
+const c = vm.createContext({ ui: (n) => n, div: element, zoom: () => zoom,
+  tip: (_v, _t, id, label, trigger, options) => { tips.push({ id, label, options }); return trigger; } });
 vm.runInContext(kit.strip(fs.readFileSync(__dirname + '/measured-text.js', 'utf8')), c);
 let node = c.nameText(view, 'title', 'iiii', { size: 14, weight: 'medium' });
 assert.equal(c.isTextCut(view, 'title'), false, 'unmeasured names read as whole');
@@ -37,18 +37,4 @@ c.measuredTooltip(view, {}, 'title', 'Run WWWW', element());
 assert.equal(tips.length, before, 'whole names have no tooltip');
 c.measuredTooltip(view, {}, 'title', 'Run WWWW', element(), { shown: false });
 assert.equal(tips.length, before + 1, 'collapsed controls retain their tooltip');
-const events = [], trigger = element().on_click(() => events.push('click'));
-view.details = 'title'; view.detailsIn = true;
-let named = c.named(view, { chrome: '#111', foreground: '#fff', border: '#333' }, 'title', 'WWWW', trigger, {
-  at: 24, onHover: (on, cut) => events.push([on, cut]), onMove: e => events.push(e),
-});
-named.handlers.on_hover(true, cx); named.handlers.on_mouse_move('move'); named.handlers.on_click();
-assert.deepEqual(events, [[true, false], 'move', 'click'], 'named adds measured hover without replacing caller events');
-assert.equal(find(named, 'details-title').style.left, 15, 'the custom Popup keeps its name-aligned anchor');
-assert.equal(find(named, 'details-card-title').style.opacity, 1);
-view.detailsIn = false;
-named = c.named(view, {}, 'title', 'WWWW', element(), { shown: false, onHover: (on, cut) => events.push([on, cut]) });
-named.handlers.on_hover(true, cx);
-assert.deepEqual(events.at(-1), [true, true]);
-assert.equal(find(named, 'details-card-title').style.top, -4, 'the existing leaving transition survives');
 console.log('ok: measured names use actual text/container widths, zoom, unchanged-size guards and conditional tips');

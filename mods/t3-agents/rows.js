@@ -130,7 +130,7 @@ export function agentEntries(view, t, { list, all, shown, ps, sp, now, byPriorit
       }), radiusOf("micro")));
   };
 
-  // A row's detail is what the agent is on, as the inbox, tabs and pane headers name it.
+  // A row's detail is what the agent is on, as tabs and pane headers name it.
   const label = namer({ terminals: all, spaces: sp });
   const detail = new Map(list.map(a => [a.address, /^\d+$/.test(label(a)) ? null : label(a)]));
   const seen = {};
@@ -139,7 +139,7 @@ export function agentEntries(view, t, { list, all, shown, ps, sp, now, byPriorit
     if (detail.get(a.address) == null && seen[`${a.space_name}\u0000`] > 1) detail.set(a.address, label(a));
   }
 
-  // A row's details, as t3-inbox's and T3's thread card: on the row's right from its top. A control lit in the row speaks for itself instead.
+  // A row's details, as T3's thread card: on the row's right from its top. A control lit in the row speaks for itself instead.
   // `key`: a sub-agent with a pane is also listed on its own, and each of its rows goes by itself.
   const details = (a, name, key = a.address) => {
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
@@ -173,7 +173,6 @@ export function agentEntries(view, t, { list, all, shown, ps, sp, now, byPriorit
           // The row's about to move from under the pointer.
           view.hovered = view.hot = null;
           detailsFor(view, null, cx);
-          // A pin ends a snooze, in pins.js: here the Inbox may not have started yet.
           if (isPinned) run(`t3-tabs.unpin:${a.address}`);
           else pin(a.address);
           cx.notify();
@@ -243,7 +242,7 @@ export function agentEntries(view, t, { list, all, shown, ps, sp, now, byPriorit
     // As T3's section chevron; -2: its middle 22px from the sidebar's edge, under the headings' last button.
     return div().flex_none().mr(-2).text_color(color).child(foldArrow("t3-agents", ghost ? null : `chevron-${g.id}`, open, 12, color));
   };
-  // Drawn as Inbox's shelves, T3's: a dim label, then at the far edge the count and the chevron, an indicator that lights with its row.
+  // Drawn as T3's shelves: a dim label, then at the far edge the count and the chevron, an indicator that lights with its row.
   const shelf = (g, open, ghost) => {
     const base = h_flex()
       .mx(2).px(8)

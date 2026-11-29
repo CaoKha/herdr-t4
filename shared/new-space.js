@@ -1,4 +1,4 @@
-// New space's machine choice, shared by the menu footer and the Inbox and Spaces buttons.
+// New space's machine choice, shared by the menu footer and the Spaces buttons.
 import { machines, spaces, openOverlay, run } from "herdr";
 import { closedKey } from "./store.js";
 

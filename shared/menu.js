@@ -6,8 +6,8 @@ import { ui } from "./layout-settings.js";
 // `kind` and `target` are t3-menu's props: which thing, not what it offers; the menu reads that from the thing itself.
 // The press stops here: it doesn't select, switch or take the keyboard, and the row's hover light goes. A row with a
 // details card takes it down first (detailsFor), as the menu would cover it.
-export function openMenu(view, kind, target, cx, mod = "t3-menu") {
+export function openMenu(view, kind, target, cx) {
   cx.stop_propagation();
   if (view) view.hot = null;
-  openOverlay({ mod, kind: "popup", width: 220, height: ui(260), props: { tab: kind, target } });
+  openOverlay({ mod: "t3-menu", kind: "popup", width: 220, height: ui(260), props: { tab: kind, target } });
 }

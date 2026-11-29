@@ -1,5 +1,5 @@
 #!/bin/sh
-# The market covers: `poster.sh <layout|inbox|actions|review> [out.png]` sets a scene's shot (`stage.sh scene …`) in poster.html
+# The market covers: `poster.sh <layout|actions|review> [out.png]` sets a scene's shot (`stage.sh scene …`) in poster.html
 # and renders it at 2400x1500, the gallery's 16:10. Default out: $D/poster-<name>.png.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)

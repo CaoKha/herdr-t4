@@ -190,7 +190,7 @@ delete state["t3-tabs.compact"];
   overlays.length = 0; calls.length = 0;
   key("enter");
   assert.equal(overlays.length + calls.length, 0, "so Enter runs nothing");
-  // The pointer lights the row it's on, and leaving it puts the light out, as the Snooze menu's.
+  // The pointer lights the row it's on, and leaving it puts the light out.
   fire(find(menu.render(), "action-a1"), "on_hover", true, cx);
   assert.ok(selected(menu));
   fire(find(menu.render(), "action-a1"), "on_hover", false, cx);
@@ -218,10 +218,9 @@ delete state["t3-tabs.compact"];
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(plain(state["t3-actions.actions"].list.map((a) => a.id)), ["a2"]);
 
-  // Clean up, as Inbox: Settled and Idle shells shelves folded to their counts, then a Left behind shelf of cards; quiet until hovered, the reason last.
+  // Clean up: an Idle shells shelf folded to its count, then a Left behind shelf of cards; quiet until hovered, the reason last.
   {
     const panesWere = env.panes, spacesWere = env.spaces, agentsWere = env.agents, termsWere = env.terminals;
-    const piProg = { key: "pi", name: "Pi", agent: true, tint: true, icon: "icons/pi.svg" };
     let live = [
       { pane: "p-agent", tab: "t-h1", terminal: "t-ag" },
       { pane: "p-dev", tab: "t-h2", terminal: "t-dev" },
@@ -229,7 +228,7 @@ delete state["t3-tabs.compact"];
       { pane: "p-sh", tab: "t-a", terminal: "t-sh" },
     ];
     let liveAgents = [{ address: "t-ag", status: "idle", tab: "t-h1" }];
-    let liveTerms = [{ address: "t-ag", state: "live", status: "idle", turn: 2, labels: { settled: "1:2" } }];
+    let liveTerms = [{ address: "t-ag", state: "live", status: "idle", turn: 2, labels: {} }];
     env.panes = () => live;
     env.agents = () => liveAgents;
     env.terminals = () => liveTerms;
@@ -239,9 +238,6 @@ delete state["t3-tabs.compact"];
       { id: "s-a", name: "api", tabs: [{ id: "t-a" }] },
     ];
     const open = (p) => load({ actions: "clean-up", overlay: "cu-main", command: { name: "t3-tabs.cleanup-now:1" },
-      settled: [
-        { pane: "p-agent", terminal: "t-ag", name: "Notarize release build", space: "herdling", spaceId: "s-h", machine: null, program: piProg },
-      ],
       shells: [
         { pane: "p-zsh", terminal: "t-z", name: "zsh", space: "pulls.review", spaceId: "s-p", machine: null, program: null },
       ],
@@ -256,99 +252,61 @@ delete state["t3-tabs.compact"];
     let tree = view.render();
     assert.ok(strings(tree).includes("Clean up"), "the title is the act; counts are the shelves'");
     assert.ok(!strings(tree).some((w) => /idle terminals?\?/.test(w)), "no title repeating the shelf");
-    const settledShelf = find(tree, "clean-up-settled");
     const shellsShelf = find(tree, "clean-up-shells");
-    assert.ok(["Settled", "1"].every((w) => strings(settledShelf).includes(w)), "Settled shelf with count");
     assert.ok(["Idle shells", "1", "closes pulls.review"].every((w) => strings(shellsShelf).includes(w)), "Idle shells shelf, its count and the spaces it closes");
-    assert.equal(find(tree, "clean-up-settled-p-agent"), null, "Settled folded until opened");
     assert.equal(find(tree, "clean-up-shell-p-zsh"), null, "Idle shells folded until opened");
-    // Both shelves non-empty: per-shelf Close buttons shown in one 54px column, footer says "Close all 2".
-    const closeSettledBtn = find(tree, "clean-up-close-settled");
-    const closeShellsBtn = find(tree, "clean-up-close-shells");
-    assert.ok(closeSettledBtn && strings(closeSettledBtn).includes("Close"), "per-shelf Close on Settled when both shelves exist");
-    assert.equal(closeSettledBtn.style.accessibility_label, "Close 1 settled agent");
-    assert.equal(closeSettledBtn.style.w, 54, "Settled shelf Close uses fixed 54px width");
-    assert.ok(closeShellsBtn && strings(closeShellsBtn).includes("Close"), "per-shelf Close on Idle shells when both shelves exist");
-    assert.equal(closeShellsBtn.style.accessibility_label, "Close 1 idle shell");
-    assert.equal(closeShellsBtn.style.w, 54, "Idle shells shelf Close uses fixed 54px width");
-    assert.ok(strings(find(tree, "clean-up-yes")).includes("Close all 2"), "footer says Close all when both shelves exist");
-    // Both per-shelf Close buttons run immediately on first click without closing Clean up or toggling fold.
+    assert.equal(find(tree, "clean-up-close-shells"), null, "the footer's Close is the shelf's: no second one on it");
+    assert.ok(strings(find(tree, "clean-up-yes")).includes("Close 1"), "footer says Close <n>");
     let ran = calls.length;
-    let stopped = 0;
-    const stopCx = { ...cx, stop_propagation: () => { stopped++; } };
-    fire(closeSettledBtn, "on_click", {}, stopCx);
-    assert.equal(view.armed, undefined, "Clean up has no arming state");
-    assert.deepEqual(calls.slice(ran), [["t3-tabs.cleanup-now:1:settled", {}]], "first click on Settled shelf Close runs scoped command immediately");
-    assert.equal(closedOverlays.length, 0, "Settled shelf Close keeps Clean up open");
-    assert.equal(stopped, 1, "Settled shelf Close stops propagation on click");
-    assert.deepEqual([view.openSettled, view.openShells], [false, false], "Settled shelf Close does not toggle shelf fold");
-    ran = calls.length;
-    fire(find(view.render(), "clean-up-close-shells"), "on_click", {}, stopCx);
-    assert.deepEqual(calls.slice(ran), [["t3-tabs.cleanup-now:1:shells", {}]], "Idle shells shelf Close runs immediately on first click");
-    assert.equal(closedOverlays.length, 0, "Idle shells shelf Close keeps Clean up open");
-    assert.deepEqual([view.openSettled, view.openShells], [false, false], "per-shelf Close does not toggle shelf fold");
+    const stopCx = { ...cx, stop_propagation: () => {} };
 
-    // Expand both shelves and inspect slim rows: fixed columns [mark, icon, name, meta, Close] never shift on hover.
+    // Expand the shelf and inspect a slim row: fixed columns [mark, icon, name, meta, Close] never shift on hover.
     const shapeOf = (el) => el.items.map((n) => (typeof n === "string" ? "text" : `${n.kind}:${n.key ?? ""}`));
-    fire(settledShelf, "on_click", {}, cx);
     fire(shellsShelf, "on_click", {}, cx);
     tree = view.render();
-    const settledRow = find(tree, "clean-up-settled-p-agent");
     const shellRow = find(tree, "clean-up-shell-p-zsh");
-    assert.ok(["Notarize release build", "herdling", "Close"].every((w) => strings(settledRow).includes(w)), "opened settled row shows name, space and Close at rest");
-    assert.equal(settledRow.items[0].items[0].kind, "mark", "column 1 is space mark");
-    assert.ok(settledRow.items[1].items.some((c) => c?.kind === "svg" && c.source === "icons/pi.svg"), "column 2 is agent program icon right after space mark");
-    assert.deepEqual(strings(settledRow.items[2]), ["Notarize release build"], "column 3 is pane name");
-    assert.deepEqual(strings(settledRow.items[3]), ["herdling"], "column 4 is space metadata");
-    assert.equal(settledRow.items[4].key, "clean-up-close-pane-p-agent", "column 5 is always-visible Close button");
-    assert.equal(settledRow.items[4].style.accessibility_label, "Close Notarize release build");
-    assert.equal(settledRow.items[4].style.text_color, theme.dim, "row Close is quiet dim at rest");
-    assert.equal(settledRow.items[4].style.w, 54, "Settled row Close uses fixed 54px width");
     assert.ok(["zsh", "pulls.review", "Close"].every((w) => strings(shellRow).includes(w)), "opened shell row shows name, space and Close at rest");
-    assert.ok(shellRow.items[1].items.some((c) => c?.kind === "svg" && c.source === "mods/t3-actions/icons/terminal.svg"), "shell row column 2 is terminal icon");
-    assert.equal(shellRow.items[4].key, "clean-up-close-pane-p-zsh", "shell row column 5 is always-visible Close button");
-    assert.equal(shellRow.items[4].style.w, 54, "Idle shells row Close uses fixed 54px width");
+    assert.equal(shellRow.items[0].items[0].kind, "mark", "column 1 is space mark");
+    assert.ok(shellRow.items[1].items.some((c) => c?.kind === "svg" && c.source === "mods/t3-actions/icons/terminal.svg"), "column 2 is terminal icon");
+    assert.deepEqual(strings(shellRow.items[2]), ["zsh"], "column 3 is pane name");
+    assert.deepEqual(strings(shellRow.items[3]), ["pulls.review"], "column 4 is space metadata");
+    assert.equal(shellRow.items[4].key, "clean-up-close-pane-p-zsh", "column 5 is always-visible Close button");
+    assert.equal(shellRow.items[4].style.accessibility_label, "Close zsh");
+    assert.equal(shellRow.items[4].style.text_color, theme.dim, "row Close is quiet dim at rest");
+    assert.equal(shellRow.items[4].style.w, 54, "row Close uses fixed 54px width");
 
-    // Per-row hover keeps identical child structure (zero reflow) and tracks overRow separately from hot; every row Close and Ctrl+D executes immediately.
-    const restRowShape = shapeOf(settledRow);
-    const restRowStrings = strings(settledRow);
-    assert.equal(settledRow.style.bg, undefined, "row has no fill at rest");
-    fire(settledRow, "on_hover", true, cx);
+    // Per-row hover keeps identical child structure (zero reflow) and tracks overRow separately from hot; row Close and Ctrl+D execute immediately.
+    const restRowShape = shapeOf(shellRow);
+    const restRowStrings = strings(shellRow);
+    assert.equal(shellRow.style.bg, undefined, "row has no fill at rest");
+    fire(shellRow, "on_hover", true, cx);
     tree = view.render();
-    const litSettledRow = find(tree, "clean-up-settled-p-agent");
-    const rowCloseBtn = find(tree, "clean-up-close-pane-p-agent");
-    assert.equal(litSettledRow.style.bg, theme.foreground + "12", "hover lights row fill");
-    assert.deepEqual(shapeOf(litSettledRow), restRowShape, "hovering row never adds, removes or reorders children");
-    assert.deepEqual(strings(litSettledRow), restRowStrings, "hovering row keeps space metadata visible alongside Close");
+    const litRow = find(tree, "clean-up-shell-p-zsh");
+    const rowCloseBtn = find(tree, "clean-up-close-pane-p-zsh");
+    assert.equal(litRow.style.bg, theme.foreground + "12", "hover lights row fill");
+    assert.deepEqual(shapeOf(litRow), restRowShape, "hovering row never adds, removes or reorders children");
+    assert.deepEqual(strings(litRow), restRowStrings, "hovering row keeps space metadata visible alongside Close");
     assert.equal(rowCloseBtn.style.text_color, theme.dim, "row hover alone keeps Close dim");
     fire(rowCloseBtn, "on_hover", true, cx);
     tree = view.render();
-    assert.equal(view.hot, "clean-up-close-pane-p-agent");
-    assert.equal(find(tree, "clean-up-close-pane-p-agent").style.text_color, theme.foreground, "hovering Close brightens it");
-    assert.deepEqual(shapeOf(find(tree, "clean-up-settled-p-agent")), restRowShape, "hovering Close never changes row structure");
+    assert.equal(view.hot, "clean-up-close-pane-p-zsh");
+    assert.equal(find(tree, "clean-up-close-pane-p-zsh").style.text_color, theme.foreground, "hovering Close brightens it");
+    assert.deepEqual(shapeOf(find(tree, "clean-up-shell-p-zsh")), restRowShape, "hovering Close never changes row structure");
     fire(rowCloseBtn, "on_hover", false, cx);
     tree = view.render();
     assert.equal(view.hot, null, "leaving Close clears button hot");
-    assert.equal(find(tree, "clean-up-settled-p-agent").style.bg, theme.foreground + "12", "row stays lit while pointer is still on row");
-    assert.equal(find(tree, "clean-up-close-pane-p-agent").style.text_color, theme.dim, "leaving Close dims it back");
+    assert.equal(find(tree, "clean-up-shell-p-zsh").style.bg, theme.foreground + "12", "row stays lit while pointer is still on row");
+    assert.equal(find(tree, "clean-up-close-pane-p-zsh").style.text_color, theme.dim, "leaving Close dims it back");
     ran = calls.length;
-    fire(find(tree, "clean-up-close-pane-p-agent"), "on_click", {}, stopCx);
-    assert.deepEqual(calls.slice(ran), [["t3-tabs.cleanup-now:1:pane:p-agent", {}]], "first click on Settled row Close runs single-pane cleanup immediately");
+    fire(find(tree, "clean-up-close-pane-p-zsh"), "on_click", {}, stopCx);
+    assert.equal(view.armed, undefined, "Clean up has no arming state");
+    assert.deepEqual(calls.slice(ran), [["t3-tabs.cleanup-now:1:pane:p-zsh", {}]], "first click on row Close runs single-pane cleanup immediately");
     assert.equal(closedOverlays.length, 0, "row Close keeps Clean up open");
-    ran = calls.length;
-    fire(find(view.render(), "clean-up-close-pane-p-zsh"), "on_click", {}, stopCx);
-    assert.deepEqual(calls.slice(ran), [["t3-tabs.cleanup-now:1:pane:p-zsh", {}]], "Idle shells row Close runs immediately on first click");
-    // Ctrl+D on lit Settled or Idle shells row closes immediately on first press.
-    tree = view.render();
-    ran = calls.length;
-    fire(find(tree, "action-clean-up"), "on_key_down", { key: "d", modifiers: { control: true } }, cx);
-    assert.deepEqual(calls.slice(ran), [["t3-tabs.cleanup-now:1:pane:p-agent", {}]], "first Ctrl+D closes lit Settled row immediately");
-    fire(find(view.render(), "clean-up-settled-p-agent"), "on_hover", false, cx);
-    fire(find(view.render(), "clean-up-shell-p-zsh"), "on_hover", true, cx);
+    // Ctrl+D on the lit row closes immediately on first press.
     ran = calls.length;
     fire(find(view.render(), "action-clean-up"), "on_key_down", { key: "d", modifiers: { control: true } }, cx);
-    assert.deepEqual(calls.slice(ran), [["t3-tabs.cleanup-now:1:pane:p-zsh", {}]], "Ctrl+D closes lit Idle shells row immediately");
-    // Folding a shelf prevents Ctrl+D from targeting a hidden row.
+    assert.deepEqual(calls.slice(ran), [["t3-tabs.cleanup-now:1:pane:p-zsh", {}]], "Ctrl+D closes the lit row immediately");
+    // Folding the shelf prevents Ctrl+D from targeting a hidden row.
     fire(find(view.render(), "clean-up-shells"), "on_click", {}, cx);
     ran = calls.length;
     fire(find(view.render(), "action-clean-up"), "on_key_down", { key: "d", modifiers: { control: true } }, cx);
@@ -399,46 +357,11 @@ delete state["t3-tabs.compact"];
     view.hot = null;
     fire(find(view.render(), "action-clean-up"), "on_key_down", { key: "d", modifiers: { control: true } }, cx);
     assert.deepEqual(calls.slice(ran), [["t3-tabs.stop-pane:p-dev", {}]], "first Ctrl+D stops the lit card, and only that");
-    // Counts follow what's live: Dev server gone, herdling goes whole on Settled; zsh gone -> only Settled remains, its shelf Close stays, footer says "Close 1".
-    live = live.filter((x) => x.pane !== "p-dev");
-    tree = view.render();
-    assert.ok(strings(find(tree, "clean-up-settled")).includes("closes herdling"), "a space emptied since it opened closes on its shelf");
-    assert.ok(!strings(find(tree, "clean-up-note")).some((w) => w.startsWith("Closes ")), "note doesn't repeat spaces already named on individual shelves");
+    // Counts follow what's live: zsh gone -> the empty Idle shells shelf goes, the footer offers no Close.
     live = live.filter((x) => x.pane !== "p-zsh");
     tree = view.render();
     assert.equal(find(tree, "clean-up-shells"), null, "empty Idle shells shelf disappears");
-    assert.ok(find(tree, "clean-up-close-settled"), "Settled shelf Close stays present even when only Settled remains");
-    assert.ok(["1", "closes herdling", "Close"].every((w) => strings(find(tree, "clean-up-settled")).includes(w)), "the count, closes note and Close button stay on the remaining shelf");
-    assert.ok(strings(find(tree, "clean-up-yes")).includes("Close 1"), "single shelf uses Close <n> instead of Close all <n>");
-
-    // Combined closing-spaces summary: when a space holds both a settled agent and an idle shell, only closing both empties it -> named in clean-up-note.
-    {
-      const savedPanes = env.panes, savedSpaces = env.spaces;
-      env.panes = () => [
-        { pane: "p-agent", tab: "t-m1", terminal: "t-ag" },
-        { pane: "p-zsh", tab: "t-m2", terminal: "t-z" },
-        { pane: "p-only-sh", tab: "t-o1", terminal: "t-osh" },
-      ];
-      env.spaces = () => [
-        { id: "s-mix", name: "mixed", tabs: [{ id: "t-m1" }, { id: "t-m2" }] },
-        { id: "s-only", name: "shells-only", tabs: [{ id: "t-o1" }] },
-      ];
-      const mixView = open({
-        settled: [{ pane: "p-agent", terminal: "t-ag", name: "Agent", space: "mixed", spaceId: "s-mix", machine: null, program: piProg }],
-        shells: [
-          { pane: "p-zsh", terminal: "t-z", name: "zsh", space: "mixed", spaceId: "s-mix", machine: null, program: null },
-          { pane: "p-only-sh", terminal: "t-osh", name: "zsh", space: "shells-only", spaceId: "s-only", machine: null, program: null },
-        ],
-        cards: [],
-      });
-      const mixTree = mixView.render();
-      assert.ok(!strings(find(mixTree, "clean-up-settled")).some((w) => w.startsWith("closes")), "Settled alone doesn't empty mixed");
-      assert.ok(strings(find(mixTree, "clean-up-shells")).includes("closes shells-only"), "Idle shells alone empties shells-only");
-      assert.equal(find(mixTree, "clean-up-close-shells").style.accessibility_label, "Close 2 idle shells");
-      assert.ok(strings(find(mixTree, "clean-up-note")).includes("Closes mixed and shells-only. Skips the tab you're on, and programs in the space you're in."),
-        "combined closing spaces appear in clean-up-note when closing both empties additional spaces");
-      env.panes = savedPanes; env.spaces = savedSpaces;
-    }
+    assert.equal(find(tree, "clean-up-yes"), null, "nothing left to close: no Close");
 
     live = [
       { pane: "p-agent", tab: "t-h1", terminal: "t-ag" },
@@ -449,28 +372,28 @@ delete state["t3-tabs.compact"];
     tree = view.render();
     ran = calls.length;
     fire(find(tree, "clean-up-card-p-dev"), "on_click", {}, cx);
-    fire(find(tree, "clean-up-settled-p-agent"), "on_click", {}, cx);
-    assert.deepEqual(calls.slice(ran), [["t3-tabs.go-pane:p-dev", {}], ["t3-tabs.go-pane:p-agent", {}]], "a card or row goes there");
+    fire(find(view.render(), "clean-up-shell-p-zsh"), "on_click", {}, cx);
+    assert.deepEqual(calls.slice(ran), [["t3-tabs.go-pane:p-dev", {}], ["t3-tabs.go-pane:p-zsh", {}]], "a card or row goes there");
     const note = find(tree, "clean-up-note");
     assert.ok(strings(note).includes("Skips the tab you're on, and programs in the space you're in."), "both scopes, last");
     assert.equal(note.style.px, 24, "a line of its own, level with the title, not squeezed beside the buttons");
     assert.ok(!strings(find(tree, "clean-up-footer")).some((w) => w.startsWith("Skips")), "the footer holds only the buttons, as T3's alert");
     const yes = find(tree, "clean-up-yes");
-    assert.ok(strings(yes).includes("Close all 2"));
+    assert.ok(strings(yes).includes("Close 1"));
     ran = calls.length;
     closedOverlays.length = 0;
     fire(yes, "on_click", {}, cx);
     fire(find(tree, "action-clean-up"), "on_key_down", { key: "escape" }, cx);
-    assert.deepEqual(closedOverlays, ["cu-main", "cu-main"], "Close all and Esc close the dialog immediately");
+    assert.deepEqual(closedOverlays, ["cu-main", "cu-main"], "Close and Esc close the dialog immediately");
     fire(find(tree, "action-clean-up"), "on_key_down", { key: "enter" }, cx);
-    assert.deepEqual(calls.slice(ran), [["t3-tabs.cleanup-now:1", {}], ["t3-tabs.cleanup-now:1", {}]], "Close all and Enter empty it; Esc doesn't");
-    // Only programs left behind: neither Settled nor Idle shells shelf, nothing to empty, the cards still there.
-    tree = open({ settled: [], shells: [], command: null }).render();
-    assert.deepEqual([find(tree, "clean-up-settled"), find(tree, "clean-up-shells"), find(tree, "clean-up-yes")], [null, null, null]);
+    assert.deepEqual(calls.slice(ran), [["t3-tabs.cleanup-now:1", {}], ["t3-tabs.cleanup-now:1", {}]], "Close and Enter empty it; Esc doesn't");
+    // Only programs left behind: no Idle shells shelf, nothing to empty, the cards still there.
+    tree = open({ shells: [], command: null }).render();
+    assert.deepEqual([find(tree, "clean-up-shells"), find(tree, "clean-up-yes")], [null, null]);
     assert.ok(strings(find(tree, "clean-up-no")).includes("Done"));
     assert.ok(find(tree, "clean-up-card-p-dev"));
 
-    // Live-filter settled & shell rows: newly focused tab, unsettled agent, busy sub-agent, exited agent, or replaced terminal drop immediately.
+    // Live-filter shell rows: a newly focused tab, a shell turned agent, a busy sub-agent or a replaced terminal drops it immediately.
     {
       const focusedWere = env.focused;
       let focusNow = { tab: "b" };
@@ -480,19 +403,18 @@ delete state["t3-tabs.compact"];
         { pane: "p-dev", tab: "t-h2", terminal: "t-dev" },
       ];
       let ags = [{ address: "t-ag", status: "idle", tab: "t-h1" }];
-      let terms = [{ address: "t-ag", state: "live", status: "idle", turn: 2, labels: { settled: "1:2" } }];
+      let terms = [{ address: "t-ag", state: "live", status: "idle", turn: 2, labels: {} }];
       env.panes = () => livePanes;
       env.agents = () => ags;
       env.terminals = () => terms;
       env.focused = () => focusNow;
       const v = open({
         overlay: "cu-live",
-        settled: [{ pane: "p-agent", terminal: "t-ag", name: "Notarize", space: "herdling", spaceId: "s-h", machine: null, program: piProg }],
         shells: [{ pane: "p-zsh", terminal: "t-z", name: "zsh", space: "pulls.review", spaceId: "s-p", machine: "vps", program: null }],
         cards: [{ pane: "p-dev", name: "Dev server", space: "herdling", spaceId: "s-h", machine: null, process: "node", program: null }],
       });
       let tr = v.render(cx);
-      assert.ok(strings(find(tr, "clean-up-settled")).includes("1") && strings(find(tr, "clean-up-shells")).includes("1"), "both shelves live while settled and unfocused");
+      assert.ok(strings(find(tr, "clean-up-shells")).includes("1"), "the shelf is live while its shell is unfocused");
       // Shelf head right-side note truncates right-aligned instead of overflowing with flex_none.
       const shellsItems = find(tr, "clean-up-shells").items;
       const side = shellsItems.find((el) => el?.items?.includes?.("closes pulls.review"));
@@ -508,34 +430,27 @@ delete state["t3-tabs.compact"];
       assert.equal(meta.style.max_w, 180, "shell row metadata capped so space cannot crush name");
       assert.ok(meta.items.some((el) => el?.kind === "svg" && el.source === "mods/t3-actions/icons/server.svg"), "shell row draws server.svg for remote machine");
       assert.deepEqual([meta.items[0].style.min_w, Boolean(meta.items[0].style.truncate)], [0, true], "shell row space truncates");
-      // Settled agent becomes working -> dropped from Settled immediately; Idle shells keeps its shelf Close button.
-      ags = [{ address: "t-ag", status: "working", tab: "t-h1" }];
+      // The shell now runs an agent -> dropped.
+      ags = [{ address: "t-z", status: "working", tab: "t-p" }];
       tr = v.render(cx);
-      assert.equal(find(tr, "clean-up-settled"), null, "unsettled agent drops from Settled");
-      assert.ok(find(tr, "clean-up-close-shells"), "Idle shells shelf Close stays present even when only Idle shells remains");
-      assert.ok(strings(find(tr, "clean-up-yes")).includes("Close 1"), "footer falls back to Close 1");
-      // Agent back to settled, but its sub-agent becomes blocked -> still dropped.
-      ags = [{ address: "t-ag", status: "idle", tab: "t-h1" }];
-      terms = [
-        { address: "t-ag", state: "live", status: "idle", turn: 2, labels: { settled: "1:2" } },
-        { address: "t-kid", parent: "t-ag", state: "live", status: "blocked" },
-      ];
-      tr = v.render(cx);
-      assert.equal(find(tr, "clean-up-settled"), null, "agent with busy sub-agent drops from Settled");
-      // Agent removed from agents() -> dropped from Settled.
+      assert.equal(find(tr, "clean-up-shells"), null, "a shell turned agent drops from Idle shells");
+      // It started a busy sub-agent -> dropped.
       ags = [];
-      terms = [{ address: "t-ag", state: "live", status: "idle", turn: 2, labels: { settled: "1:2" } }];
+      terms = [{ address: "t-kid", parent: "t-z", state: "live", status: "blocked" }];
       tr = v.render(cx);
-      assert.equal(find(tr, "clean-up-settled"), null, "agent no longer in agents() drops from Settled");
-      // Restore agent; shell's tab becomes focused -> shell drops from Idle shells.
-      ags = [{ address: "t-ag", status: "idle", tab: "t-h1" }];
+      assert.equal(find(tr, "clean-up-shells"), null, "a shell with a busy sub-agent drops from Idle shells");
+      // Back to idle; its tab becomes focused -> dropped.
+      terms = [];
+      tr = v.render(cx);
+      assert.ok(find(tr, "clean-up-shells"), "back to idle, the shell is back");
       focusNow = { tab: "t-p" };
       tr = v.render(cx);
-      assert.ok(find(tr, "clean-up-settled") && !find(tr, "clean-up-shells"), "focused shell tab drops from Idle shells");
-      // Terminal replaced in pane -> drops from Settled too.
-      livePanes = [{ pane: "p-agent", tab: "t-h1", terminal: "t-new" }, { pane: "p-dev", tab: "t-h2", terminal: "t-dev" }];
+      assert.equal(find(tr, "clean-up-shells"), null, "focused shell tab drops from Idle shells");
+      // Terminal replaced in pane -> dropped too.
+      focusNow = { tab: "b" };
+      livePanes = [{ pane: "p-zsh", tab: "t-p", terminal: "t-new" }, { pane: "p-dev", tab: "t-h2", terminal: "t-dev" }];
       tr = v.render(cx);
-      assert.equal(find(tr, "clean-up-settled"), null, "replaced terminal drops from Settled");
+      assert.equal(find(tr, "clean-up-shells"), null, "replaced terminal drops from Idle shells");
       env.focused = focusedWere;
     }
 
@@ -581,7 +496,7 @@ delete state["t3-tabs.compact"];
       env.panes = () => remaining;
       const closed = [], scheduled = [];
       const deferCx = { ...cx, timer: { ...cx.timer, after: (ms, f) => { scheduled.push({ ms, f }); return { cancel() {} }; } } };
-      const v = open({ overlay: "cu-auto", settled: [], shells: [], command: null, cards: [{ pane: "p-dev", name: "Dev server", space: "herdling", spaceId: "s-h", machine: null, process: "node", program: null }] });
+      const v = open({ overlay: "cu-auto", shells: [], command: null, cards: [{ pane: "p-dev", name: "Dev server", space: "herdling", spaceId: "s-h", machine: null, process: "node", program: null }] });
       v.testScope.closeOverlay = (id) => closed.push(id);
       v.render(deferCx);
       assert.deepEqual([scheduled.length, closed.length], [0, 0], "stays open while an item remains");
@@ -599,7 +514,7 @@ delete state["t3-tabs.compact"];
     {
       env.panes = () => [{ pane: "p-dev", tab: "t-h2" }];
       const closed = [];
-      const v = open({ overlay: "cu-enter", settled: [], shells: [{ pane: "p-gone-idle", name: "zsh", space: "api", spaceId: "s-a", machine: null, program: null }], command: { name: "t3-tabs.cleanup-now:9" },
+      const v = open({ overlay: "cu-enter", shells: [{ pane: "p-gone-idle", name: "zsh", space: "api", spaceId: "s-a", machine: null, program: null }], command: { name: "t3-tabs.cleanup-now:9" },
         cards: [{ pane: "p-dev", name: "Dev server", space: "herdling", spaceId: "s-h", machine: null, process: "node", program: null }] });
       v.testScope.closeOverlay = (id) => closed.push(id);
       const tr = v.render(cx);

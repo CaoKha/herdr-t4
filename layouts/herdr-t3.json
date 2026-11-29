@@ -28,34 +28,22 @@
           "window_drag": true
         },
         {
-          "id": "sidebar-lists",
-          "type": "stack",
-          "active": "inbox",
+          "id": "lists",
+          "type": "column",
           "children": [
             {
-              "id": "lists",
-              "type": "column",
-              "children": [
-                {
-                  "id": "spaces",
-                  "type": "block",
-                  "size": { "weight": 1 },
-                  "min": 90,
-                  "content": { "mod": "t3-spaces", "props": { "newMenu": "t3-new-menu" } }
-                },
-                {
-                  "id": "agents",
-                  "type": "block",
-                  "size": { "weight": 1 },
-                  "min": 90,
-                  "content": { "mod": "t3-agents" }
-                }
-              ]
+              "id": "spaces",
+              "type": "block",
+              "size": { "weight": 1 },
+              "min": 90,
+              "content": { "mod": "t3-spaces", "props": { "newMenu": "t3-new-menu" } }
             },
             {
-              "id": "inbox",
+              "id": "agents",
               "type": "block",
-              "content": { "mod": "t3-inbox", "props": { "newMenu": "t3-new-menu", "home": "t3-tabs.home", "menu": "t3-menu" } }
+              "size": { "weight": 1 },
+              "min": 90,
+              "content": { "mod": "t3-agents" }
             }
           ]
         },

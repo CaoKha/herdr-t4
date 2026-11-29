@@ -2,7 +2,7 @@
 # A made-up scene for the preview pictures, apart from your own Herdr: its own core, app home, HOME and projects.
 #   stage.sh up      build it in $DEMO (defaults to herdr-t3-demo in /private/tmp on macOS) and open its window
 #   stage.sh app     open its window again, if it closed
-#   stage.sh scene <layout|inbox|actions|review>   play that picture's scene and shoot it to $D/<name>.png
+#   stage.sh scene <layout|actions|review>   play that picture's scene and shoot it to $D/<name>.png
 #   stage.sh do …    run anything inside it: `stage.sh do herdr-app shot x.png`
 #   stage.sh key     copy your OpenCode Go key in (only that entry of ~/.pi/agent/auth.json); down deletes it
 #   stage.sh down    close it and delete $DEMO
@@ -156,7 +156,7 @@ clear_stage() {
   for t in $(demo hc ls --all --json | jq -r '.terminals[]?.address'); do demo hc kill "$t" >/dev/null 2>&1 || true; demo hc rm "$t" >/dev/null 2>&1 || true; done
   spaces=""
 }
-# The window again, for what it reads once, at start: a layout's blocks, the Inbox's store.
+# The window again, for what it reads once, at start: a layout's blocks.
 reopen() {
   ! ours || kill "$(cat "$D/app.pid")"; sleep 2
   [ -z "${1-}" ] || $1
@@ -164,7 +164,7 @@ reopen() {
   demo herdr-app do layout.switch '{"name":"herdr-t3"}' >/dev/null
 }
 # `open_tab <repo> <tab name> <argv…>`: a tab in that repo's space, made with it the first time; its terminal in $t.
-# The Inbox titles a card by its tab's name.
+# An Agents row is titled by its tab's name.
 open_tab() {
   repo=$1 name=$2; shift 2
   argv=$(jq -nc '$ARGS.positional' --args "$@")
@@ -180,8 +180,6 @@ $repo $(echo "$r" | jq -r .space)"
 }
 # `fake <repo> <tab name> <claude|codex|pi> <state>`: a stand-in agent, for a state a real one won't reach on cue.
 fake() { open_tab "$1" "$2" "$D/bin/$3" "$4" "$2"; }
-# `settle <terminal> <minutes ago>`, as the Inbox writes it.
-settle() { demo hc label "$1" "settled=$((($(date +%s) - $2 * 60) * 1000)):$(demo hc get "$1" --json | jq -r '.turn // 0')" >/dev/null; }
 focus() { demo herdr-app do pane.focus "$(jq -nc --arg t "$1" '{terminal: $t}')" >/dev/null; }
 # `shoot_active <file>`: for what reads only in the active window, as the Review bar. Focus goes there and comes back.
 shoot_active() {

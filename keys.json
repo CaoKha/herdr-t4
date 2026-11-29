@@ -1,14 +1,12 @@
 {
   "layout:herdr-t3": {
     "cmd-b": "t3-tabs.toggle-sidebar",
-    "cmd-shift-l": "t3-tabs.sidebar",
     "cmd-shift-b": "t3-tabs.details",
     "cmd-shift-e": "t3-tabs.files",
     "cmd-shift-g": "t3-tabs.review",
     "cmd-shift-u": "t3-tabs.pulls",
     "cmd-shift-i": "t3-tabs.issues",
     "cmd-alt-b": "t3-tabs.panel",
-    "cmd-shift-s": "t3-tabs.settle",
     "cmd-shift-z": "t3-tabs.undo",
     "cmd-p": "mod.open:t3-picker",
     "cmd-shift-r": "t3-tabs.cleanup",
@@ -89,12 +87,6 @@
     "ctrl-alt-x": "overlay.close"
   },
   "mod:t3-actions": {
-    "cmd-w": "overlay.close",
-    "ctrl-alt-shift-x": "overlay.close",
-    "cmd-shift-w": "overlay.close",
-    "ctrl-alt-x": "overlay.close"
-  },
-  "mod:t3-inbox": {
     "cmd-w": "overlay.close",
     "ctrl-alt-shift-x": "overlay.close",
     "cmd-shift-w": "overlay.close",

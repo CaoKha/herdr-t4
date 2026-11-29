@@ -48,20 +48,6 @@ const posters = {
     const s = 750 / H, win = shot("layout.png", { left: (1200 - W * s) / 2, top: 0, cssW: W * s, style: "border: 0; border-radius: 0;" });
     ["#ed6a5e", "#f5bf4f", "#61c554"].forEach((c, i) => { const d = document.createElement("div"); d.style.cssText = "position:absolute;left:" + (32 + i * 40) * s + "px;top:" + 28 * s + "px;width:" + 24 * s + "px;height:" + 24 * s + "px;border-radius:50%;background:" + c + ";"; win.append(d); });
   },
-  // The cover of herdr-t3 and herdr-t3-inbox both: the real sidebar, with fourteen agents out of sight. The room is the point.
-  inbox() {
-    accent("#f0a33a", "#6b93ff", "76%", "34%");
-    // Without the title bar's row: a shot has no window buttons, and the toggle would float beside the room they leave.
-    const s = 0.8, left = 690, top = 60, w = 566 * s, h = 630, head = 92, card = 410, foot = 1880, bottom = 90;
-    const side = shot("inbox.png", { w: 566, h: h / s, left, top, cssW: w, cls: "lift", style: "background: #181825;" });
-    side.style.backgroundImage = "none"; side.style.overflow = "hidden";
-    const piece = (y, ph, t) => { const p = document.createElement("div"); p.style.cssText = "position:absolute;left:0;top:" + t + "px;width:" + w + "px;height:" + ph * s + "px;background:url(../inbox.png) 0 " + -y * s + "px / " + W * s + "px " + H * s + "px no-repeat;"; side.append(p); };
-    piece(head, card - head, 0);
-    piece(foot, bottom, h - bottom * s - 2);
-    text("div", "kicker", "HERDR T3 · INBOX");
-    text("h1", "", "Save your<br><em>attention.</em>", "font-size: 104px;");
-    text("div", "sub", "14 agents working.<br>Your <b>Inbox</b> shows just one.", "top: 318px; width: 540px; font-size: 30px;");
-  },
   actions() {
     accent("#4fd17a", "#6b93ff", "70%", "30%");
     // The window with the run's tool output cut out of its pane, so it opens on the findings.

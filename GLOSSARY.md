@@ -33,23 +33,12 @@ _Avoid_: host, server
 
 ## Sidebar
 
-**Inbox**:
-The sidebar organized by attention: agents that need you are cards at the top, the rest go into the shelf at the bottom.
-_Avoid_: Focus (old name), notifications
-
 **Lists**:
-The sidebar organized by Space, made of two lists: Spaces and Agents.
+The sidebar, organized by Space, made of two lists: Spaces and Agents.
 _Avoid_: list mode
 
-**Card**:
-An entry at the top of the Inbox that stands for one agent (or for a mod pane that declares `inbox: true`).
-
-**Shelf**:
-The foldable groups at the bottom of the Inbox: Working, Snoozed, Settled.
-_Avoid_: drawer, folder
-
 **Pinned**:
-The group of pinned agents, kept in the order you arranged; the Inbox and the Agents list share one set of pins.
+The group of pinned agents at the top of the Agents list, kept in the order you arranged.
 
 ## State
 
@@ -60,21 +49,10 @@ _Avoid_: current agent, selected agent
 **Unread done**:
 An agent that is done but you haven't looked at yet, shown as a dot.
 
-**Settle**:
-You put away a finished agent; it comes back by itself as soon as it has new work.
-_Avoid_: archive, dismiss, complete
-
-**Snooze**:
-Hide an agent that doesn't need you until a time you pick; when it's due it goes back to where it was, marked Woke.
-_Avoid_: remind me later, mute
-
-**Woke**:
-The mark on an agent that just woke from Snooze and that you haven't looked at yet.
-
 ## Places and entry points
 
 **Home**:
-Where you land after putting away the viewed agent: a hidden space that belongs to no Project and holds just one thing (a mod or a shell), never an agent.
+A quiet place to go (`cmd-shift-h`, the brand bar's logo): a hidden space that belongs to no Project and holds just one thing (a mod or a shell), never an agent.
 _Avoid_: dashboard, start page
 
 **Settings** (layout settings):
@@ -83,10 +61,10 @@ _Avoid_: preferences, config, T3 settings
 
 **Go to**:
 The jump panel opened by `cmd-p`, one row per pane.
-_Avoid_: picker (the mod's name); Search is the Inbox's inline search
+_Avoid_: picker (the mod's name), search
 
 **Clean up**:
-The clean-up dialog opened by the trash icon in the sidebar footer and by `cmd-shift-r`: settled top-level agents outside the current tab (**Settled**) and empty shells waiting at their prompt (**Idle shells**) sit in two separate folded blocks, closed by group, by row or all at once; each program still running in a space where no agent is at work any more (Left behind) is a card you can jump to or stop on its own; programs in a space where an agent is still working count as in use and stay out.
+The clean-up dialog opened by the trash icon in the sidebar footer and by `cmd-shift-r`: empty shells waiting at their prompt outside the current tab (**Idle shells**) sit in a folded block, closed by row or all at once; each program still running in a space with no top-level agent any more (**Left behind**) is a card you can jump to or stop on its own; programs in a space with an agent count as in use and stay out.
 _Avoid_: Close idle, Clear, Running, Background (old names); recycle bin, Trash (closed terminals can't be restored)
 
 **Action**:

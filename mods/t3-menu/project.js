@@ -59,7 +59,7 @@ function drawOf(ps) {
 }
 
 // `ps`: panes(), read once by the caller's draw (each read copies every pane). `follow`: drawn beside a mod that keeps looking
-// (t3-spaces, t3-inbox), so it asks only where no one has answered yet.
+// (t3-spaces), so it asks only where no one has answered yet.
 export function projectMark(mod, s, size, t, ps, follow) {
   const icon = s && projectIcon(s, ps, follow);
   if (icon) return image(icon).size(size).flex_none().rounded(size / 4);

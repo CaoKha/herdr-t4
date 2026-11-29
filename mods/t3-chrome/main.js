@@ -7,10 +7,10 @@ import { trigger, hang } from "./trigger.js";
 import { notePanelWidth } from "./titlebar.js";
 import { menuKeys, litProp, propsLit } from "./list.js";
 import { menuRow, menuHint, MENU_W, menuHeight } from "./menu-row.js";
-import { toggleLeft, sidebarParts } from "./sidebar.js";
+import { toggleLeft, sidebarRail } from "./sidebar.js";
 import { brand, BRAND_FIXED, BRAND_GAP } from "./brand.js";
 import { initSettings, settingsView } from "./settings.js";
-import { KEY, closedKey } from "./store.js";
+import { KEY, LIVE_MS, closedKey } from "./store.js";
 import { panelState, showPage, hidePanel, toggleWide, activateSurface, closeSurface, reviewRepo, layoutNode, REVIEW_STATUS } from "./panel.js";
 import { workFolder } from "./terminal-context.js";
 import { stripAt, stripEnds, stripWheel, stripPage, stripFades } from "./scroll-strip.js";
@@ -21,7 +21,6 @@ import { tab as closableTab } from "./tab.js";
 import { keycap } from "./palette.js";
 import { alpha } from "./color.js";
 import { ui, zoom } from "./layout-settings.js";
-import { LIVE_MS } from "./notice.js";
 
 // The space panel's surfaces (docs/adr/0017) that aren't a file, in the order + lists them: their names, icons and + keys. Review
 // wears pulls.review's own mark, as the Review bar does: a review, not a git command. In its colors, so an image. A page slot
@@ -73,7 +72,7 @@ export default class WorkspaceChrome extends View {
     // Native buttons are unzoomed, centered 8px below y; the brand row's center is 20 logical px.
     const y = Math.round((12 + 20 * (z - 1)) * 1000) / 1000;
     // After the name, T3's 4 + 2 × 28 + 12; never under T3's 208. Only once the name is measured: before that there is no row to fit.
-    const { rail } = sidebarParts(root);
+    const rail = sidebarRail(root);
     const min = this.brandNameW && rail ? Math.max(208, Math.ceil(toggleLeft(w, root, z) + 28 + BRAND_GAP + BRAND_FIXED + this.brandNameW + 72)) : undefined;
     // Once per value: an update that rewrites the layout is aligned again, a failure isn't retried.
     const seen = `${z}:${root.traffic_lights[1]}:${min}:${rail?.min}`;
@@ -94,7 +93,7 @@ export default class WorkspaceChrome extends View {
           after = after.replace(/("traffic_lights"\s*:\s*)\[[^\]]*\]/, (_match, key) => key + JSON.stringify(saved.traffic_lights));
           if (JSON.stringify(JSON.parse(after)) !== JSON.stringify(saved)) throw new Error("Couldn't locate the layout's window buttons.");
         }
-        const savedRail = fit ? sidebarParts(saved).rail : undefined;
+        const savedRail = fit ? sidebarRail(saved) : undefined;
         if (fit && savedRail?.min !== min) {
           if (typeof savedRail?.min !== "number") throw new Error("Couldn't locate the sidebar's minimum width.");
           savedRail.min = min;
@@ -124,7 +123,7 @@ export default class WorkspaceChrome extends View {
     if (props()?.footer) {
       // As T3's footer: a row of 32px icon buttons, and at its end, once Herdr has downloaded an update, its restart.
       const ready = updates().app.ready;
-      // T3's undo notice (t3-inbox.notice), in this row's free space so it covers nothing; Undo is inert while it fades. One older than
+      // T3's undo notice (notice.js), in this row's free space so it covers nothing; Undo is inert while it fades. One older than
       // its 5s plus the fade is left from before a restart.
       const undo = shared(KEY.notice), undoLive = Boolean(undo?.live && Date.now() - undo.at < LIVE_MS);
       const noticeActive = Boolean(undo && Date.now() - undo.at < 6000);

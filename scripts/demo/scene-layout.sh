@@ -1,9 +1,8 @@
 # The layout scene, sourced by `stage.sh scene layout`: the whole window, for herdr-t3's cover. Five of the author's
-# open-source repos as spaces, fourteen agents working out of sight, the cards that need the person, three settled, and
-# in view one tab: a real pi on a pull request, and beside it the space panel's review with its AI analysis.
+# open-source repos as spaces, fourteen agents working, the ones that need the person, and in view one tab: a real pi on a pull request, and beside it the space panel's review with its AI analysis.
 clear_stage
-# The Settled shelf open, so its rows show, and the Review bar in the layout.
-open_shelf() { for f in "$A"/data/t3-inbox/store-*.json; do jq '{open: "true"}' "$f" > "$f.new" && mv "$f.new" "$f"; done; layout review; }
+# The Review bar in the layout.
+with_review() { layout review; }
 # As the other scenes may have left them.
 git -C "$code/herdr-t3" reset -q --hard; git -C "$code/herdr-t3-inbox" checkout -q main
 root=$code/pulls.review branch=feat/analyze-in-daemon page=/branch/feat/analyze-in-daemon
@@ -16,8 +15,8 @@ pi=$t
 fake herdr-t3 "Fold the tab bar's controls at 768px" claude working
 fake herdr-t3 "Tests for the close dialog" codex working
 fake herdr-t3 "Release notes" pi working
-fake herdr-t3-inbox "Walk the shelves with cmd-]" pi working
-fake herdr-t3-inbox "Settle from a tab's menu" codex working
+fake herdr-t3-inbox "Walk the agents with cmd-]" pi working
+fake herdr-t3-inbox "Pin from a tab's menu" codex working
 fake herdr-t3-inbox "Undo notice for Unpin" claude working
 fake herdling "Menu bar badge for blocked agents" codex working
 fake herdling "Notarize the release build" claude working
@@ -27,16 +26,13 @@ fake pulls.review "Cache diff stats per commit" codex working
 fake pi-stuff "Permission policy for skills" claude working
 fake pi-stuff "Bump to pi 1.4" pi working
 fake pi-stuff "Footer width in narrow terminals" codex working
-fake herdling "Release notes for 0.4" claude done; settle "$t" 130
-fake pulls.review "Fix the empty diff view" codex done; settle "$t" 25
-fake pi-stuff "Trim the skill catalog" pi done; settle "$t" 4
+fake herdling "Release notes for 0.4" claude done
+fake pulls.review "Fix the empty diff view" codex done
+fake pi-stuff "Trim the skill catalog" pi done
 fake herdr-t3-inbox "Review #12: the Working pill past a day" claude done
 # Its "needs you" toast is gone by the time pi is done.
 fake pi-stuff "Reproduce the Linux install bug" codex blocked
-# The Inbox keeps the shelf's state in a store it first writes when its rows change, so a new demo has one only now.
-for _ in $(seq 20); do ls "$A"/data/t3-inbox/store-*.json >/dev/null 2>&1 && break; sleep 1; done
-ls "$A"/data/t3-inbox/store-*.json >/dev/null 2>&1 || { echo "the Inbox wrote no store: the Settled shelf can't be opened" >&2; exit 1; }
-reopen open_shelf
+reopen with_review
 demo herdr-app do demo-stage.actions-last:test >/dev/null
 
 # Analyzed before the pane opens, so it starts on the analysis' first group (at most 10 minutes; a saved run is kept).

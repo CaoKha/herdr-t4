@@ -1,17 +1,15 @@
-// Pins, one set for the Inbox, the agents list and the tab bar, read and written only here (docs/internals/storage.md), so a
+// Pins, one set for the agents list, its menus and the tab bar, read and written only here (docs/internals/storage.md), so a
 // pin made anywhere does the same.
-import { shared, setShared, terminals } from "herdr";
+import { shared, setShared } from "herdr";
 import { KEY } from "./store.js";
-import { writeLabel } from "./labels.js";
 
 export const pinList = () => shared(KEY.pins) ?? [];
 export const setPinned = (list) => setShared(KEY.pins, list);
 
-// First, as T3's: a fresh pin lands where it's looked for. A pin ends a snooze, here so every way to pin does, whether or not the Inbox runs.
+// First, as T3's: a fresh pin lands where it's looked for.
 export function pin(address) {
   const pins = pinList();
   if (!pins.includes(address)) setPinned([address, ...pins]);
-  if (terminals().find(k => k.address === address)?.labels?.snoozed) writeLabel(address, "snoozed", "");
 }
 
 export function unpin(addresses) {

@@ -1,4 +1,4 @@
-// What a terminal is on (name.js) in a fake herdr: the one rule for Inbox cards, the agents list, tabs and pane headers.
+// What a terminal is on (name.js) in a fake herdr: the one rule for the agents list, tabs and pane headers.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");

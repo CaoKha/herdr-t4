@@ -1,39 +1,10 @@
-import { layout, shared, setShared, setAgentOrder } from "herdr";
-import { KEY } from "./store.js";
-
-export function sidebarParts(root) {
-  let rail = root?.id === "sidebar" ? root : undefined;
-  let stack = root?.id === "sidebar-lists" ? root : undefined;
+export function sidebarRail(root) {
+  if (root?.id === "sidebar") return root;
   for (const child of root?.children ?? []) {
-    const found = sidebarParts(child);
-    rail ??= found.rail;
-    stack ??= found.stack;
-    if (rail && stack) break;
+    const found = sidebarRail(child);
+    if (found) return found;
   }
-  return { rail, stack };
-}
-export const sidebarPage = () => sidebarParts(layout()).stack?.active;
-
-// The next draw resolves the latest destination against its actual children.
-export function revealAfterDraw(view, request, visible, cx) {
-  view.reveal = request;
-  view.revealTimer = cx.timer.after(0, (cx) => {
-    if (view.reveal !== request) return;
-    view.revealTimer = null;
-    if (!visible()) { view.cancelReveal(); return; }
-    request.ready = true;
-    cx.notify();
-  });
-}
-
-export function publishOrder(view, { key, drawn, order, owner }) {
-  if (JSON.stringify(drawn) !== JSON.stringify(shared(key) ?? null)) setShared(key, drawn);
-  const at = JSON.stringify(order);
-  if (at !== view.agentOrder || shared(KEY.agentOrder) !== owner) {
-    view.agentOrder = at;
-    setAgentOrder(order);
-    if (shared(KEY.agentOrder) !== owner) setShared(KEY.agentOrder, owner);
-  }
+  return undefined;
 }
 
 // Where the sidebar's toggle stands, as T3's: one place whether the sidebar shows or not (the brand bar's first button, else the

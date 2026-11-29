@@ -6,24 +6,20 @@ const vm = require("node:vm");
 const kit = require("./check-kit.js");
 
 const state = {};
-let termList = [], sharedWrites = 0, hcCalls = [];
+let termList = [], sharedWrites = 0;
 const context = vm.createContext({
   shared: (k) => state[k],
   setShared: (k, v) => { sharedWrites++; state[k] = v; },
   terminals: () => termList,
-  checking: () => false,
-  hc: async (args) => { hcCalls.push(args); return { code: 0, stderr: "" }; },
-  notify: () => {},
 });
-const src = ["store.js", "labels.js", "pins.js"]
+const src = ["store.js", "pins.js"]
   .map((f) => kit.strip(fs.readFileSync(path.join(__dirname, f), "utf8")))
   .join("\n")
   + "\nglobalThis.pins = { pinList, setPinned, pin, unpin, putBack, prunePins };";
 vm.runInContext(src, context);
 const { pinList, setPinned, pin, unpin, putBack, prunePins } = context.pins;
 
-// pin prepends, ignores duplicates, and clears snoozed when set.
-termList = [{ address: "a", labels: {} }, { address: "s1", labels: { snoozed: "999999" } }];
+// pin prepends and ignores duplicates.
 pin("a");
 assert.deepEqual([...pinList()], ["a"]);
 pin("b");
@@ -34,7 +30,6 @@ assert.deepEqual([...pinList()], ["b", "a"]);
 assert.equal(sharedWrites, writesBeforeDup, "pinning an already-pinned address does not rewrite");
 pin("s1");
 assert.deepEqual([...pinList()], ["s1", "b", "a"]);
-assert.deepEqual(hcCalls.map((a) => [...a]), [["label", "s1", "snoozed="]], "pinning a snoozed terminal clears snoozed");
 
 // unpin removes only matching addresses and skips write when nothing changed.
 unpin(["b", "missing"]);

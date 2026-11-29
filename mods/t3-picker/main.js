@@ -5,7 +5,7 @@ import { h_flex, v_flex, InputState } from "gpui-base";
 import { theme, spaces, panes, agents, terminals, focused, run, closeOverlay, props, shared, setShared } from "herdr";
 import { modStatus, namer, programOf } from "./name.js";
 import { focusPane } from "./zoom.js";
-import { notNews, ownStatus, subAgents, terminalByAddress, treeStatus } from "./tree.js";
+import { ownStatus, subAgents, treeStatus } from "./tree.js";
 import { statusMark } from "./status-mark.js";
 import { projectMark } from "./project.js";
 import { programIcon } from "./program.js";
@@ -73,9 +73,9 @@ export default class Picker extends View {
     else focusPane(pane);
   }
 
-  row(item, selection, ps, byAddress) {
+  row(item, selection, ps) {
     const pane = item.p.pane, t = theme(), on = selection.pane === pane, s = item.s, st = item.status;
-    const mark = st === "done" && notNews(byAddress.get(item.p.terminal), item.p.status, item.under) ? null : statusMark("mods/t3-picker", t, st, 14);
+    const mark = statusMark("mods/t3-picker", t, st, 14);
     return paletteRow(item.key)
       .role("button").accessibility_label(item.label)
       .when(on, (el) => el.bg(t.selected))
@@ -98,7 +98,7 @@ export default class Picker extends View {
   }
 
   render() {
-    const t = theme(), ps = panes(), all = terminals(), items = this.items(ps, all), byAddress = terminalByAddress(all);
+    const t = theme(), ps = panes(), all = terminals(), items = this.items(ps, all);
     // Opens on the first row: the pane you were in before, or another; never the one you're in, where Enter would go nowhere.
     // Editing the query replaces this token. A missing pane clears the highlight instead of choosing the new first row.
     const selection = this.selection ??= { pane: undefined };
@@ -121,7 +121,7 @@ export default class Picker extends View {
       // No heading: there is one kind of row, and the room goes to the list.
       .child(div().flex_none().mt(8).mb(8).px(8)
         .when(items.length > 0, (el) => el.child(scrollList(this, "picker-rows", { count: items.length, row: ui(PALETTE_ROW), at, height: Math.min(items.length * ui(PALETTE_ROW), LIST_MAX),
-          draw: (i) => this.row(items[i], selection, ps, byAddress), wheeled: (keep) => { if (this.selection === selection) selection.pane = items[keep]?.p.pane ?? null; } })))
+          draw: (i) => this.row(items[i], selection, ps), wheeled: (keep) => { if (this.selection === selection) selection.pane = items[keep]?.p.pane ?? null; } })))
         .when(items.length === 0, (el) => el.child(paletteEmpty(t, "No matching terminals."))))
       // New work goes through New, which picks the space (and for a new space, the machine).
       .child(paletteFooter(t, [["↑ ↓", "Navigate"], ["Enter", "Go"], [keyLabel("ctrl-d"), "Close pane"], ["Esc", "Close"]],

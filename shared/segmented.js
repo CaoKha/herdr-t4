@@ -1,4 +1,4 @@
-// T3's segmented ToggleGroup, as Custom snooze's: an `input` track, padding 2, gap 2, radius 8; each choice 24 high, padding 10,
+// T3's segmented ToggleGroup: an `input` track, padding 2, gap 2, radius 8; each choice 24 high, padding 10,
 // radius 6, 12px medium, the chosen one on `selected` in `foreground`, the others `dim`, brightening on hover.
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";

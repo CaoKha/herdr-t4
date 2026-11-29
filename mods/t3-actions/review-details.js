@@ -1,5 +1,5 @@
 // Details' Review row: its main half shows Review (its range, or its default); its chevron opens the range menu under the row, whose
-// Commits opens beside it (submenu.js), as t3-menu's Snooze. The rows, reads and picks are Review's own (review-scope.js).
+// Commits opens beside it (submenu.js). The rows, reads and picks are Review's own (review-scope.js).
 import { div, svg } from "gpui-kit";
 import { v_flex, InputState } from "gpui-base";
 import { checking, props, closeOverlay, theme } from "herdr";
@@ -126,7 +126,7 @@ export function closeRangeMenu(view) {
   if (/** @type {any} */ (globalThis).t3DetailsRange === view) /** @type {any} */ (globalThis).t3DetailsRange = null;
 }
 
-// Commits beside its row, as t3-menu's Snooze: the row where the pointer last found it, else from where the menu opened.
+// Commits beside its row: the row where the pointer last found it, else from where the menu opened.
 function openCommits(view, scope, lit, cx) {
   const p = props(), i = scopeRows(scope).findIndex(r => r.sub);
   const count = scopeList(scope).length, h = 8 + searchHeight() + (count ? Math.min(count * ui(MENU_ROW), COMMITS_LIST) : ui(36));

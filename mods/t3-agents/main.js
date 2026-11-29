@@ -3,14 +3,14 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { agents, terminals, panes, spaces, focused, theme, layout, shared, setShared, openOverlay, closeOverlay, props, nextCommand, window } from "herdr";
-import { descendants, notNews, ownStatus, subAgents, treeStatus } from "./tree.js";
+import { agents, terminals, panes, spaces, focused, theme, layout, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, nextCommand, window } from "herdr";
+import { descendants, ownStatus, subAgents, treeStatus } from "./tree.js";
 import { stopsInit, stopsEnd, focusRoot, enter } from "./focus.js";
 import { trigger, hang } from "./trigger.js";
 import { menuKeys, litOnHover, litProp, propsLit } from "./list.js";
 import { planMotion, flying, leavingRows } from "./motion.js";
 import { agentEntries, STACK, RANK, SECTION } from "./rows.js";
-import { sidebarParts, revealAfterDraw, publishOrder } from "./sidebar.js";
+import { sidebarRail } from "./sidebar.js";
 import { KEY, closedKey, readLocal, writeLocal } from "./store.js";
 import { prunePins, setPinned, endedIn } from "./pins.js";
 import { ui, zoom } from "./layout-settings.js";
@@ -26,8 +26,8 @@ const SORT_WIDTH = 200;
 // Past this many rows the list is windowed (render); before its first measure it draws this tall, and two rows past each end.
 const WINDOW_AT = 50, FIRST_H = 800, OVERDRAW = 74;
 
-function revealVisible({ rail, stack } = sidebarParts(layout())) {
-  return window()?.active !== false && !rail?.hidden && !stack?.hidden && stack?.active !== "inbox";
+function revealVisible() {
+  return window()?.active !== false && !sidebarRail(layout())?.hidden;
 }
 
 export default class Agents extends View {
@@ -57,15 +57,10 @@ export default class Agents extends View {
     this.folded = readLocal("folded", {});
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = readLocal("changes", {});
-    // Behind the Inbox nothing is drawn or published, so nothing is sorted or grouped: only what outlives the tick is kept.
-    cx.timer.every(1000, () => {
-      const parts = sidebarParts(layout());
-      if (parts.stack?.active !== "inbox") return this.compute(parts);
-      this.observe();
-      this.agentOrder = null;
-    });
+    // Hidden, the list still publishes its rows: the keys walk them (docs/adr/0003).
+    cx.timer.every(1000, () => { this.compute(); });
     cx.timer.every(30000, (cx) => { if (revealVisible()) cx.notify(); }); // The rows' times move with nothing else changing.
-    // Older installs kept pins in this list's storage; move them over once, before the inbox writes any.
+    // Older installs kept pins in this list's storage; move them over once.
     if (shared(KEY.pins) == null && localStorage.getItem("pins")) {
       const legacy = readLocal("pins", null);
       if (Array.isArray(legacy)) setPinned(legacy);
@@ -81,7 +76,16 @@ export default class Agents extends View {
   requestReveal(key, cx) {
     this.cancelReveal();
     if (!key) return;
-    revealAfterDraw(this, { key, ready: false }, revealVisible, cx);
+    // The next draw resolves the latest destination against its actual children.
+    const request = { key, ready: false };
+    this.reveal = request;
+    this.revealTimer = cx.timer.after(0, (cx) => {
+      if (this.reveal !== request) return;
+      this.revealTimer = null;
+      if (!revealVisible()) { this.cancelReveal(); return; }
+      request.ready = true;
+      cx.notify();
+    });
   }
 
   isFolded(id, initial = true) {
@@ -98,7 +102,7 @@ export default class Agents extends View {
   // finished agent turns done into idle, and looking isn't the agent doing anything.
   track(list, sp, now) {
     let dirty = false;
-    // As the tab has it: this list doesn't draw while the Inbox shows, so a frame's time would be when it came back.
+    // As the tab has it: a hidden list doesn't draw, so a frame's time would be when it came back.
     const changedAt = new Map(sp.flatMap((s) => s.tabs ?? []).map((c) => [c.id, c.changed_at]));
     for (const a of list) {
       const s = a.status === "done" ? "idle" : a.status;
@@ -179,11 +183,10 @@ export default class Agents extends View {
     return { every, all, sp, now, pins };
   }
 
-  // `parts`: where the sidebar is, read once a look (layout() copies the whole tree).
-  compute(parts = sidebarParts(layout())) {
+  compute() {
     const sort = sortOf(), { every, all, sp, now, pins } = this.observe(), f = focused(), ps = panes(), pinSet = new Set(pins);
     const listed = new Map(every.map((a) => [a.address, a.status]));
-    // A mod pane has no agent of its own, and Herdr's is then the chosen one, else the first of all: it counts only in that tab, as in the inbox.
+    // A mod pane has no agent of its own, and Herdr's is then the chosen one, else the first of all: it counts only in that tab.
     const shown = f?.pane && !f.terminal && !every.some((a) => a.tab === f.tab && a.address === f.agent) ? null : f?.agent ?? f?.terminal;
     // A kept sub-agent (one with a pane) is in agents() too: under its parent it gets no row of its own, unless pinned, as Herdr's list (#539).
     const nested = new Set(every.flatMap((a) => descendants(all, a.address).map((k) => k.address)));
@@ -201,9 +204,8 @@ export default class Agents extends View {
     const under = subAgents(every, all);
     const facts = new Map(list.map((a) => {
       const address = a.address, kids = under(address), own = ownStatus(a.status, address, all);
-      const s = treeStatus(own, kids);
-      // Quiet labels drop only the dot. Reading Done does not move this row until you leave it.
-      const status = s === "done" && notNews(byAddress.get(address), own, kids) ? "idle" : s;
+      const status = treeStatus(own, kids);
+      // Reading Done does not move this row until you leave it.
       const rank = RANK[treeStatus(ownStatus(this.word(a), address, all), kids)] ?? 0;
       return [address, { own, status, rank, since: this.changed[address]?.at ?? 0,
         pinned: pinSet.has(address), viewed: a.focused || (address === ancestor && this.isFolded(address)) }];
@@ -222,13 +224,17 @@ export default class Agents extends View {
     // Every top-level agent, in its group or not. A sub-agent with no pane can only open as a peek, a popup over the work. A folded group
     // counts: Idle folds by default, and leaving a row there would take it off the walk, with no key back.
     const ordered = groups.flatMap(g => g.members), order = [...new Set(ordered.map(a => a.address))];
-    this.publishRows({ order, view: ancestor }, parts);
-    return { sort, list: ordered, all, shown, ancestor, ps, sp, now, byPriority, facts, listed, groups, parts };
+    this.publishRows({ order, view: ancestor });
+    return { sort, list: ordered, all, shown, ancestor, ps, sp, now, byPriority, facts, listed, groups };
   }
 
-  publishRows(drawn, parts) {
-    if (parts.stack?.active !== "inbox") publishOrder(this, { key: KEY.agentsRows, drawn, order: drawn.order, owner: "lists" });
-    else this.agentOrder = null;
+  // For the keys that walk agents (agent-step.js) and Herdr's own agent order.
+  publishRows(drawn) {
+    if (JSON.stringify(drawn) !== JSON.stringify(shared(KEY.agentsRows) ?? null)) setShared(KEY.agentsRows, drawn);
+    const at = JSON.stringify(drawn.order);
+    if (at === this.agentOrder) return;
+    this.agentOrder = at;
+    setAgentOrder(drawn.order);
   }
 
   render(cx) {
@@ -238,7 +244,7 @@ export default class Agents extends View {
     const { sort, list } = data;
     const entries = agentEntries(this, t, data);
 
-    // The list's motion, as t3-inbox's and T3's (Sidebar.motion.ts). Folds and the sort play it too: T3 skips only a bottom shelf's
+    // The list's motion, as T3's (Sidebar.motion.ts). Folds and the sort play it too: T3 skips only a bottom shelf's
     // opening (Sidebar.tsx), and this list starts at the top.
     planMotion(this, entries, cx);
     // A row no longer drawn has no hover listener, so it never reports the pointer leaving it: forget it, or its card comes back with it.
@@ -250,7 +256,7 @@ export default class Agents extends View {
     const target = (data.shown && entries.some((e) => e.key === `sub-${data.shown}`) ? `sub-${data.shown}`
       : data.shown && entries.some((e) => e.key === data.shown) ? data.shown
       : data.ancestor && entries.some((e) => e.key === data.ancestor) ? data.ancestor : null);
-    if (!revealVisible(data.parts)) this.cancelReveal();
+    if (!revealVisible()) this.cancelReveal();
     else if (this.inView !== undefined && target !== this.inView) this.requestReveal(target === this.hovered ? null : target, cx);
     this.inView = target;
     if (this.reveal && (!target || this.reveal.key !== target || this.hovered === target)) this.cancelReveal();

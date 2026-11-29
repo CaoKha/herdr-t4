@@ -18,13 +18,13 @@ const env = {
   Popup: { new: (_id, trigger) => element().child(trigger) },
   theme: () => t, props: () => part, settings: () => ({ zoom: 1 }), zoom: () => 1, window: () => ({ platform, buttons: true }),
   spaces: () => [space], agents: () => [], terminals: () => [], panes: () => [], layout: () => { reads.layout++; return {}; }, shared: () => null,
-  sidebarParts: () => ({ stack: { active: "lists" } }), sidebarPage: () => env.sidebarParts(env.layout()).stack?.active, toggleLeft: () => 8, panelState: () => { reads.panel++; return { pages: ["files"], page: "files", tabs: [], open: panelOpen }; },
+  sidebarRail: () => undefined, toggleLeft: () => 8, panelState: () => { reads.panel++; return { pages: ["files"], page: "files", tabs: [], open: panelOpen }; },
   tip: (_view, _t, _id, _label, el) => el, stop: (_view, _t, _id, el) => el, focusRoot: (_view, el) => el,
   glow: (view, id) => on => { view.hot = on ? id : null; }, within: () => false,
   tipCard: (_t, id) => element().id(id), FADE: {},
   run: (cmd, args) => calls.push([cmd, args]), newTab: s => calls.push(["new", s.id]), togglePanel: () => calls.push(["panel"]),
   toggleWide: () => calls.push(["wide"]), hidePanel: () => calls.push(["hide"]), updates: () => ({ app: {} }), KEY: {}, REVIEW_STATUS: "review.status",
-  navigation: () => ({ get atHome() { reads.home++; return home; }, frame: () => ({ tabs: [tab], context: null, every: [], all: [], panes: [] }) }),
+  navigation: () => ({ get atHome() { reads.home++; return home; }, frame: () => ({ tabs: [tab], every: [], all: [], panes: [] }) }),
   subAgents: () => () => [], namer: () => p => p.title, programIcon: () => null,
   terminalByAddress: all => new Map(all.map(k => [k.address, k])),
   POINTER_WATCH: 100, pointerAt: () => null, pointerGone: () => false, pointerMoved() {}, pressed() {}, justClosed: () => false,
@@ -42,7 +42,6 @@ function load(dir) {
   vm.runInContext(strip(fs.readFileSync(path.join(__dirname, "../../shared/store.js"), "utf8")), scope);
   vm.runInContext(strip(fs.readFileSync(path.join(__dirname, "../../shared/list.js"), "utf8")), scope);
   vm.runInContext(strip(fs.readFileSync(path.join(__dirname, "../../shared/menu-row.js"), "utf8")), scope);
-  vm.runInContext('globalThis.namedLabel = named;', scope);
   // The brand bar's Home button, t3-chrome's alone.
   if (fs.existsSync(path.join(dir, "brand.js"))) vm.runInContext(strip(fs.readFileSync(path.join(dir, "brand.js"), "utf8")), scope);
   vm.runInContext("(() => {\n" + strip(["color.js", "button.js", "trigger.js", "tab.js"].map(f => fs.readFileSync(path.join(dir, f), "utf8")).join("\n")) + "\nglobalThis.tab = tab; globalThis.drawButton = button; globalThis.radiusOf = radiusOf; globalThis.ghostTint = tint; globalThis.GROUP_GAP = GROUP_GAP; Object.assign(globalThis, { trigger, opener, popupOpen, hang });\n})();", scope);
@@ -74,28 +73,28 @@ panelOpen = false;
   const view = load(__dirname);
   const drawn = (props) => { part = props; for (const k in reads) reads[k] = 0; view.render(); return { ...reads }; };
   assert.deepEqual(drawn({}), { layout: 1, panel: 0, home: 0 }, "the strip: the layout once, nothing of the panel or Home");
-  assert.deepEqual(drawn({ part: "end" }), { layout: 1, panel: 0, home: 1 }, "Lists' +");
+  assert.deepEqual(drawn({ part: "end" }), { layout: 0, panel: 0, home: 1 }, "the tab bar's +");
   assert.deepEqual(drawn({ part: "window" }), { layout: 0, panel: 1, home: 1 }, "the panel's toggle and the window's buttons");
 }
 
-// On a Mac only the closed panel's toggle, then the layout's 12, follow Details: Lists' + never pushes it ("Rules" R1).
+// On a Mac only the closed panel's toggle, then the layout's 12, follow Details: the tab bar's + never pushes it ("Rules" R1).
 {
   const row = JSON.parse(fs.readFileSync(path.join(__dirname, "../../layouts/herdr-t3.json"), "utf8"));
   const walk = n => n?.id === "tabs-row" ? n : (n?.children ?? []).map(walk).find(Boolean);
   const blocks = walk(row).children, at = blocks.findIndex(b => b.id === "actions");
   const drawn = ["tab-new", "panel-toggle", "minimize", "maximize", "close-window"];
-  const wasWindow = env.window, wasParts = env.sidebarParts;
-  for (const mode of ["lists", "inbox"]) for (const open of [false, true]) {
-    env.window = () => ({ platform: "macos", buttons: false }); env.sidebarParts = () => ({ stack: { active: mode } }); panelOpen = open;
+  const wasWindow = env.window;
+  for (const open of [false, true]) {
+    env.window = () => ({ platform: "macos", buttons: false }); panelOpen = open;
     const view = load(__dirname), ids = list => list.flatMap(b => b.content ? (part = b.content.props, drawn.filter(id => find(view.render(), id))) : []);
-    const before = ids(blocks.slice(0, at)), after = ids(blocks.slice(at + 1)), state = `${mode}, panel ${open ? "open" : "closed"}`;
+    const before = ids(blocks.slice(0, at)), after = ids(blocks.slice(at + 1)), state = `panel ${open ? "open" : "closed"}`;
     assert.deepEqual(after, open ? [] : ["panel-toggle"], `only the closed panel's toggle follows Details (${state})`);
-    // 4 from Details to the closed panel's toggle, and from Lists' + to Details (P3).
+    // 4 from Details to the closed panel's toggle, and from the + to Details (P3).
     const lead = (part = { part: "window" }, find(view.render(), "window-end").style.pl ?? 0), trail = (part = { part: "end" }, find(view.render(), "tabs-end").style.pr ?? 0);
-    assert.deepEqual([lead, trail], [open ? 0 : 4, mode === "lists" ? 4 : 0], `4 beside Details (${state})`);
-    assert.deepEqual(before, mode === "lists" ? ["tab-new"] : [], `Lists' + comes before Details (${state})`);
+    assert.deepEqual([lead, trail], [open ? 0 : 4, 4], `4 beside Details (${state})`);
+    assert.deepEqual(before, ["tab-new"], `the + comes before Details (${state})`);
   }
-  env.window = wasWindow; env.sidebarParts = wasParts; panelOpen = false; part = { part: "window" };
+  env.window = wasWindow; panelOpen = false; part = { part: "window" };
 }
 // The closed panel's toggle ends 12 from the window edge, where the open panel's head puts it (t3-chrome check-surfaces), on
 // rows as high, so the 28 buttons share a centre too.
@@ -178,40 +177,6 @@ root = tabs.render();
 [].concat(find(root, "tab-b").handlers["on_mouse_down:middle"]).forEach(f => f({}, cx));
 assert.equal(calls.pop()[0], "t3-tabs.close-tab:b", "a middle press closes the tab");
 
-// In Lists a snooze's end brings a tab's done mark back with nothing else changing, so the strip redraws itself then, once.
-{
-  let now = 1000000, notified = 0, mode = "lists";
-  const waits = [], due = () => waits.filter(w => !w.gone).map(w => w.at - now);
-  const drawCx = { ...cx, notify() { notified++; }, timer: { after(ms, f) { const w = { at: now + ms, f, cancel() { w.gone = true; } }; waits.push(w); return w; } } };
-  const elapse = ms => { now += ms; for (const w of waits.filter(w => !w.gone && w.at <= now)) { w.gone = true; w.f(drawCx); } };
-  const clock = { now: () => now }, term = { address: "t1", state: "live", status: "done", labels: {} };
-  const tree = vm.createContext({ Date: clock });
-  vm.runInContext(kit.strip(fs.readFileSync(path.join(__dirname, "tree.js"), "utf8")) + "\nglobalThis.real = { ownStatus, treeStatus, notNews, subAgents };", tree);
-  const was = { ...env };
-  const agents = () => [{ address: "t1", tab: "b", status: "done" }], terminals = () => [term];
-  Object.assign(env, tree.real, { Date: clock, agents, terminals,
-    navigation: () => Object.assign(was.navigation(), { frame: () => ({ tabs: [tab], context: null, every: agents(), all: terminals(), panes: [] }) }),
-    sidebarParts: () => ({ stack: { active: mode } }), stopsEnd() {} });
-  const view = load(__dirname), marked = () => kit.walk(find(view.render(drawCx), "tab-b")).some(n => "rounded_full" in n.style);
-  for (const k of Object.keys(env)) if (!(k in was)) delete env[k];
-  Object.assign(env, was);
-  part = {};
-  assert.deepEqual([marked(), due()], [true, []], "nothing snoozed: its done shows, and nothing waits");
-  term.labels.snoozed = String(now + 60000);
-  assert.deepEqual([marked(), due()], [false, [60000]], "snoozed, its done is no news: one redraw waits for the wake");
-  view.render(drawCx);
-  assert.deepEqual(due(), [60000], "drawn again, the same one");
-  elapse(60000);
-  assert.deepEqual([notified, marked(), due()], [1, true, []], "the wake redraws, the mark is back, and nothing waits after it");
-  term.labels.snoozed = String(now + 60000); view.render(drawCx);
-  mode = "inbox"; view.render(drawCx);
-  assert.deepEqual(due(), [], "with the Inbox the strip has no marks: nothing to wait for");
-  mode = "lists"; view.render(drawCx);
-  assert.deepEqual(due(), [60000]);
-  view.close();
-  assert.deepEqual(due(), [], "closing ends the wait");
-}
-
 const chrome = load(path.join(__dirname, "../t3-chrome"));
 part = { footer: true };
 root = chrome.render();
@@ -219,39 +184,12 @@ for (const id of ["settings", "t3-settings"]) assert.equal(click(root, id).style
 assert.deepEqual(calls.splice(0).map(c => c[0]), ["app.settings", "t3-tabs.settings"]);
 part = {};
 root = chrome.render();
-assert.equal(find(root, "sidebar-mode"), null, "the mode is a setting and ⌘⇧L, not a brand-bar button");
 assert.equal(click(root, "sidebar-toggle").style.h, 28);
 assert.deepEqual(calls.splice(0).map(c => c[0]), ["t3-tabs.toggle-sidebar"]);
 part = { part: "panel" };
 root = chrome.render();
 for (const id of ["panel-wide", "panel-close"]) assert.equal(click(root, id).style.h, 28);
 assert.deepEqual(calls.splice(0), [["wide"], ["hide"]]);
-
-const pending = [], timedCx = { ...cx, timer: { after(ms, callback) { const task = { ms, callback, cancel() { this.cancelled = true; } }; pending.push(task); return task; }, every() { return { cancel() {} }; } } };
-const tick = ms => { const i = pending.findIndex(task => !task.cancelled && task.ms === ms); assert.notEqual(i, -1); pending.splice(i, 1)[0].callback(timedCx); };
-const bounds = { x: 10, y: 20, width: 30, height: 24 };
-const crumbContext = { space: { id: 's', name: 'Space' }, head: 'agent', parent: 'parent' };
-const crumbData = { every: [{ address: 'agent', title: 'Wide title' }, { address: 'parent', title: 'Parent' }], ps: [], name: a => a.title, narrow: false };
-env.projectMark = () => element();
-const crumbs = load(__dirname);
-root = crumbs.crumb(t, crumbContext, crumbData);
-assert.ok(find(root, 'text-name-peer-agent'), 'the breadcrumb uses the shared measured text');
-find(root, 'text-name-peer-agent').handlers.on_size_change({ width: 40 }, cx);
-find(root, 'text-measure-peer-agent').handlers.on_size_change({ width: 90 }, cx);
-root = crumbs.crumb(t, crumbContext, crumbData);
-const title = find(root, 'peer-agent');
-title.handlers.on_hover(true, timedCx); assert.equal(crumbs.details, undefined, 'cut names retain the opening delay');
-tick(150); tick(34); assert.equal(crumbs.details, 'peer-agent'); assert.equal(crumbs.detailsIn, true, 'the original details timer finishes its fade in');
-title.handlers.on_mouse_move({ bounds }); assert.equal(crumbs.detailsBox.key, 'peer-agent'); assert.equal(crumbs.detailsBox.box, bounds);
-title.handlers["on_mouse_down:left"]({ bounds }, timedCx); assert.equal(crumbs.details, null, 'press closes the tooltip');
-title.handlers.on_click({}, cx);
-assert.equal(calls.at(-1)[1].at.x, 10); assert.equal(calls.at(-1)[1].at.y, 48, 'title menu retains its pressed anchor');
-title.handlers["on_mouse_down:right"]({}, timedCx); assert.equal(calls.at(-1)[0], 'agent'); assert.equal(calls.at(-1)[1].address, 'agent');
-find(root, 'text-name-peer-agent').handlers.on_size_change({ width: 90 }, cx);
-root = crumbs.crumb(t, crumbContext, crumbData);
-find(root, 'peer-agent').handlers.on_hover(true, timedCx); assert.equal(crumbs.details, null, 'whole titles show no repeated label');
-root = crumbs.crumb(t, crumbContext, { ...crumbData, narrow: true });
-find(root, 'crumb-parent').handlers.on_hover(true, timedCx); assert.equal(crumbs.details, 'crumb-parent', 'an ellipsis still shows the full parent name');
 
 // bar-measure only writes KEY.compact when the boolean value actually changes.
 {

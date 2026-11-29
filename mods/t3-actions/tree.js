@@ -1,4 +1,4 @@
-// An agent with the sub-agents it started, one reading for Inbox cards, the agents list, tabs and pane headers:
+// An agent with the sub-agents it started, one reading for the agents list, tabs and pane headers:
 // one stuck anywhere in it needs the person; then its own unread reply; an agent waiting on working sub-agents
 // is still at work.
 
@@ -40,7 +40,7 @@ const isAgent = (k) => k.status != null || Boolean(k.program?.agent);
 
 // The live sub-agents a level under `addr`: a shell between isn't one, and what it started stands where it would have.
 // `seen` stops a loop in the parents.
-export function agentKids(all, addr, seen = new Set()) {
+function agentKids(all, addr, seen = new Set()) {
   return (byParent(all).kids.get(addr) ?? []).filter((k) => !seen.has(k.address))
     .flatMap((k) => isAgent(k) ? [k] : (seen.add(k.address), agentKids(all, k.address, seen)));
 }
@@ -73,20 +73,6 @@ export function treeStatus(own, kids) {
   if (own == null) return own;
   if (own === "blocked" || kids.includes("blocked")) return "blocked";
   return own !== "done" && kids.includes("working") ? "working" : own;
-}
-
-// A settled agent stays settled until new work: busy now, or a turn ended since. Label removal can still be in flight,
-// or the Inbox not started, so the label alone isn't enough. `k` is its terminal.
-export function stillSettled(k, word, kids) {
-  const label = k?.labels?.settled;
-  if (!label) return false;
-  const busy = (s) => s === "working" || s === "blocked";
-  return !busy(word) && !kids.some(busy) && (k.turn ?? 0) <= Number(label.split(":")[1]);
-}
-
-// Settled or snoozed (until it wakes) isn't news in either sidebar.
-export function notNews(k, word, kids) {
-  return stillSettled(k, word, kids) || Number(k?.labels?.snoozed) > Date.now();
 }
 
 // Snapshot once per render, like namer(): what's under each address, as words to put together (treeStatus).

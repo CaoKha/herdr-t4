@@ -4,30 +4,14 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "sidebar.js"), "utf8").replace(/^import [^;]*;\n/gm, "").replace(/^export /gm, "");
-const { sidebarParts, toggleLeft } = vm.runInNewContext(source + "\n({ sidebarParts, toggleLeft });");
+const { sidebarRail, toggleLeft } = vm.runInNewContext(source + "\n({ sidebarRail, toggleLeft });");
 
-for (const active of ["inbox", "lists"]) {
-  for (const hidden of [false, true]) {
-    const stack = { id: "sidebar-lists", active };
-    const rail = { id: "sidebar", hidden, children: [{ children: [stack] }] };
-    const root = { children: [{ id: "other" }, { children: [rail] }] };
-    const found = sidebarParts(root);
-    assert.equal(found.rail, rail, "the rail keeps its own visibility and size");
-    assert.equal(found.stack, stack, "the selected mode is independent of the rail's visibility");
-  }
+for (const hidden of [false, true]) {
+  const rail = { id: "sidebar", hidden, children: [{ id: "lists", children: [] }] };
+  const root = { children: [{ id: "other" }, { children: [rail] }] };
+  assert.equal(sidebarRail(root), rail, "found nested, whether shown or hidden");
 }
-
-const rail = { id: "sidebar", size: { px: 256 } }, stack = { id: "sidebar-lists", active: "inbox" };
-const withoutStack = sidebarParts({ children: [rail] });
-assert.equal(withoutStack.rail, rail);
-assert.equal(withoutStack.stack, undefined, "a standalone sidebar has no selected mode");
-const withoutRail = sidebarParts({ children: [stack] });
-assert.equal(withoutRail.rail, undefined, "a stack does not imply a sidebar rail");
-assert.equal(withoutRail.stack, stack);
-for (const root of [undefined, null, {}]) {
-  const found = sidebarParts(root);
-  assert.deepEqual([found.rail, found.stack], [undefined, undefined]);
-}
+for (const root of [undefined, null, {}, { children: [{ id: "lists" }] }]) assert.equal(sidebarRail(root), undefined);
 
 // The sidebar's toggle stands in one place, shown or hidden, as T3's: past the macOS window buttons when the layout draws
 // them (traffic lights 16 in: the last ends at 68, unzoomed), else 8 in.
@@ -37,4 +21,4 @@ assert.equal(toggleLeft(mac, lit, 2), 37, "the buttons are screen points; the in
 for (const [w, root] of [[{ ...mac, fullscreen: true }, lit], [{ platform: "macos" }, lit], [mac, {}], [{ platform: "linux", titlebar: "none" }, lit], [undefined, undefined]])
   assert.equal(toggleLeft(w, root, 1), 8, "no window buttons of the layout's: 8 in");
 
-console.log("ok: sidebar parts: Inbox, Lists, visibility, missing stack and missing rail; the toggle's one place.");
+console.log("ok: sidebar rail found shown or hidden, or missing; the toggle's one place.");

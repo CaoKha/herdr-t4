@@ -13,7 +13,7 @@ import { dragGone, glow, hoverKept, tip, tipMark, POINTER_WATCH, pointerMoved } 
 import { openMenu } from "./menu.js";
 import { stopsInit, stopsEnd, stop, focusRoot, enter } from "./focus.js";
 import { trigger } from "./trigger.js";
-import { sidebarParts } from "./sidebar.js";
+import { sidebarRail } from "./sidebar.js";
 import { KEY, closedKey, readLocal, writeLocal } from "./store.js";
 import { button, radiusOf, keepPress } from "./button.js";
 import { alpha } from "./color.js";
@@ -23,11 +23,7 @@ import { ui } from "./layout-settings.js";
 // T3's project row, and its list's 1px between items (gap-px). A drag's math goes by the pitch.
 const ROW = 32, STACK = 1;
 const pitch = () => ui(ROW) + STACK;
-// Docked alone there's no Inbox to be behind.
-const listInView = (root = layout()) => {
-  const { rail, stack } = sidebarParts(root);
-  return stack?.active !== "inbox" && !rail?.hidden;
-};
+const listInView = (root = layout()) => !sidebarRail(root)?.hidden;
 
 export default class Spaces extends View {
   async close() { this.repos?.close(); stopsEnd(this); }
@@ -372,7 +368,7 @@ export default class Spaces extends View {
     8, { enter: select });
   }
 
-  // Dragging, as T3's sidebar and the inbox do it: press a space and move 6px to lift it, with its worktrees when it's a
+  // Dragging, as T3's sidebar does it: press a space and move 6px to lift it, with its worktrees when it's a
   // checkout; it follows the pointer and the list opens a gap where letting go puts it. Within its machine only.
   dragTo(e, cx) {
     const d = this.drag;
@@ -448,10 +444,9 @@ export default class Spaces extends View {
         cx.stop_propagation();
         this.letGo(cx, true);
       }))
-      // As tall as Inbox's top row, T3's.
+      // As tall as T3's top row.
       .child(h_flex().id("spaces-heading").h(32).flex_none().pl(18).pr(8).items_center().justify_between().text_size(ui(12)).font_medium().text_color(t.dim)
         .child(div().text_color(t.muted).child("Spaces"))
-        // The same two as Inbox's top row, so switching modes moves nothing.
         .child(h_flex().flex_none().items_center()
           .child(tool("space-new", "New space", "folder-plus", newSpaceButton(props()?.newMenu, sp)))
           .child(tool("space-new-tab", "New tab in…", "square-pen", { closed: closedKey(props()?.newMenu ?? "new-menu"), onOpen: () => run("mod.open", { name: props()?.newMenu ?? "new-menu" }) }))))
@@ -459,7 +454,7 @@ export default class Spaces extends View {
         .on_mouse_move((e, cx) => this.dragTo(e, cx))
         // Released anywhere in the list, it lands where the gap is.
         .on_mouse_up("left", (_e, cx) => this.letGo(cx))
-        // Herdr reports no release outside the sidebar, so leaving ends a drag, as in the inbox: back where it was.
+        // Herdr reports no release outside the sidebar, so leaving ends a drag: back where it was.
         .on_hover((on, cx) => { if (!on && (this.drag || this.dragFocus)) this.letGo(cx, true); })
         .child(v_flex().id("space-content").w_full().flex_none().px(8).pt(4).pb(8)
           // Inside the padding, so the rows that left and the lifted one line up with the rows.

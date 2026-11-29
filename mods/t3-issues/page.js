@@ -159,7 +159,7 @@ export function line(view, t, id, label, act, children, on = false) {
 }
 
 /**
- * A folding section: Inbox's shelf heading at 28 (shelf.js), then its rows while open. `open` is the caller's (sectionOpen,
+ * A folding section: a shelf heading at 28 (shelf.js), then its rows while open. `open` is the caller's (sectionOpen,
  * or a default); `summary` ({ text, color }) on the heading's right while shut; a click keeps the choice (toggleSection).
  */
 export function section(view, t, key, title, rows, { open, count = null, summary = null }) {

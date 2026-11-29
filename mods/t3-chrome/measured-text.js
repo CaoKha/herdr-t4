@@ -1,6 +1,5 @@
 import { div } from "gpui-kit";
-import { Popup } from "gpui-base";
-import { tip, tipCard, FADE } from "./tip.js";
+import { tip } from "./tip.js";
 import { ui, zoom } from "./layout-settings.js";
 
 const textStyle = (el, size, weight) => weight === "medium" ? el.text_size(ui(size)).font_medium() : el.text_size(ui(size)).font_normal();
@@ -32,14 +31,4 @@ export function isTextCut(view, id, { shown = true } = {}) {
 
 export function measuredTooltip(view, t, id, label, trigger, { shown = true, ...options } = /** @type {{ shown?: boolean, action?: any, hint?: string, below?: boolean, delay?: number, off?: any }} */ ({})) {
   return isTextCut(view, id, { shown }) ? tip(view, t, id, label, trigger, options) : trigger;
-}
-
-// The breadcrumb's original Popup; callers retain their own focus, press, menu and hover timing.
-export function named(view, t, id, label, trigger, { shown = true, at = 0, onHover, onMove } = /** @type {{ shown?: boolean, at?: number, onHover?: Function, onMove?: Function }} */ ({})) {
-  const on = view.details === id && view.detailsIn;
-  const card = Popup.new(`details-${id}`, div()).absolute().bottom(0).left(at - 9).size(1)
-    .when(view.details === id || view.detailsOut === id, pop => pop.content(tipCard(t, `details-card-${id}`)
-      .mt(4).opacity(on ? 1 : 0).top(on ? 0 : -4).transition("opacity", FADE).transition("top", FADE).child(label)));
-  return trigger.relative().on_hover((hovered, cx) => onHover?.(hovered, isTextCut(view, id, { shown }), cx))
-    .on_mouse_move(e => onMove?.(e)).when([view.details, view.detailsOut].includes(id), el => el.child(card));
 }

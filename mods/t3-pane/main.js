@@ -13,7 +13,6 @@ import { stopsInit, stopsEnd, stop, focusRoot, within } from "./focus.js";
 import { trigger, hang } from "./trigger.js";
 import { menuJump, scrollList, litProp, propsLit } from "./list.js";
 import { menuRow, menuHint, MENU_ROW } from "./menu-row.js";
-import { sidebarPage } from "./sidebar.js";
 import { KEY, closedKey } from "./store.js";
 import { openMenu } from "./menu.js";
 import { button as drawButton, radiusOf, GROUP_GAP, keepPress } from "./button.js";
@@ -38,7 +37,7 @@ export default class Pane extends View {
       this.kidLit = propsLit() >= 0 ? undefined : null;
       this.keys = cx.focus_handle();
       this.keys.focus();
-      // A working one's time runs on, as the Inbox's pill. With all of them ended, the list goes.
+      // A working one's time runs on. With all of them ended, the list goes.
       this.clock = cx.timer.every(1000, (cx) => {
         if (!kidTree(terminals(), props().kids).length) closeOverlay(props().overlay);
         else cx.notify();
@@ -82,7 +81,7 @@ export default class Pane extends View {
       if (menu) openMenu(this, "agent", { address }, cx);
       else run("terminal.peek", { terminal: address });
     };
-    // T3's text-2xs with tabular figures: the time in monospace children, one per part, as the Inbox's pill.
+    // T3's text-2xs with tabular figures: the time in monospace children, one per part.
     const mono = monoFont();
     // No status_ms means unchanged since creation, for working and idle alike.
     const since = (k) => k.status_ms || k.created_ms || 0;
@@ -166,12 +165,8 @@ export default class Pane extends View {
     const every = agents(), all = terminals(), named = namer({ terminals: all, spaces: sp, agents: every })(p);
     const pic = programIcon(programOf(p), 14, t.muted);
     // A name that is only the program's says what its icon already does.
-    // With the Inbox the bar's breadcrumb names the agent in view: an agent's pane shown alone (its tab's only one, or zoomed)
-    // doesn't say it again. Split, the names tell the panes apart.
     const alone = p.zoomed || ps.filter((q) => q.tab === p.tab).length === 1;
-    const inbox = sidebarPage() === "inbox";
-    const crumbed = alone && inbox && every.some((a) => a.address === p.terminal);
-    const name = crumbed || (!p.mod && pic && named === p.program?.name) ? "" : named;
+    const name = !p.mod && pic && named === p.program?.name ? "" : named;
     // Split, the panes beside the focused one recede, as T3's split terminals do, with no ring: their icon, name and folder a
     // step down, back up while hovered. Its buttons stay as they are.
     const quiet = !alone && !p.focused && !this.hovered;
@@ -199,7 +194,7 @@ export default class Pane extends View {
       .when(Boolean(name), (el) => el.child(div().id(`ph-name-${pane}`).min_w(0).truncate().font_medium().text_color(p.focused ? t.foreground : t.muted).when(quiet, (e) => e.opacity(0.5)).child(name)))
       .child(div().relative().flex_1().min_w(0).h_full().ml(6).flex().items_center()
         .child(div().id(`ph-folder-${pane}`).flex_1().min_w(0).truncate().pr(12).text_color(t.dim).when(quiet, (el) => el.opacity(0.5)).child(folder(p.cwd)))
-        // Over the folder's end, so hovering moves nothing else, as in the agents list and the inbox.
+        // Over the folder's end, so hovering moves nothing else, as in the agents list.
         .when(this.hovered || within(this, [head, ...tools]), el => el.child(h_flex().absolute().top(0).bottom(0).right(0).pl(12).flex_none().gap(GROUP_GAP).items_center().bg(t.background)
           .child(this.button(t, `ph-r-${pane}`, "mods/t3-pane/icons/square-split-horizontal.svg", "Split right", () => run("pane.split", { direction: "right", pane }), "pane.split:right"))
           .child(this.button(t, `ph-d-${pane}`, "mods/t3-pane/icons/square-split-vertical.svg", "Split down", () => run("pane.split", { direction: "down", pane }), "pane.split:down"))

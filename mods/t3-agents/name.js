@@ -1,4 +1,4 @@
-// What a terminal is on, one rule for Inbox cards, the agents list, tabs and pane headers:
+// What a terminal is on, one rule for the agents list, tabs and pane headers:
 // its Pi session while Pi runs; for a lone top-level agent, a named tab before a telling title; when top-level agents share a tab,
 // each telling title before the named tab; else the program. Sub-agents never inherit a tab's name.
 // A terminal with no title of its own reports its address (t9) as one: that tells nothing.

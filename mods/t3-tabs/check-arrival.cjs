@@ -3,7 +3,7 @@ const assert = require("node:assert/strict"), fs = require("node:fs"), vm = requ
 const kit = require("./check-kit.js"), el = kit.elements();
 const read = (file) => fs.readFileSync(`${__dirname}/${file}`, "utf8");
 const mod = (file, name) => kit.strip(read(file)).replace("export default class", `globalThis.${name} = class`);
-const navigation = kit.bundle(read, "navigation.js");
+const navigation = kit.bundle(read, "navigation.js") + "\n" + kit.strip(read("sidebar.js"));
 const panel = `const GROUP_GAP = (() => { ${kit.strip(read("button.js"))}; return GROUP_GAP; })();
 ${kit.strip(read("surfaces.js"))}\n${kit.strip(read("panel.js"))}`;
 
@@ -47,7 +47,7 @@ function fixture(from, { hidden = false, buttons = false, home = "t3-home" } = {
     View: class {}, checking: () => true, div: el, h_flex: el, v_flex: el, theme: () => ({}), props: () => ({ part: "keys" }), settings: () => ({}),
     shared: key => saved[key], setShared: (key, val) => { saved[key] = val; }, window: () => ({ buttons }),
     spaces, panes, agents: () => [], terminals: () => [], machines: () => [], focused: () => null,
-    layout: () => ++layouts && ({ children: [{ id: "sidebar", hidden, children: [{ id: "sidebar-lists", active: "lists" }] },
+    layout: () => ++layouts && ({ children: [{ id: "sidebar", hidden, children: [{ id: "lists" }] },
       { id: "work", hidden: wide, children: [{ id: "work-view", active: view, children: [{ id: "work-away", children: [{ id: "tabs-row", size: { px: row } },
         { id: "window-end", size: { px: end } }, { id: "work-main", active: child }] }, { id: "work-home", children: [{ id: "home-row", size: { px: 40 } }, { id: "home-surface" }] }] }] },
       { id: "panel", hidden: !open, children: [{ id: "panel-body", active: page, children: ["panel-empty", "files", "review"].map(id => ({ id })) }] }] }),

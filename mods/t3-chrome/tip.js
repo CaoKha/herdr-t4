@@ -11,8 +11,8 @@ export function keyOf(action) {
 }
 
 // The undo notice's button, as T3's threadUndoLabel: the key in it, so no hover is needed to learn it, and plain Undo with none bound.
-export function undoLabel(...actions) {
-  const key = actions.map(keyOf).find(Boolean);
+export function undoLabel(action) {
+  const key = keyOf(action);
   return key ? `${key} to undo` : "Undo";
 }
 

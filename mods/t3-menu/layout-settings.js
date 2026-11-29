@@ -4,9 +4,8 @@ import { props, run, settings, shared } from "herdr";
 import { KEY } from "./store.js";
 
 export const SETTINGS = KEY.settings;
-// afterAway: where putting away the agent in view lands, "home" or "next" (card). homeMod: the mod Home is, by its folder's name; null, a terminal.
-// textSize: the text size in px; null, Herdr's interface size.
-const DEFAULTS = { afterAway: "home", homeMod: "t3-home", textSize: null };
+// homeMod: the mod Home is, by its folder's name; null, a terminal. textSize: the text size in px; null, Herdr's interface size.
+const DEFAULTS = { homeMod: "t3-home", textSize: null };
 export const t3Settings = () => ({ ...DEFAULTS, ...shared(SETTINGS) });
 
 // T3's sizes are written at 13px text. Settings' Text size, else Herdr's ui_font_size, scales them (docs/internals/t3-tokens.md

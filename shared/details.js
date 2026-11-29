@@ -1,4 +1,4 @@
-// A thing's details as T3's thread card, with its timing: for Inbox rows and tabs.
+// A thing's details as T3's thread card, with its timing: for Agents rows and tabs.
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { POINTER_WATCH, pointerAt, pointerGone, pointerMoved, FADE } from "./tip.js";
@@ -6,7 +6,7 @@ import { alpha } from "./color.js";
 import { ui } from "./layout-settings.js";
 
 // As T3's tooltip group: while a card is up, or was a moment ago, the next opens at once.
-export const detailsLive = (view) => Boolean(view.details) || Date.now() - (view.detailsClosed ?? 0) < 400;
+const detailsLive = (view) => Boolean(view.details) || Date.now() - (view.detailsClosed ?? 0) < 400;
 
 function fadeOut(view, key, cx) {
   view.detailsFade?.cancel();

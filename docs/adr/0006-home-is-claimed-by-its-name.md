@@ -4,7 +4,7 @@ Home's id is recorded only in this machine's `shared.json`, while spaces live in
 
 ## Considered Options
 
-- **A visible reserved name, such as `t3-home`**: Go to and the Inbox show space names, so users would see it.
+- **A visible reserved name, such as `t3-home`**: Go to and Spaces show space names, so users would see it.
 - **"Named Home and has a `t3-home` pane"**: the default page can be closed, and a user's space can have that pane too.
 
 A wrong match hides a user's space, while a missed one at most adds an extra Home, so only a strict match is taken.

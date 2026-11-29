@@ -14,4 +14,4 @@ Buttons are now drawn by `button()` in `shared/button.js`, following T3 `ui/butt
 ## Consequences
 
 - The helper handles only looks and `role`; clicks (or passing `act`), `hot` hover tracking, `stop()` and `tip()` are still added by the caller: keyboard stops and tooltips each have their own state (`focus.js`, `tip.js`), and not every view that draws a button needs them. Buttons that open a popup have `trigger()`, which wires these up.
-- Rows, tabs, segmented switches, calendar cells, select triggers, button groups, input steppers, inline links and the hover controls on Inbox rows are not buttons and keep their own drawing (listed below the table). Buttons in sidebar rows use the `row` surface: like T3's row controls they only brighten, with no background.
+- Rows, tabs, segmented switches, calendar cells, select triggers, button groups, input steppers, inline links and the hover controls on Agents rows are not buttons and keep their own drawing (listed below the table). Buttons in sidebar rows use the `row` surface: like T3's row controls they only brighten, with no background.

@@ -1,5 +1,5 @@
-// Clean up (docs/internals/specs/dialogs.md#clean-up), drawn as Inbox is: Settled and Idle shells shelves folded to their counts, then Left behind cards.
-// t3-tabs.cleanup opens it: props { settled: [row + terminal], shells: [row + terminal], cards: [row + process], command: { name } | null }, a row { pane, name, space, spaceId, machine, program }.
+// Clean up (docs/internals/specs/dialogs.md#clean-up): an Idle shells shelf folded to its count, then Left behind cards.
+// t3-tabs.cleanup opens it: props { shells: [row + terminal], cards: [row + process], command: { name } | null }, a row { pane, name, space, spaceId, machine, program }.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { theme, run, closeOverlay, props, panes, spaces, focused, agents, terminals } from "herdr";
@@ -8,7 +8,7 @@ import { button, radiusOf, tint } from "./button.js";
 import { glow } from "./tip.js";
 import { shelfHead } from "./shelf.js";
 import { programIcon } from "./program.js";
-import { ownStatus, stillSettled, subAgents } from "./tree.js";
+import { subAgents } from "./tree.js";
 import { alpha } from "./color.js";
 import { projectMark } from "./project.js";
 import { dialog, dialogTitle, dialogButton } from "./dialog.js";
@@ -19,7 +19,6 @@ const cleanUpAnd = (list) => list.length === 1 ? list[0] : `${list.slice(0, -1).
 export function initCleanUp(view, cx) {
   view.ask = cx.focus_handle();
   view.ask.focus();
-  view.openSettled = false;
   view.openShells = false;
   view.overRow = null;
   view.overCard = null;
@@ -32,7 +31,7 @@ const hoverOver = (view, key, id) => (over, cx) => {
   if (to !== view[key]) { view[key] = to; cx.notify(); }
 };
 
-// The space's own mark, as Inbox's cards wear it; a space already gone keeps a plain one. `all`, `ps`: spaces() and panes(),
+// The space's own mark; a space already gone keeps a plain one. `all`, `ps`: spaces() and panes(),
 // read once a draw (each read copies them).
 const marker = (t, all, ps) => (r) => projectMark("mods/t3-actions", all.find((x) => x.id === r.spaceId) ?? { id: r.spaceId, name: r.space, machine: r.machine }, 16, t, ps, true);
 
@@ -50,13 +49,11 @@ function actionButton(view, t, id, { text, label, act }) {
     .on_click((_e, cx) => { cx.stop_propagation(); act(); }), radiusOf("micro"));
 }
 
-// What closes: Settled's slim row with fixed columns (mark, icon, name, space, Close) so hover never shifts widths.
-function closeRow(view, t, prefix, r, done, mark, closePane) {
-  const id = `${prefix}-${r.pane}`, closeId = `clean-up-close-pane-${r.pane}`;
+// What closes: a slim row with fixed columns (mark, icon, name, space, Close) so hover never shifts widths.
+function closeRow(view, t, r, done, mark, closePane) {
+  const id = `clean-up-shell-${r.pane}`, closeId = `clean-up-close-pane-${r.pane}`;
   const lit = view.overRow === id || view.hot === id || view.hot === closeId || within(view, [id, closeId]);
-  const icon = prefix === "clean-up-settled"
-    ? programIcon(r.program, 14, t.muted, "mods/t3-actions/icons/terminal.svg")
-    : svg("mods/t3-actions/icons/terminal.svg").size(14).flex_none().text_color(t.muted);
+  const icon = svg("mods/t3-actions/icons/terminal.svg").size(14).flex_none().text_color(t.muted);
   const meta = h_flex().flex_none().max_w(180).gap(6).items_center().text_size(ui(12)).text_color(t.dim)
     .child(div().min_w(0).truncate().child(r.space))
     .when(Boolean(r.machine), (el) => el
@@ -76,7 +73,7 @@ function closeRow(view, t, prefix, r, done, mark, closePane) {
     .when(Boolean(closeBtn), (el) => el.child(closeBtn)), 6);
 }
 
-// A program left behind, as Inbox's card: space, process and Stop fixed on line 1, name on line 2. A click goes
+// A program left behind, as a card: space, process and Stop fixed on line 1, name on line 2. A click goes
 // there; Stop stops it at once, a word rather than the ×s that open a dialog elsewhere.
 function card(view, t, c, done, mark) {
   const id = `clean-up-card-${c.pane}`, stopId = `clean-up-stop-${c.pane}`;
@@ -104,12 +101,10 @@ function card(view, t, c, done, mark) {
 const stopCard = (pane) => run(`t3-tabs.stop-pane:${pane}`, {});
 
 // The card or expanded row Ctrl+D acts on: the one holding the keyboard, else the one under the pointer.
-function litTarget(view, settled, shells, cards) {
+function litTarget(view, shells, cards) {
   const id = onStop(view) ?? view.overCard ?? view.overRow ?? view.hot;
   const c = cards.find((x) => id === `clean-up-card-${x.pane}` || id === `clean-up-stop-${x.pane}`);
   if (c) return { kind: "card", pane: c.pane };
-  const s = (view.openSettled ? settled : []).find((x) => id === `clean-up-settled-${x.pane}` || id === `clean-up-close-pane-${x.pane}`);
-  if (s) return { kind: "settled", pane: s.pane };
   const sh = (view.openShells ? shells : []).find((x) => id === `clean-up-shell-${x.pane}` || id === `clean-up-close-pane-${x.pane}`);
   return sh ? { kind: "shell", pane: sh.pane } : null;
 }
@@ -128,12 +123,6 @@ export function cleanUpView(view, cx = undefined) {
     if (r.terminal && pane.terminal && pane.terminal !== r.terminal) return null;
     return { pane, term: pane.terminal ?? r.terminal };
   };
-  const stillSettledRow = (r) => {
-    const at = rowPane(r);
-    if (!at?.term) return false;
-    const a = byAgent.get(at.term), k = byAddr.get(at.term);
-    return Boolean(a && k && stillSettled(k, ownStatus(a.status, at.term, terms), kids(at.term)));
-  };
   const stillShell = (r) => {
     const at = rowPane(r);
     if (!at) return false;
@@ -142,10 +131,9 @@ export function cleanUpView(view, cx = undefined) {
     return !byAgent.has(at.term) && !at.pane.program?.agent && k?.status == null && !kids(at.term).length;
   };
   // A row goes as its pane does or stops being idle: stopped here, or changed anywhere; counts and closing spaces follow.
-  const settled = (p.settled ?? []).filter(stillSettledRow);
   const shells = (p.shells ?? []).filter(stillShell);
   const cards = (p.cards ?? []).filter((c) => byPane.has(c.pane));
-  const total = settled.length + shells.length, both = settled.length > 0 && shells.length > 0;
+  const total = shells.length;
   if (!total && !cards.length && !view.closing) {
     view.closing = true;
     if (cx?.timer) cx.timer.after(0, () => done());
@@ -155,34 +143,17 @@ export function cleanUpView(view, cx = undefined) {
     const tabs = new Set((s.tabs ?? []).map((c) => c.id)), mine = ps.filter((x) => tabs.has(x.tab));
     return mine.length > 0 && mine.every((x) => set.has(x.pane));
   }) : [];
-  const settledSet = new Set(settled.map((r) => r.pane)), shellsSet = new Set(shells.map((r) => r.pane));
-  const closingSettled = closingSpaces(settledSet);
-  const closingShells = closingSpaces(shellsSet);
-  const closingAll = closingSpaces(new Set([...settledSet, ...shellsSet]));
-  const singleClosed = new Set([...closingSettled, ...closingShells].map((s) => s.id));
-  const combinedCloses = both && closingAll.some((s) => !singleClosed.has(s.id));
-  const runScoped = (suffix) => { if (!p.command) return; run(`${p.command.name}:${suffix}`, p.command.args ?? {}); };
-  const closePane = p.command ? (pane) => runScoped(`pane:${pane}`) : null;
+  const closing = closingSpaces(new Set(shells.map((r) => r.pane)));
+  const closePane = p.command ? (pane) => run(`${p.command.name}:pane:${pane}`, p.command.args ?? {}) : null;
   const yes = () => { if (!total || !p.command) return; done(); run(p.command.name, p.command.args ?? {}); };
-  const toggleSettled = (_e, cx) => { view.openSettled = !view.openSettled; cx.notify(); };
   const toggleShells = (_e, cx) => { view.openShells = !view.openShells; cx.notify(); };
-  const shelf = ({ scope, title, rows, rowPrefix, open, toggle, closing, label }) => (el) => el.child(v_flex()
-    .child(shelfHead(view, t, "t3-actions", `clean-up-${scope}`, title, { count: rows.length,
-      open,
-      toggle,
-      side: closing.length ? `closes ${cleanUpAnd(closing.map((s) => s.name))}` : null,
-      trail: p.command ? actionButton(view, t, `clean-up-close-${scope}`, { text: "Close", label, act: () => runScoped(scope) }) : null,
-    }))
-    .when(open, (el) => el.child(v_flex().gap(1).children(rows.map((r) => closeRow(view, t, rowPrefix, r, done, mark, closePane))))));
-  const scopeNote = "Skips the tab you're on, and programs in the space you're in.";
-  const noteText = combinedCloses ? `Closes ${cleanUpAnd(closingAll.map((s) => s.name))}. ${scopeNote}` : scopeNote;
   return focusRoot(view, dialog("action-clean-up", t).track_focus(view.ask)
     .on_key_down((e, cx) => {
       // On a row or a button, Enter is its own.
       if (e.key === "enter") { if (onStop(view)) return; if (total > 0) yes(); else done(); }
       else if (e.key === "escape") done();
       else if (e.key === "d" && e.modifiers?.control) {
-        const hit = litTarget(view, settled, shells, cards);
+        const hit = litTarget(view, shells, cards);
         if (!hit) return;
         if (hit.kind === "card") stopCard(hit.pane);
         else if (closePane) closePane(hit.pane);
@@ -193,17 +164,17 @@ export function cleanUpView(view, cx = undefined) {
     })
     .child(div().px(24).pt(24).pb(12).child(dialogTitle(t, "Clean up")))
     .child(v_flex().id("clean-up-body").px(16).gap(8).max_h(420).overflow_y_scrollbar()
-      .when(settled.length > 0, shelf({ scope: "settled", title: "Settled", rows: settled, rowPrefix: "clean-up-settled", open: view.openSettled,
-        toggle: toggleSettled, closing: closingSettled, label: `Close ${settled.length} settled ${settled.length === 1 ? "agent" : "agents"}` }))
-      .when(shells.length > 0, shelf({ scope: "shells", title: "Idle shells", rows: shells, rowPrefix: "clean-up-shell", open: view.openShells,
-        toggle: toggleShells, closing: closingShells, label: `Close ${shells.length} idle ${shells.length === 1 ? "shell" : "shells"}` }))
+      .when(shells.length > 0, (el) => el.child(v_flex()
+        .child(shelfHead(view, t, "t3-actions", "clean-up-shells", "Idle shells", { count: shells.length, open: view.openShells, toggle: toggleShells,
+          side: closing.length ? `closes ${cleanUpAnd(closing.map((s) => s.name))}` : null }))
+        .when(view.openShells, (el) => el.child(v_flex().gap(1).children(shells.map((r) => closeRow(view, t, r, done, mark, closePane)))))))
       .when(cards.length > 0, (el) => el.child(v_flex()
         .child(shelfHead(view, t, "t3-actions", "clean-up-left", "Left behind", { count: cards.length, side: "no agent at work" }))
         .child(v_flex().gap(5).children(cards.map((c) => card(view, t, c, done, mark)))))))
     // The reason last (P9), on a line of its own level with the title, clear of the buttons.
     .child(div().id("clean-up-note").px(24).pt(12).text_size(ui(12)).line_height(`${ui(16)}px`).text_color(t.dim)
-      .child(noteText))
+      .child("Skips the tab you're on, and programs in the space you're in."))
     .child(h_flex().id("clean-up-footer").mt_auto().px(24).pt(20).pb(24).gap(8).items_center().justify_end()
       .child(dialogButton(view, t, "clean-up-no", total ? "Cancel" : "Done", "outline", done))
-      .when(total > 0, (el) => el.child(dialogButton(view, t, "clean-up-yes", `${both ? "Close all" : "Close"} ${total}`, "danger", yes)))));
+      .when(total > 0, (el) => el.child(dialogButton(view, t, "clean-up-yes", `Close ${total}`, "danger", yes)))));
 }

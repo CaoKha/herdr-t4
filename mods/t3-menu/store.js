@@ -5,11 +5,14 @@
 export const KEY = {
   // homeShown: the wallpaper's picture as Home shows it, for the Home row to draw its part (asciicn-wallpaper writes it).
   homeShown: "t3.homeShown",
-  settings: "t3.settings", pins: "t3.pins", notice: "t3.notice", focus: "t3.focus", spaceIcons: "t3.spaceIcons", agentOrder: "t3.agentOrder", panels: "t3.panels", projects: "t3.projects",
-  home: "t3-tabs.home", unsettled: "t3-tabs.unsettled", compact: "t3-tabs.compact", recent: "t3-tabs.recent",
-  inboxRows: "t3-inbox.rows", agentsRows: "t3-agents.rows", actions: "t3-actions.actions", openTarget: "t3.openTarget", detailsItems: "t3-actions.detailsItems",
+  settings: "t3.settings", pins: "t3.pins", notice: "t3.notice", focus: "t3.focus", spaceIcons: "t3.spaceIcons", panels: "t3.panels", projects: "t3.projects",
+  home: "t3-tabs.home", compact: "t3-tabs.compact", recent: "t3-tabs.recent",
+  agentsRows: "t3-agents.rows", actions: "t3-actions.actions", openTarget: "t3.openTarget", detailsItems: "t3-actions.detailsItems",
   markdown: "t3-files.markdown",
 };
+
+// How long the Undo notice can undo (notice.js); the bars that draw it read it too.
+export const LIVE_MS = 5000;
 
 // The stamp a popup's close() writes and the control that opens it reads (justClosed in focus.js): `<mod>.closed` when the mod
 // is the popup, `<mod>.<popup>Closed` when it also opens as that popup.

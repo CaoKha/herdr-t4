@@ -7,21 +7,14 @@ import { SETTINGS, t3Settings } from "./layout-settings.js";
 import { stopsInit, stop, focusRoot } from "./focus.js";
 import { menuKeys, openLit } from "./list.js";
 import { menuRow } from "./menu-row.js";
-import { sidebarPage } from "./sidebar.js";
-import { keyOf } from "./tip.js";
 
 const SECTIONS = [
   { id: "home", title: "Home", icon: "mods/t3-chrome/icons/house.svg" },
-  { id: "sidebar", title: "Sidebar", icon: "mods/t3-chrome/icons/panel-left.svg" },
   { id: "text", title: "Text", icon: "mods/t3-chrome/icons/type.svg" },
 ];
-// A row's value is t3.settings' `key`, unless it has `get` and `set`: what the sidebar shows is the layout's own stack, which
-// its key (`also`, named in the hint as keys.json binds it) switches too, so it's read from there each time and never copied into t3.settings.
+// A row's value is t3.settings' `key`.
 const ROWS = [
-  { section: "home", key: "afterAway", title: "After putting away", about: "Settling, snoozing or dragging away the agent in view.", options: () => [["home", "Home"], ["next", "Next card"]] },
   { section: "home", key: "homeMod", title: "Home shows", about: "A terminal, or a mod that offers itself with \"home\": true in its mod.json.", options: (view) => view.homeMods },
-  { section: "sidebar", key: "sidebarShows", title: "Sidebar shows", about: "The Inbox, or the Spaces and Agents lists.", also: "t3-tabs.sidebar", options: () => [["inbox", "Inbox"], ["lists", "Lists"]],
-    get: () => sidebarPage() ?? "lists", set: (child) => run("layout.select", { stack: "sidebar-lists", child }) },
   { section: "text", key: "textSize", title: "Text size", about: "The layout's panels, lists and menus; the terminals keep their own. Default is Herdr's interface size.",
     options: () => [[null, "Default"], ...[12, 13, 14, 15, 16, 18].map((n) => [n, `${n} px`])] },
 ];
@@ -61,18 +54,15 @@ export function settingsView(view) {
     if (key === "homeMod") run("t3-tabs.home-mod");
   };
   // Herdr's row: what it is on the left, the control on the right.
-  const row = (r) => {
-    const key = r.also && keyOf(r.also);
-    return h_flex().w_full().gap(16).py(12).items_center().border_b(1).border_color(t.border)
-      .child(v_flex().flex_1().min_w(0).gap(3)
-        .child(div().text_size(14).text_color(t.foreground).child(r.title))
-        .child(div().text_size(12.5).line_height("18px").text_color(t.dim).child(key ? `${r.about} ${key} switches it too.` : r.about)))
-      .child(menu(r));
-  };
-  // The layout's menu, as the agents list's sort menu, on the kit's Select as the Snooze unit's: hung 4px under the button, as
+  const row = (r) => h_flex().w_full().gap(16).py(12).items_center().border_b(1).border_color(t.border)
+    .child(v_flex().flex_1().min_w(0).gap(3)
+      .child(div().text_size(14).text_color(t.foreground).child(r.title))
+      .child(div().text_size(12.5).line_height("18px").text_color(t.dim).child(r.about)))
+    .child(menu(r));
+  // The layout's menu, as the agents list's sort menu, on the kit's Select: hung 4px under the button, as
   // wide; nothing lit until a key or the pointer gets there; ↑/↓, Home, End, typeahead, Enter or Space, Esc; the one in use ticked.
   const menu = (r) => {
-    const value = r.get ? r.get() : now[r.key];
+    const value = now[r.key];
     const options = r.options(view), id = `st-${r.key}`, label = options.find(([v]) => v === value)?.[1] ?? value;
     const { focus, keys } = view.pick[r.key], open = view.picking === r.key;
     // Opened by keys (Enter or Space on the button: no press), its first row lit; by the pointer, none (list.js openLit).
@@ -80,9 +70,7 @@ export function settingsView(view) {
     const choose = (picked) => {
       show(false);
       focus.focus();
-      if (picked === value) return;
-      if (r.set) r.set(picked);
-      else pick(r.key, picked);
+      if (picked !== value) pick(r.key, picked);
     };
     const trigger = stop(view, t, id, h_flex().id(id).w_full().h(32).px(11).gap(8).rounded(8).border_1().border_color(t.border).bg(t.raised).items_center().cursor_pointer()
       .hover((s) => s.bg(t.hover)).on_hover((on) => { view.overPick = on ? r.key : null; })

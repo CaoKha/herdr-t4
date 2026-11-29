@@ -38,14 +38,12 @@
     "ctrl-shift-tab": "t3-tabs.tab-prev",
     "ctrl-alt-[": "t3-tabs.tab-prev",
     "ctrl-alt-b": "t3-tabs.toggle-sidebar",
-    "ctrl-alt-shift-l": "t3-tabs.sidebar",
     "ctrl-alt-shift-b": "t3-tabs.details",
     "ctrl-alt-shift-e": "t3-tabs.files",
     "ctrl-alt-shift-g": "t3-tabs.review",
     "ctrl-alt-shift-u": "t3-tabs.pulls",
     "ctrl-alt-shift-i": "t3-tabs.issues",
     "ctrl-alt-shift-p": "t3-tabs.panel",
-    "ctrl-alt-shift-s": "t3-tabs.settle",
     "ctrl-alt-shift-z": "t3-tabs.undo",
     "ctrl-alt-p": "mod.open:t3-picker",
     "ctrl-alt-j": "t3-tabs.next",
@@ -66,10 +64,6 @@
     "ctrl-alt-x": "overlay.close"
   },
   "mod:t3-actions": {
-    "ctrl-alt-shift-x": "overlay.close",
-    "ctrl-alt-x": "overlay.close"
-  },
-  "mod:t3-inbox": {
     "ctrl-alt-shift-x": "overlay.close",
     "ctrl-alt-x": "overlay.close"
   },

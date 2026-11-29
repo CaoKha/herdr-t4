@@ -1,8 +1,7 @@
-import { checking, exec, spaces, panes, agents, terminals, machines, run, openOverlay, closeOverlay, focused, hc, notify, layout, shared, setShared, home, window } from "herdr";
+import { checking, exec, spaces, panes, agents, terminals, machines, run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home } from "herdr";
 import { namer, programOf, isSubAgent } from "./name.js";
-import { descendants, ownStatus, stillSettled, subAgents, terminalByAddress, treeStatus } from "./tree.js";
+import { subAgents, terminalByAddress } from "./tree.js";
 import { focusAgent, focusPane } from "./zoom.js";
-import { sidebarParts } from "./sidebar.js";
 import { agentStep } from "./agent-step.js";
 import { newTab, placeOf } from "./project.js";
 import { lookAgents } from "./known-agents.js";
@@ -24,19 +23,13 @@ async function folderExists(folder) {
 export const nameOf = (c, lead, name) => c.named ? c.name : lead ? name(lead) : "Terminal";
 
 // One instance per Tabs view; the Herdr operations also admit the check's fake core.
-export function navigation(core = { checking: () => checking(), spaces, panes, agents, terminals, machines: () => machines(), run, openOverlay, closeOverlay, focused, hc, notify, layout, shared, setShared, home: () => home(), window: () => window(), namer, programOf, focusAgent, focusPane, writeLabel, folderExists }) {
-  const { checking, spaces, panes, agents, terminals, machines, run, openOverlay, closeOverlay, focused, hc, notify, layout, shared, setShared, home, window, namer, programOf, focusAgent, focusPane, writeLabel, folderExists: checkFolder = folderExists } = core;
-  // lastIn: each tab's agent last in view, which the Inbox's bar holds while a program there has the focus.
-  // fresh: spaces where the person started something new (a New tab, New's pick, cmd-t) since last looking at an agent there.
-  const trail = {}, lastIn = {}, fresh = new Set(), owed = new Map(), waking = new Map();
-  let states = new Map();
+export function navigation(core = { checking: () => checking(), spaces, panes, agents, terminals, machines: () => machines(), run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home: () => home(), namer, programOf, focusAgent, focusPane, writeLabel, folderExists }) {
+  const { checking, spaces, panes, agents, terminals, machines, run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home, namer, programOf, focusAgent, focusPane, writeLabel, folderExists: checkFolder = folderExists } = core;
+  const trail = {}, owed = new Map();
   // Spaces that were Home until an agent started there: their rename may not have shown yet.
   const released = new Set();
   let renaming = false, going, inView, wasHome, unread, focusWas, zoomOff, asking, settingsOpen;
   let tabAnswer, tabAskSerial = 0, cleanupAnswer, cleanupSerial = 0, cleanupScanSerial = 0;
-  const inboxShown = () => sidebarParts(layout()).stack?.active === "inbox";
-  // The Inbox's ways with attention hold unless Lists is the mode (docs/adr/0002).
-  const listsShown = () => sidebarParts(layout()).stack?.active === "lists";
 
   // Home: one place to land, a space of its own on this computer, known by its id so whatever someone arranges there is theirs.
   // The layout's lists leave it out and the keys that walk spaces go around it, so it takes no number. This mod answers for it
@@ -108,9 +101,9 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     }
     if (mod && tabs.some(c => c.id === shell)) run("tab.close", { id: shell, confirmed: true });
   }
-  // The selected sidebar's rows, shown or hidden, stopping at either end.
+  // The Agents list's rows, shown or hidden, stopping at either end.
   function step(command) {
-    const to = agentStep(layout(), shared, spaces(), command === "next" ? 1 : -1);
+    const to = agentStep(shared, spaces(), command === "next" ? 1 : -1);
     if (to?.startsWith("pane:")) focusPane(to.slice(5));
     else if (to) focusAgent(to);
   }
@@ -163,6 +156,7 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     openDialog({ actions: "confirm", title, detail: detail + more, yes: "Close", command: { name: command } });
   }
 
+  // Idle shells: terminals with no agent, at their own prompt, outside the tab you're on (scanCleanup asks each).
   function cleanupScope() {
     const sp = spaces(), ps = panes(), ags = agents(), all = terminals();
     const tabNow = focused()?.tab ?? sp.find(s => s.active)?.tabs.find(c => c.active)?.id;
@@ -174,30 +168,23 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     const candidates = new Map();
     for (const p of ps) {
       const terminal = p.terminal;
-      if (!terminal || p.tab === tabNow || !tabs.has(p.tab)) continue;
-      const a = byAgent.get(terminal), k = byAddr.get(terminal), under = kids(terminal);
-      if (a
-        ? k && !isSubAgent(terminal, byAddr) && stillSettled(k, ownStatus(a.status, terminal, all), under)
-        : !programOf(p)?.agent && k?.status == null && !under.length) {
-        candidates.set(p.pane, { terminal, agent: Boolean(a) });
-      }
+      if (!terminal || p.tab === tabNow || !tabs.has(p.tab) || byAgent.has(terminal)) continue;
+      if (!programOf(p)?.agent && byAddr.get(terminal)?.status == null && !kids(terminal).length) candidates.set(p.pane, terminal);
     }
-    // Spaces still at work: the one you're in, and any with a top-level agent that isn't settled (snoozed counts: it comes back).
-    // Their programs are in use; only another space's are left behind.
+    // Spaces still at work: the one you're in, and any with a top-level agent. Their programs are in use; only another space's
+    // are left behind.
     const working = new Set(openSpaces.filter(s => s.tabs.some(c => c.id === tabNow)).map(s => s.id));
     const spaceOfTab = new Map(openSpaces.flatMap(s => s.tabs.map(c => [c.id, s.id])));
     for (const a of ags) {
-      const k = byAddr.get(a.address), space = spaceOfTab.get(a.tab);
-      if (!space || isSubAgent(a.address, byAddr)) continue;
-      if (!(k && stillSettled(k, ownStatus(a.status, a.address, all), kids(a.address)))) working.add(space);
+      const space = spaceOfTab.get(a.tab);
+      if (space && !isSubAgent(a.address, byAddr)) working.add(space);
     }
     for (const p of ps) {
       const terminal = p.terminal;
       if (!terminal || byAgent.has(terminal)) continue;
-      const space = spaceOfTab.get(p.tab), k = byAddr.get(terminal);
+      const space = spaceOfTab.get(p.tab);
       if (!space || working.has(space) || isSubAgent(terminal, byAddr)) continue;
-      if (!programOf(p)?.agent && k?.status == null) continue;
-      if (!(k && stillSettled(k, ownStatus(k.status, terminal, all), kids(terminal)))) working.add(space);
+      if (programOf(p)?.agent || byAddr.get(terminal)?.status != null) working.add(space);
     }
     return { openSpaces, ps, candidates, working };
   }
@@ -206,24 +193,17 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
   async function scanCleanup(targets) {
     const { candidates } = cleanupScope();
     const eligible = new Map(), busy = new Map(), procs = new Map();
-    await Promise.all([...candidates].map(async ([pane, { terminal, agent }]) => {
+    await Promise.all([...candidates].map(async ([pane, terminal]) => {
       if (targets && targets.get(pane) !== terminal) return;
-      const fg = agent ? null : await foreground(terminal);
-      if (fg?.process) procs.set(pane, fg.process);
-      if (agent || fg.prompt) eligible.set(pane, { terminal, agent });
+      const fg = await foreground(terminal);
+      if (fg.process) procs.set(pane, fg.process);
+      if (fg.prompt) eligible.set(pane, terminal);
       else busy.set(pane, fg.process);
     }));
     // A prompt probe can take long enough for focus, pane contents or an agent's state to change.
     const current = cleanupScope();
-    const confirmed = new Map();
-    for (const [pane, { terminal, agent }] of eligible) {
-      const p = current.candidates.get(pane);
-      if (p?.terminal === terminal && p.agent === agent) confirmed.set(pane, { terminal, agent });
-    }
-    const kept = new Map([...busy].filter(([pane]) => {
-      const p = current.candidates.get(pane);
-      return p && !p.agent && p.terminal === candidates.get(pane).terminal;
-    }));
+    const confirmed = new Map([...eligible].filter(([pane, terminal]) => current.candidates.get(pane) === terminal));
+    const kept = new Map([...busy].filter(([pane]) => current.candidates.has(pane) && current.candidates.get(pane) === candidates.get(pane)));
     return { openSpaces: current.openSpaces, ps: current.ps, confirmed, kept, working: current.working, procs };
   }
 
@@ -255,15 +235,12 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     const rows = (has) => openSpaces.flatMap(s => mine(s).filter(p => has(p.pane)).map(p => ({
       pane: p.pane, name: rowName(p), space: s.name, spaceId: s.id, machine: s.machine ?? null, program: programOf(p) ?? null,
     })));
-    const settledMap = new Map(), shellsMap = new Map();
-    for (const [pane, { terminal, agent }] of confirmed) (agent ? settledMap : shellsMap).set(pane, terminal);
-    const settled = rows(pane => settledMap.has(pane)).map(r => ({ ...r, terminal: settledMap.get(r.pane) }));
-    const shells = rows(pane => shellsMap.has(pane)).map(r => ({ ...r, terminal: shellsMap.get(r.pane) }));
+    const shells = rows(pane => confirmed.has(pane)).map(r => ({ ...r, terminal: confirmed.get(r.pane) }));
     const cards = rows(pane => kept.has(pane)).map(c => ({ ...c, process: kept.get(c.pane) }));
     const serial = n ? ++cleanupSerial : null;
     const command = serial ? `cleanup-now:${serial}` : null;
-    openDialog({ actions: "clean-up", settled, shells, cards, command: command && { name: `t3-tabs.${command}` } });
-    cleanupAnswer = serial ? { serial, settled: settledMap, shells: shellsMap } : null;
+    openDialog({ actions: "clean-up", shells, cards, command: command && { name: `t3-tabs.${command}` } });
+    cleanupAnswer = serial ? { serial, shells: confirmed } : null;
   }
 
   // A card's ×: Clean up already asked, so the program stops now; alone in its tab, the tab goes too, as cleanup closes.
@@ -323,7 +300,7 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     const before = tabCloseScope(id);
     if (!before || before.space !== start.space) return;
     if (!covers(before) && askTabClose(before, idle, cx)) return;
-    await leave(id, cx);
+    await leave(id);
     // Home can take several frames to arrive. Recheck in the same turn as the destructive command.
     const now = tabCloseScope(id);
     if (!now || now.space !== start.space) return;
@@ -331,13 +308,9 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     else if (!askTabClose(now, idle, cx)) run("tab.close", { id });
   }
 
-  async function closePaneNow(pane, cx) {
-    const ps = panes(), p = ps.find(p => p.pane === pane), tab = p?.tab;
-    if (ps.filter(p => p.tab === tab).length === 1) await leave(tab, cx);
-    else if (focused()?.pane === pane && p?.mod && programOf(p)?.inbox) {
-      const mine = agents().filter(a => a.tab === tab), back = mine.find(a => a.address === focused()?.agent) ?? mine[0];
-      if (back) focusAgent(back.address);
-    }
+  async function closePaneNow(pane) {
+    const ps = panes(), tab = ps.find(p => p.pane === pane)?.tab;
+    if (ps.filter(p => p.tab === tab).length === 1) await leave(tab);
     run("pane.close", { pane });
   }
 
@@ -371,25 +344,11 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     run("tab.new", { space: space.id, name: "Home", folder: home(), ...fill() });
   }
 
-  // The Inbox's next card after `from`, going around, when the person chose to go on to it (t3.settings); its rows' first
-  // `cards` are the cards. False: the caller goes Home.
-  function nextCard(from) {
-    if (t3Settings().afterAway !== "next") return false;
-    const { order = [], cards = 0 } = shared(KEY.inboxRows) ?? {}, list = order.slice(0, cards), i = list.indexOf(from);
-    const to = i < 0 ? null : [...list.slice(i + 1), ...list.slice(0, i)][0];
-    if (to?.startsWith("pane:")) focusPane(to.slice(5));
-    else if (to) focusAgent(to);
-    return Boolean(to);
-  }
-
-  // Going first, so Herdr's neighbour never shows: being shown costs an agent its unread done, one the bar hides included.
-  async function leave(id, cx) {
+  // Going first, so Herdr's neighbour never shows: being shown costs an agent its unread done.
+  async function leave(id) {
     const space = spaces().find(s => s.active);
     // Out of view, closing it moves nothing.
     if (atHome() || !space?.tabs.find(c => c.id === id)?.active) return;
-    // With the Inbox, the agent in view lands on Home (docs/adr/0004), the space's last tab too: Herdr would show another
-    // space's tab. In Lists it goes back as any tab does.
-    if (!listsShown() && agents().some(a => a.tab === id)) return goHome(cx);
     // A space's last tab takes the space, and Herdr may still ask.
     if (space.tabs.length === 1) return;
     goBack(space.id, id);
@@ -411,12 +370,12 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     // Home's last pane stays: a key doesn't empty Home.
     if (inHome && last) return;
     // A space's last pane closes the space, and Herdr asks that itself.
-    if (!p.terminal || last || await atPrompt(p.terminal)) return closePaneNow(pane, cx);
+    if (!p.terminal || last || await atPrompt(p.terminal)) return closePaneNow(pane);
     ask([namer()(p)], "", `t3-tabs.close-pane-now:${pane}`, cx);
   }
 
   // Where the person has been, once a frame, by what the app reports: each space's tabs, latest shown first. The one memory
-  // the bar keeps; which agent it holds and where a close lands both read from it, so they can't disagree.
+  // the bar keeps; where a close lands reads from it.
   // shortcut: it's gone after a restart, so Herdr's pick stands until a tab has been shown; upgrade if that matters.
   function advance() {
     const all = spaces(), ps = panes(), every = agents();
@@ -443,7 +402,6 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
         else delete trail[sid];
       }
     }
-    for (const sid of fresh) if (!liveSpaces.has(sid)) fresh.delete(sid);
     for (const sid of released) if (!liveSpaces.has(sid)) released.delete(sid);
     const was = inView;
     // Herdr's pick shows until Home does, and that isn't somewhere the person went.
@@ -457,9 +415,8 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     const byAddress = terminalByAddress(terms);
     const byAgent = new Map(every.map(a => [a.address, a]));
     if (was && !alive(was.tab) && !isHome) {
-      // With the Inbox, the agent in view lands on Home, as settling it does: what to look at next stays the person's to say.
-      // In Lists, as any tab, unless no space is left to show.
-      if (was.agent && (!listsShown() || !space)) toHome();
+      // As any tab, unless no space is left to show.
+      if (was.agent && !space) toHome();
       else if (space?.id === was.space) goBack(was.space, was.tab);
       // Herdr marked what it showed as seen in the same step it picked it (window active), before any mod hears of it. An agent
       // unread a frame ago that only the pick showed is owed its done back, the way Herdr's Mark unread writes it.
@@ -468,23 +425,15 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
         if (before) owed.set(a.address, { ...before, until: Date.now() + 3000 });
       }
     }
-    const viewing = inViewAgent(terms, every, ps, byAddress, byAgent);
     zoomFollows(every, ps);
-    payBack(tab, isHome, terms, every, ps, byAddress, byAgent);
-    endSnoozes(terms, every, viewing, byAddress, byAgent);
-    // What's unread now, for the next frame's close: its turn, and a snooze it woke from (seeing it clears that too).
-    unread = new Map(every.filter(a => a.status === "done").map(a => {
-      const k = byAddress.get(a.address);
-      return [a.address, { turn: k?.turn ?? 0, snoozed: k?.labels?.snoozed }];
-    }));
+    payBack(tab, isHome, ps, byAddress, byAgent);
+    // What's unread now, for the next frame's close: its turn.
+    unread = new Map(every.filter(a => a.status === "done").map(a => [a.address, { turn: byAddress.get(a.address)?.turn ?? 0 }]));
     if (going && (Date.now() > going.until || (going.tab ? tab?.id === going.tab : isHome))) going = null;
     // Until a close's target shows, what shows is Herdr's pick, not somewhere the person went.
     if (space && tab && !isHome && !going) trail[space.id] = [tab.id, ...(trail[space.id] ?? []).filter(id => id !== tab.id && alive(id))];
     inView = tab && !isHome && !going ? { tab: tab.id, space: space.id, agent: every.some(a => a.tab === tab.id) } : null;
-    const looked = !going && byAgent.get(viewing);
-    if (looked && !isHome) { lastIn[looked.tab] = looked.address; fresh.delete(looked.space); }
-    for (const id of Object.keys(lastIn)) if (!alive(id)) delete lastIn[id];
-    return { spaces: all, panes: ps, space, every, all: terms, looked, home: isHome };
+    return { spaces: all, panes: ps, space, every, all: terms, home: isHome };
   }
 
   // For what focuses a pane without zoom.js going first, Herdr's own: a toast, hc, the palette, its keys. Its focus moved and the
@@ -503,11 +452,11 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
 
   // Once what Herdr's pick showed is out of view, and its seen has come back from the core (or the lower write could land first),
   // its turn is unread again. Still in view after a few seconds: the person stayed there, so it was seen after all.
-  function payBack(tab, home, terms, every, ps, byAddress, byAgent) {
+  function payBack(tab, home, ps, byAddress, byAgent) {
     for (const [addr, o] of owed) {
       const k = byAddress.get(addr), a = byAgent.get(addr);
       if (!k || (k.turn ?? 0) !== o.turn || o.turn < 1) { owed.delete(addr); continue; }
-      // Done already (the window wasn't active, so nothing was marked): only a cleared snooze may be owed.
+      // Done already: the window wasn't active, so nothing was marked.
       if (a?.status === "done") o.seen = true;
       // In its tab but zoomed away from isn't in view either.
       const covered = ps.some(p => p.tab === a?.tab && p.zoomed && p.terminal !== addr);
@@ -517,125 +466,21 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
         writeLabel(addr, "herdr.seen", String(o.turn - 1), o.seenTold).then(ok => { o.seenWriting = false; if (ok) o.seen = true; });
         o.seenTold = true;
       }
-      // The Inbox clears a woken snooze when it's seen, and that write may come back after ours: wait for it.
-      if (o.snoozed && !o.snoozeWriting && !k.labels?.snoozed) {
-        o.snoozeWriting = true;
-        writeLabel(addr, "snoozed", o.snoozed, o.snoozeTold).then(ok => { o.snoozeWriting = false; if (ok) o.snoozed = null; });
-        o.snoozeTold = true;
-      }
-      if ((o.seen && !o.snoozed) || Date.now() > o.until) owed.delete(addr);
+      if (o.seen || Date.now() > o.until) owed.delete(addr);
     }
   }
 
-  // A snooze ends on a failure in its tree or a new turn given in view, as the Inbox ends it; here too, in either sidebar,
-  // as the Inbox copy may not have started (docs/adr/0003). Seeing it once it has woken stays the Inbox's: Woke is its mark.
-  function endSnoozes(terms, every, viewing, byAddress, byAgent) {
-    for (const addr of waking.keys()) if (!byAddress.has(addr)) waking.delete(addr);
-    const was = states, active = window()?.active, now = Date.now();
-    const under = subAgents(every, terms);
-    const state = (a) => treeStatus(ownStatus(a.status, a.address, terms), under(a.address));
-    states = new Map(every.map(a => [a.address, state(a)]));
-    const viewed = going ? null : viewing;
-    for (const k of terms) {
-      if (!k.labels?.snoozed || now - (waking.get(k.address) ?? -Infinity) < 10000) continue;
-      const a = byAgent.get(k.address);
-      if (!a) continue;
-      const failed = k.status === "error" || descendants(terms, a.address).some(d => d.status === "error");
-      const turned = active && a.address === viewed && states.get(a.address) === "working" && ["idle", "done"].includes(was.get(a.address));
-      if (!failed && !turned) continue;
-      // Once per 10s: the label takes a moment to come back, and a refused write mustn't retry, and tell, on every frame.
-      waking.set(a.address, now);
-      writeLabel(a.address, "snoozed", "");
-    }
-  }
-
-  // The agent in view, as the Inbox's row in view (t3-inbox/row-model.js inboxInView): the focused one; else a sub-agent with
-  // no row of its own (a block, a peek) stands for its nearest agent; a mod pane for the agent beside it, unless it has a card.
-  function inViewAgent(terms, every, ps, byAddress, byAgent) {
-    const own = every.find(a => a.focused);
-    if (own) return own.address;
-    const f = focused();
-    if (f?.pane && !f.terminal) {
-      const p = ps.find(p => p.pane === f.pane);
-      if (p?.mod && programOf(p)?.inbox) return null;
-      const here = every.filter(a => a.tab === f.tab);
-      return (here.find(a => a.address === f.agent) ?? here[0])?.address ?? null;
-    }
-    const seen = new Set();
-    let k = byAddress.get(f?.pane ? f.terminal : f?.agent ?? f?.terminal);
-    while (k && !byAgent.has(k.address) && !seen.has(k.address)) { seen.add(k.address); k = byAddress.get(k.parent); }
-    return k && byAgent.has(k.address) ? k.address : null;
-  }
-
-  // Who the Inbox's bar is about: the agent in view, the card the Inbox lights. With none (a program has the focus), the one last
-  // looked at in the tab holding the work: the shown tab, else, in a tool's tab, the one last shown here with an agent. After
-  // something new was started (fresh), a tab with no agent holds none. A tab's heads are its agents whose parent isn't in it.
-  function work({ space, every, all, looked, home }) {
-    if (!space || home) return null;
-    const byAddress = new Map(all.map(k => [k.address, k]));
-    const listed = new Map(every.map(a => [a.address, a]));
-    // The nearest live agent above, through what isn't listed (a shell between them).
-    const above = (address) => {
-      const seen = new Set();
-      let k = byAddress.get(byAddress.get(address)?.parent);
-      while (k?.state === "live" && !seen.has(k.address)) {
-        if (listed.has(k.address)) return listed.get(k.address);
-        seen.add(k.address);
-        k = byAddress.get(k.parent);
-      }
-      return null;
-    };
-    const shownTab = going?.tab ?? space.tabs.find(c => c.active)?.id;
-    // Until a close's target shows, the focus is on Herdr's pick, not on anyone the person went to.
-    const current = looked && space.tabs.some(c => c.id === looked.tab) ? looked : null;
-    const tab = current?.tab ?? (fresh.has(space.id) ? [shownTab] : [shownTab, ...(trail[space.id] ?? [])]).find(id => every.some(a => a.tab === id));
-    const here = every.filter(a => a.tab === tab), heads = here.filter(a => above(a.address)?.tab !== tab);
-    const viewed = current ?? here.find(a => a.address === lastIn[tab]) ?? heads[0];
-    let head = viewed;
-    while (head && !heads.includes(head)) head = above(head.address);
-    // A sub-agent counts as the agent at its top, whose family the bar holds.
-    let top = viewed?.address;
-    for (let up = viewed && above(top); up; up = above(top)) top = up.address;
-    return { space, every, all, tab, shownTab, heads, head, viewed, held: !current, parent: head ? above(head.address) : null, top };
-  }
-
-  // With the Inbox showing, cards lead to the agents, so the bar holds what's around the work in view: the agent, its
-  // sub-agents' tabs, then the tabs with no agent in their own order. Home has no tabs to show.
-  function visibleTabs(w) {
-    if (!w) return [];
-    const { space, every, all, top } = w;
-    if (!inboxShown()) return space.tabs;
-    // No agent in view, no family: descendants() of nothing would be every top-level agent.
-    const family = new Set(top ? [top, ...descendants(all, top).map(k => k.address)] : []);
-    const lead = space.tabs.find(c => c.id === every.find(a => a.address === top)?.tab);
-    const kin = space.tabs.filter(c => c !== lead && every.some(a => a.tab === c.id && family.has(a.address)));
-    return [...(lead ? [lead] : []), ...kin, ...space.tabs.filter(c => !every.some(a => a.tab === c.id))];
-  }
-
-  // The Inbox's bar as it draws: who's in view (docs/internals/specs/tab-bar.md), then its family's other tabs and the
-  // space's programs. The tab in view and the parent's are in the breadcrumb, so not again among them.
-  function context(w, tabs) {
-    if (!w || !inboxShown()) return null;
-    const { space, every, tab, shownTab, heads, head, viewed, held, parent } = w;
-    const skip = new Set([tab, parent?.tab]);
-    const others = tabs.filter(c => !skip.has(c.id));
-    return {
-      space, tab: tab ?? null, parent: parent?.address ?? null, heads: heads.map(a => a.address), head: head?.address ?? null,
-      sub: viewed && viewed !== head ? viewed.address : null, held, away: Boolean(tab) && shownTab !== tab,
-      kin: others.filter(c => every.some(a => a.tab === c.id)), programs: others.filter(c => !every.some(a => a.tab === c.id)),
-    };
-  }
-
+  // The space's tabs, as the bar shows them; Home has none to show. `shown`: the one in view, or a close's target on its way.
   function tabOrder() {
-    const observation = advance(), w = work(observation);
-    return { w, tabs: visibleTabs(w), observation };
+    const observation = advance(), { space, home } = observation;
+    return { tabs: space && !home ? space.tabs : [], shown: going?.tab ?? space?.tabs.find(c => c.active)?.id, observation };
   }
 
   // The next or previous tab the bar shows, going around.
   function walkTabs(by) {
-    const { w, tabs: list } = tabOrder();
+    const { tabs: list, shown } = tabOrder();
     if (!list.length) return;
-    run("tab.select", { id: list[(list.findIndex(c => c.id === w.shownTab) + by + list.length) % list.length].id });
+    run("tab.select", { id: list[(list.findIndex(c => c.id === shown) + by + list.length) % list.length].id });
   }
 
   // arrive(space): set by the keys block; prepares the destination's work frame, tab row and panel before selecting it.
@@ -647,7 +492,6 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
       if (next && !checking()) setShared(KEY.projects, next);
       return now;
     },
-    nextCard,
     async handle(command, cx) {
       if (command === "close-tab") await closeTab(focused()?.tab, cx);
       else if (command === "close-pane") await closePane(focused()?.pane, cx);
@@ -660,7 +504,7 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
           await closeTab(answer.id, cx, answer);
         }
       }
-      else if (command.startsWith("close-pane-now:")) await closePaneNow(command.slice("close-pane-now:".length), cx);
+      else if (command.startsWith("close-pane-now:")) await closePaneNow(command.slice("close-pane-now:".length));
       else if (command === "cleanup") await cleanup(cx);
       else if (command.startsWith("stop-pane:")) stopPane(command.slice("stop-pane:".length));
       else if (command.startsWith("go-pane:")) focusPane(command.slice("go-pane:".length));
@@ -671,23 +515,14 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
         if (answer && String(answer.serial) === serial) {
           let targets = null;
           if (scope === "all") {
-            targets = new Map([...answer.settled, ...answer.shells]);
-            cleanupAnswer = null;
-          } else if (scope === "settled") {
-            targets = new Map(answer.settled);
-            answer.settled.clear();
-            if (!answer.shells.size) cleanupAnswer = null;
-          } else if (scope === "shells") {
             targets = new Map(answer.shells);
-            answer.shells.clear();
-            if (!answer.settled.size) cleanupAnswer = null;
+            cleanupAnswer = null;
           } else if (scope.startsWith("pane:")) {
-            const pane = scope.slice("pane:".length), term = answer.settled.get(pane) ?? answer.shells.get(pane);
+            const pane = scope.slice("pane:".length), term = answer.shells.get(pane);
             if (term !== undefined) {
               targets = new Map([[pane, term]]);
-              answer.settled.delete(pane);
               answer.shells.delete(pane);
-              if (!answer.settled.size && !answer.shells.size) cleanupAnswer = null;
+              if (!answer.shells.size) cleanupAnswer = null;
             }
           }
           if (targets?.size) await cleanupNow(targets);
@@ -721,7 +556,6 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
           }
           const live = spaces().find(s => s.id === space.id);
           if (!live) return;
-          fresh.add(live.id);
           newTab(live, program);
         }
       }
@@ -736,8 +570,8 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
       else if (command === "tab-prev") walkTabs(-1);
     },
     frame() {
-      const { w, tabs, observation: { home, every, all, panes } } = tabOrder();
-      return { tabs, atHome: home, context: context(w, tabs), every, all, panes };
+      const { tabs, observation: { home, every, all, panes } } = tabOrder();
+      return { tabs, atHome: home, every, all, panes };
     },
   };
   return api;

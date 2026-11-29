@@ -43,7 +43,7 @@ export function reviewLocation() {
 // Git counts are reusable across spaces with the same folder; open intents aren't.
 const locationKey = ({ cwd, on }) => JSON.stringify({ cwd, on });
 const sameSource = (a, b) => a.space === b.space && a.cwd === b.cwd && a.on === b.on;
-// A commit's age as the Inbox's settled rows read (t3-inbox's ago), but "now" for "just now": the column is narrow.
+// A commit's age as ago.js reads it, but "now" for "just now": the column is narrow.
 function ago(ms, now) {
   const m = Math.floor((now - ms) / 60000);
   if (m < 1) return "now";
@@ -263,7 +263,7 @@ export function reviewMenu(view) {
     .when(!picks.length, el => el.child(div().p(8).text_center().text_color(t.dim).child("No matches")));
 }
 
-// As an Inbox row's details, but on the row's left: the menu hangs at the window's right. A 1px anchor just outside the
+// As an Agents row's details, but on the row's left: the menu hangs at the window's right. A 1px anchor just outside the
 // row's top left corner, the card's top right pinned to it. The whole subject, which the row truncates, then its lines.
 const initial = (t, name) => div().size(12).flex_none().rounded_full().bg(t.border).flex().items_center().justify_center()
   .text_size(ui(8)).font_medium().text_color(t.muted).child(name.slice(0, 1).toUpperCase());

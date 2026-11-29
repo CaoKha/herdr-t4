@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-29
+
+- The sidebar is Lists only: Spaces over Agents, always. The Inbox is gone, and with it everything only it offered: cards and the Working, Snoozed and Settled shelves, its Search and Filter by space, Settle and Un-settle, Snooze, Wake and `Woke`, Mark unread, and dragging or sweeping cards. An agent's menu is now Pin or Unpin, Rename, Copy address, Send back and Close pane, wherever you right-click it.
+- The tab bar always shows the space's tabs with their status marks; the breadcrumb about the agent in view and its space menu are gone. Any tab can be dragged. Closing a tab goes back to the tab you were on before, agent or not.
+- `cmd-shift-l` (switch sidebar) and `cmd-shift-s` (Settle), `ctrl-alt-shift-l` and `ctrl-alt-shift-s` on Linux, are no longer bound. Layout Settings lose **Sidebar shows** (and the whole Sidebar page) and **After putting away**; Home shows and Text size stay.
+- Clean up has Idle shells and Left behind only; there is no Settled block. A program counts as left behind in a space with no agent at all. The footer's **Close <n>** closes every idle shell; each row keeps its own Close and `ctrl-d`.
+- `scripts/update.sh` installs the new sidebar. The retired keys stay in your `keys.json`, listed as kept but not in the repo, so you can delete them; a `mods/t3-inbox` folder from an earlier install is left alone, as no layout names it any more.
+
 ## 2026-11-26
 
 - On Linux the layout's keys are on `ctrl-alt` instead of `cmd`, which is the Super key there and mostly taken by the desktop: `scripts/update.sh` merges the new `keys.linux.json` instead of `keys.json`. `cmd-shift-b` is `ctrl-alt-shift-b`, `cmd-p` is `ctrl-alt-p`, and so on; the space panel is `ctrl-alt-shift-p`, the next and previous agent `ctrl-alt-j` / `ctrl-alt-k`, and New tab (and the panel's + menu) `ctrl-alt-c`. A `cmd-` key left from an earlier install is printed as kept and can be deleted. macOS keeps `keys.json` as it was.

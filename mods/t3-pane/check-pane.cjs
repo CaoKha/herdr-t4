@@ -21,7 +21,6 @@ const shell = { pane: "p3", terminal: "t3", tab: "b", title: "me@mac: ~/project"
 let terms = [{ address: "t2", labels: {} }, { address: "t3", labels: {} }];
 let tab = { id: "b", name: "Release", named: true };
 let agentList = [];
-let sidebar = { id: "root", children: [{ id: "sidebar-lists", active: "lists" }] };
 let props = { pane: "p2" };
 let pointer = { x: 50, y: 10 };
 let bound = [];
@@ -32,7 +31,7 @@ const env = {
   View: class {}, div: element, svg: (src) => { const el = element(); el.svg = src; return el; }, image: (src) => { images.push(src); return element(); }, h_flex: element, v_flex: element, Popup: { new: (id, trigger) => element().id(id).child(trigger) }, keys: () => bound,
   theme: () => ({ selected: "#123456" }), props: () => props, panes: () => { reads.panes++; return [pane, shell, review]; }, shared: (k) => sharedValues[k] ?? null, home: () => "/home/me",
   // A new list each call, as Herdr gives (tree.js indexes each list once).
-  terminals: () => { reads.terminals++; return [...terms]; }, agents: () => { reads.agents++; return agentList; }, spaces: () => { reads.spaces++; return [{ id: "s1", name: "project", tabs: [tab] }]; }, layout: () => sidebar,
+  terminals: () => { reads.terminals++; return [...terms]; }, agents: () => { reads.agents++; return agentList; }, spaces: () => { reads.spaces++; return [{ id: "s1", name: "project", tabs: [tab] }]; },
   run: (name, args) => calls.push([name, args]), openOverlay: (o) => calls.push(["overlay", o]), closeOverlay: (id) => calls.push(["close", id]), settings: () => ({ zoom: 1 }), zoom: () => 1, monoFont: () => "JetBrains Mono", setShared: (k, v) => { sharedValues[k] = v; },
   window: Object.assign(() => ({ platform: "macos", active: true }), { mouse_position: () => pointer, viewport_size: () => ({ width: 1000, height: 800 }) }),
 };
@@ -61,7 +60,7 @@ function load(...files) {
   return mod;
 }
 const take = () => JSON.parse(JSON.stringify(calls.splice(0)));
-const parts = ["store.js", "name.js", "tree.js", "color.js", "status-mark.js", "tip.js", "focus.js", "list.js", "menu-row.js", "program.js", "menu.js", "sidebar.js", "main.js"].map((f) => path.join(__dirname, f));
+const parts = ["store.js", "name.js", "tree.js", "color.js", "status-mark.js", "tip.js", "focus.js", "list.js", "menu-row.js", "program.js", "menu.js", "main.js"].map((f) => path.join(__dirname, f));
 const header = load(...parts);
 // Pane headers never schedule timers on render.
 const repeats = (draw) => { const before = ticks.length; draw(); return ticks.length - before; };
@@ -93,14 +92,14 @@ assert.deepEqual(take(), [["overlay", { mod: "t3-menu", kind: "popup", width: 22
   later();
   bound = [];
 }
-// One draw reads each host list once, the namer taking the draw's own: split in Lists, or alone with the Inbox.
+// One draw reads each host list once, the namer taking the draw's own: split, or alone.
 for (const alone of [false, true]) {
-  pane.zoomed = alone; sidebar.children[0].active = alone ? "inbox" : "lists";
+  pane.zoomed = alone;
   for (const k in reads) reads[k] = 0;
   header.render();
-  assert.deepEqual(reads, { panes: 1, agents: 1, terminals: 1, spaces: 1 }, alone ? "alone with the Inbox" : "split");
+  assert.deepEqual(reads, { panes: 1, agents: 1, terminals: 1, spaces: 1 }, alone ? "alone" : "split");
 }
-pane.zoomed = false; sidebar.children[0].active = "lists";
+pane.zoomed = false;
 
 // The agent's name, then its folder; no address, which the right-click menu copies.
 assert.deepEqual(texts(header.render()), ["Release", "~/project"]);
@@ -125,22 +124,10 @@ delete sharedValues["review-pane.status"];
 
 props = { pane: "p2" }; header.hovered = false;
 const svgs = (node, out = []) => { if (node && typeof node === "object") { if (typeof node.svg === "string") out.push(node.svg); node.items.forEach((c) => svgs(c, out)); } return out; };
-for (const mode of ["lists", "inbox"]) {
-  sidebar.children[0].active = mode;
-  for (const status of ["working", "blocked", "done", "idle"]) {
-    pane.status = status;
-    assert.equal(find(header.render(), "ph-mark-p2"), null, `${mode}/${status}: no header status mark`);
-  }
-  pane.status = "done";
-  terms[0].labels.settled = "1:1";
-  assert.equal(find(header.render(), "ph-mark-p2"), null, `${mode}/settled: no header status mark`);
-  delete terms[0].labels.settled;
-  terms[0].labels.snoozed = String(now + 90000);
-  assert.equal(repeats(() => assert.equal(find(header.render(), "ph-mark-p2"), null, `${mode}/snoozed: no header status mark`)), 0);
-  assert.deepEqual(due(), [], `${mode}/snoozed: no header timer`);
-  delete terms[0].labels.snoozed;
+for (const status of ["working", "blocked", "done", "idle"]) {
+  pane.status = status;
+  assert.equal(find(header.render(), "ph-mark-p2"), null, `${status}: no header status mark`);
 }
-sidebar.children[0].active = "inbox";
 pane.status = "done";
 
 // The buttons go with the pointer, even when the header's leave never comes (tip.js).
@@ -334,4 +321,4 @@ terms.push({ address: "child", parent: "t2", state: "live", status: "working", s
 
 props = { pane: "missing" };
 assert.equal(find(header.render(), "pane-head-p2"), null);
-console.log("ok: a lone pane keeps zoom and close; focus, both splits and close target their own pane; names follow the shared rule, a mod pane's its own title and icon; no right-end status mark or snooze timer; sub-agents' button marks working descendants and opens their nested list; a missing pane renders nothing.");
+console.log("ok: a lone pane keeps zoom and close; focus, both splits and close target their own pane; names follow the shared rule, a mod pane's its own title and icon; no right-end status mark; sub-agents' button marks working descendants and opens their nested list; a missing pane renders nothing.");

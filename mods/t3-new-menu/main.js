@@ -121,7 +121,7 @@ export default class NewMenu extends View {
     const openItem = () => {
       closeOverlay(props().overlay);
       const p = item.project;
-      // Through t3-tabs, which opens the tab and has the Inbox bar read it as something started there (`fresh`).
+      // Through t3-tabs, which opens the tab where the space is now.
       if (item.space) run(`t3-tabs.new:${item.space.id}`);
       else if (p) run("space.new", { folder: p.folder, machine: p.machine ?? "", ...(p.named ? { name: p.name } : {}) });
       else run("space.new", { machine: item.machine ?? "" });

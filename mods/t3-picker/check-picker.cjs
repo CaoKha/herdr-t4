@@ -125,16 +125,11 @@ assert.notEqual(typeof open().render().style.opacity, "number");
 // Closing says so, for the buttons that open it to toggle.
 { const before = Date.now(); open().close(); assert.ok(shared["t3-picker.closed"] >= before); }
 
-// Status follows the shared attention rule in either mode: quiet labels hide done, new work or waking brings it back.
+// Status follows the shared rule: an unread done shows its mark.
 panes[1].status = "done";
 terms = [{ address: "t1", turn: 1, labels: {} }];
 const hasDone = n => Boolean(n && typeof n === "object" && (n.style.bg === "#done" || n.items.some(hasDone)));
-const done = () => hasDone(find(open().render(), "pane:p1"));
-assert.ok(done());
-terms[0].labels.settled = "1:1"; assert.equal(done(), false);
-terms[0].turn = 2; assert.ok(done());
-terms[0].labels = { snoozed: String(Date.now() + 60000) }; assert.equal(done(), false);
-terms[0].labels.snoozed = String(Date.now() - 1); assert.ok(done());
+assert.ok(hasDone(find(open().render(), "pane:p1")));
 // A draw reads each of Herdr's lists once, whatever it lists: each read copies the whole list.
 {
   for (const p of panes) p.status = "done";
@@ -160,15 +155,14 @@ assert.equal(find(open().render(), "picker-new").style.tab_index, 0);
   terms = Array.from({ length: count }, (_, i) => ({
     get address() { addressReads++; return `tm-${i}`; },
     turn: 1,
-    labels: i === count - 1 ? { settled: "1:1" } : {},
+    labels: {},
   }));
   shared["t3-tabs.recent"] = ["pm-0", ...Array.from({ length: 10 }, (_, i) => `pm-${count - 1 - i}`)];
   const m = open();
   addressReads = 0;
   const tree = m.render();
   assert.ok(addressReads <= 3 * count, `row() must use a byAddress map instead of O(panes * terminals) scan: ${addressReads} reads for ${count} terminals`);
-  assert.equal(hasDone(find(tree, `pane:pm-${count - 1}`)), false, "settled label still hides done via byAddress map");
-  assert.equal(hasDone(find(tree, `pane:pm-${count - 2}`)), true);
+  assert.equal(hasDone(find(tree, `pane:pm-${count - 1}`)), true);
   delete shared["t3-tabs.recent"];
   terms = [];
   panes.splice(0, panes.length, ...savedPanes);

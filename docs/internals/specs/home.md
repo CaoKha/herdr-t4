@@ -1,6 +1,6 @@
 # Home
 
-The Home space and its default content (`t3-home`): geometry, identity and edge rules. The [RECIPE](../../../RECIPE.md) says what Home is for; decisions are ADRs [0004](../../adr/0004-putting-away-lands-on-home.md), [0005](../../adr/0005-home-is-a-hidden-space.md) and [0006](../../adr/0006-home-is-claimed-by-its-name.md). The optional wallpaper is in [wallpaper](wallpaper.md).
+The Home space and its default content (`t3-home`): geometry, identity and edge rules. The [RECIPE](../../../RECIPE.md) says what Home is for; decisions are ADRs [0005](../../adr/0005-home-is-a-hidden-space.md) and [0006](../../adr/0006-home-is-claimed-by-its-name.md). The optional wallpaper is in [wallpaper](wallpaper.md).
 
 ## Look
 
@@ -19,15 +19,8 @@ The Home space and its default content (`t3-home`): geometry, identity and edge 
 - With another space showing, create Home and add its configured mod without changing focus. Leave the previous space visible until the mod pane exists, then set Home's frame and panel state before selecting the mod tab. Close the starter tab only if both tabs still belong to the local Home. For Terminal, select the starter tab itself.
 - If a different space is showing when Home is ready, leave that space selected and finish preparing Home in the background.
 - When no space is showing, Herdr shows the first space even with `focus: false`. Its starter terminal can appear until the mod tab is ready; `space.new` cannot take a mod.
-- Hidden from Spaces, New, the Inbox filter, Go to and space navigation.
+- Hidden from Spaces, New, Go to and space navigation.
 - Holds one selected mod (`t3-home` by default) or, for Terminal, a shell in the home folder.
-
-## Putting away
-
-- Settle, Snooze, the button, key, drag or sweep on the viewed agent go Home by default, leaving the next choice to the person.
-- With After putting away: Next card, they walk the cards cyclically instead and fall back to Home when none remain.
-- Closing a viewed agent's whole tab still lands Home, whatever the preference. Background actions move nothing.
-- Undo goes back from Home only to an agent that was in view when it was put away ([inbox](inbox.md#undo-notice)).
 
 ## Edge rules
 
@@ -36,4 +29,4 @@ The Home space and its default content (`t3-home`): geometry, identity and edge 
 - A busy non-agent shell stays, and Home gets a new tab beside it.
 - A shell exit can remove Home; it is recreated when needed.
 - `cmd-shift-h` or the brand bar's mark goes Home; pressing either there changes nothing. With the sidebar hidden there is no mark, as T3's. Herdr starts where it was left, not at Home.
-- Next agent and `cmd-]` use the same target rule: read the selected sidebar's rows, even while it is hidden. On arrival at Home, start at the first row even if the sidebar still reports the previous view. Elsewhere, start at the first row if there is no view and stop if the viewed row is missing or last. The button is disabled without a target; execution reads the rows again.
+- Next agent and `cmd-]` use the same target rule: read the Agents list's rows, even while the sidebar is hidden. On arrival at Home, start at the first row even if the list still reports the previous view. Elsewhere, start at the first row if there is no view and stop if the viewed row is missing or last. The button is disabled without a target; execution reads the rows again.

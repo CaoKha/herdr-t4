@@ -21,22 +21,22 @@ const env = {
   spaces: () => [home], terminals: () => [], layout: () => ({}), agents: () => [], projectMark: () => element(),
   panes: () => [{ pane: "hp", tab: "hc", mod: homeMod }, ...(split ? [{ pane: "hq", tab: "hc", terminal: "t9" }] : [])],
   shared: k => state[k] ?? null,
-  sidebarParts: () => ({ rail: { hidden }, stack: { active: "lists" } }), toggleLeft: () => 8, panelState: () => ({ pages: [], tabs: [], open: panelOpen }),
+  sidebarRail: () => ({ hidden }), toggleLeft: () => 8, panelState: () => ({ pages: [], tabs: [], open: panelOpen }),
   tip: (_view, _t, _id, _label, el) => el, stop: (_view, _t, _id, el) => el, focusRoot: (_view, el) => el,
   glow: (view, id) => on => { view.hot = on ? id : null; }, within: () => false, keptHover: () => ({ hover() {}, move() {} }),
   tipCard: (_t, id) => element().id(id), FADE: {},
   run() {}, focusAgent() {}, focusPane() {},
-  navigation: () => ({ atHome: true, frame: () => ({ tabs: [], context: null }) }),
+  navigation: () => ({ atHome: true, frame: () => ({ tabs: [] }) }),
   subAgents: () => () => [], namer: () => x => x.title, programIcon: () => null, programOf: x => x.program ?? null,
-  ownStatus: s => s, treeStatus: s => s, notNews: () => false, stillSettled: () => false, modStatus: () => "done",
+  ownStatus: s => s, treeStatus: s => s, modStatus: () => "done",
   POINTER_WATCH: 100, pointerAt: () => null, pointerGone: () => false, pointerMoved() {}, pressed() {}, justClosed: () => false,
   openMenu() {}, openOverlay() {}, undoLabel: () => "Undo",
 };
 function load(dir) {
   const scope = vm.createContext({ ...env });
   const read = f => strip(fs.readFileSync(path.join(__dirname, "../../shared", f), "utf8"));
-  for (const f of ["color.js", "measured-text.js", "details.js", "scroll-strip.js", "status-mark.js", "store.js", "notice.js", "list.js"]) vm.runInContext(read(f), scope);
-  vm.runInContext("globalThis.namedLabel = named;", scope);
+  for (const f of ["color.js", "measured-text.js", "details.js", "scroll-strip.js", "status-mark.js", "store.js", "list.js"]) vm.runInContext(read(f), scope);
+  vm.runInContext(strip(fs.readFileSync(path.join(__dirname, "notice.js"), "utf8")), scope);
   vm.runInContext("(() => {\n" + strip(["color.js", "button.js", "trigger.js", "tab.js"].map(f => fs.readFileSync(path.join(dir, f), "utf8")).join("\n"))
     + "\nglobalThis.tab = tab; globalThis.drawButton = button; globalThis.radiusOf = radiusOf; globalThis.ghostTint = tint; globalThis.GROUP_GAP = GROUP_GAP; globalThis.opener = opener; globalThis.popupOpen = popupOpen; globalThis.hang = hang; globalThis.keepPress = keepPress;\n})()", scope);
   vm.runInContext(fs.readFileSync(path.join(dir, "main.js"), "utf8").replace(/^import .*;\r?\n/gm, "").replace("export default class", "globalThis.Mod = class"), scope);

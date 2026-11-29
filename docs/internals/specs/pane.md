@@ -8,7 +8,7 @@ Geometry and edge rules of the pane header (`t3-pane`) and its sub-agent list. T
 - Order: program icon, name (14px medium), folder 12 after, sub-agent button, then split right, split down, zoom/unzoom and close on hover or keyboard focus (over the folder's end). Pane headers show no right-end status mark of their own; agent status lives in the sidebar and tabs.
 - Header controls are 24px with 14px icons, shown on hover or keyboard focus.
 - The first icon and word line up under the first tab; the last control sits 12 from the window edge (t3-tokens R1).
-- A name equal to its program's name is left out. In Inbox, a lone or zoomed agent's name is already in the breadcrumb and is left out; split panes keep their names.
+- A name equal to its program's name is left out.
 - In a split, unfocused headers fade icon, name and folder to 50%, back on hover; controls keep full opacity.
 - Terminal addresses never show here; Copy address is on the terminal and header menu (not on mod panes).
 

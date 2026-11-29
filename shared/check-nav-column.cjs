@@ -87,7 +87,7 @@ assert.equal(navShown(640, true, false), true, "at 640 and above, wide preferenc
   root(page()).on.on_hover(false, cx);
   assert.deepEqual(sets, [["nav.width", "310"]]);
   // The window goes inactive mid-drag (a release outside it brings neither a release nor a leave): the drag ends there, as
-  // the sidebar's and Inbox's do (tip.js dragGone), and the column stops following the pointer.
+  // the sidebar's do (tip.js dragGone), and the column stops following the pointer.
   store.set("local:nav.width", "300"); sets.length = 0;
   const watches = [], tcx = { ...cx, timer: { every: (_ms, fn) => { const w = { fn, cancel() { w.gone = true; } }; watches.push(w); return w; } } };
   edge(page()).on.on_mouse_down({ position: { x: 1000, y: 10 } }, tcx);

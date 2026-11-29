@@ -215,7 +215,7 @@ function choiceRow(t, name, options, pick) {
   // A menu row's 4 either side of the 28 track.
   return h_flex().h(ui(36)).px(8).gap(8).flex_none().items_center()
     .child(div().flex_1().child(name))
-    // As Custom snooze's segmented group (T3's ToggleGroup): an `input` track, the picked option `selected`; the others brighten on hover.
+    // T3's ToggleGroup: an `input` track, the picked option `selected`; the others brighten on hover.
     .child(h_flex().flex_none().p(2).gap(2).rounded(8).bg(t.input)
       .children(options.map(([id, text, on, faded]) => div().id(id).h(ui(24)).px(10).flex().items_center().rounded(6).text_size(ui(12)).font_medium()
         .text_color(on ? t.foreground : t.dim).when(on, el => el.bg(t.selected)).when(!on, el => el.hover(s => s.text_color(t.foreground)))

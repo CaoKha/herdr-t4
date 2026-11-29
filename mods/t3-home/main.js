@@ -2,7 +2,7 @@
 // t3-tabs owns the place itself (a space of its own); this is only what it shows unless Settings picks another mod or a terminal (docs/adr/0005).
 import { View } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { layout, run, shared, spaces, theme } from "herdr";
+import { run, shared, spaces, theme } from "herdr";
 import { keyOf } from "./tip.js";
 import { stopsInit, stopsEnd, stop, focusRoot, pressed, justClosed } from "./focus.js";
 import { agentStep } from "./agent-step.js";
@@ -12,7 +12,7 @@ import { alpha } from "./color.js";
 import { ui } from "./layout-settings.js";
 
 const ACTIONS = [
-  { id: "next", word: "Next agent", action: "t3-tabs.next", go: () => run("t3-tabs.next"), ready: () => agentStep(layout(), shared, spaces(), 1) !== null },
+  { id: "next", word: "Next agent", action: "t3-tabs.next", go: () => run("t3-tabs.next"), ready: () => agentStep(shared, spaces(), 1) !== null },
   { id: "goto", word: "Go to", action: "mod.open:t3-picker", go: () => run("mod.open", { name: "t3-picker" }), pops: closedKey("t3-picker") },
   { id: "new", word: "New tab", action: "t3-tabs.new", go: () => run("t3-tabs.new"), pops: closedKey("t3-new-menu") },
 ];
