@@ -87,7 +87,8 @@ function fixture({ agentSpace = "s0", address = "t1", status = "idle", app = "cl
     assert.equal(ran, false, "nothing runs for an agent that can't move");
   }
 
-  // A diverged branch there: refused, nothing left there, and the agent starts again here with its work untouched.
+  // A branch there with a commit found nowhere else: refused, nothing left there, and the agent starts again here with its
+  // work untouched, saying so.
   git(theirs, "switch", "-q", "-c", "feat/x");
   write(path.join(theirs, "c.txt"), "c\n"); git(theirs, "add", "c.txt"); git(theirs, "commit", "-q", "-m", "theirs");
   const theirTip = git(theirs, "rev-parse", "HEAD");
@@ -98,15 +99,17 @@ function fixture({ agentSpace = "s0", address = "t1", status = "idle", app = "cl
     const f = fixture({ pid, cwd: mine });
     await scope.continueAgent(f.core, "t1", "box");
     const error = f.notes.find((n) => n.level === "error");
-    assert.match(error?.body ?? "", /feat\/x has commits here/);
+    assert.match(error?.body ?? "", /feat\/x has commits here .* It's running here again\.$/);
     assert.equal(git(theirs, "rev-parse", "feat/x"), theirTip, "their branch stays where it was");
     assert.equal(fs.existsSync(path.join(homes.box, ".herdr")), false, "no worktree is left there");
     assert.deepEqual(status(mine), before, "the work here is untouched");
     assert.equal(git(mine, "stash", "list"), "");
     assert.deepEqual(kit.plain(f.sent), [["send", "t1", "'claude' '--resume' 'c0ffee'"]], "it starts again where it was");
     assert.deepEqual(kit.plain(f.runs), []);
-    git(theirs, "branch", "-q", "-D", "feat/x");
   }
+  // Once that commit is on a remote, their branch is a stale copy (as one left from before a rebase): the move below
+  // takes it to the agent's tip, losing nothing.
+  git(theirs, "push", "-q", "origin", "feat/x:pr-1");
 
   // The move: the unpushed commit, staged and unstaged edits, a deletion and a new file arrive in a new worktree there,
   // ignored files stay, the conversation goes with them, and this checkout is left clean with its work stashed. Reached
@@ -123,6 +126,7 @@ function fixture({ agentSpace = "s0", address = "t1", status = "idle", app = "cl
     assert.equal(alive(pid), false, "the agent here stopped");
     assert.deepEqual(kit.plain(f.runs), [["space.new", { machine: "box", folder: wt, argv: ["claude", "--resume", "c0ffee"], focus: true }]]);
     assert.equal(git(wt, "rev-parse", "HEAD"), tip);
+    assert.equal(git(theirs, "rev-parse", "feat/x"), tip, "their stale branch moved to the agent's tip");
     assert.equal(git(wt, "branch", "--show-current"), "feat/x");
     assert.deepEqual(status(wt), [" D old.txt", " M a.txt", "?? new.txt"]);
     assert.equal(fs.existsSync(path.join(wt, ".env")), false, "ignored files stay behind");

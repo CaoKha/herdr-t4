@@ -2,6 +2,7 @@
 
 ## 2026-11-30
 
+- **Continue on** no longer stops when the other machine has an older copy of the branch, as one left from before a rebase: when every commit on it is in the agent's copy or on a remote, the branch there moves to the agent's. Only commits found nowhere else stop it. When a move stops, its error stays up longer and says the agent is running here again.
 - A Claude Code agent can **Continue on** another machine: right-click it between turns and pick the machine. It stops here and resumes there in the same conversation, with its branch, unpushed commits and uncommitted work, in a new worktree there. Your work here is stashed so the branch can come back the same way, with **Continue on this computer**. See the [guide](docs/user/guide.md).
 
 ## 2026-11-29

@@ -58,7 +58,8 @@ printf '%s\\n' "$out" "$branch" "$tip" "$rel"`;
 const SEND = `cd "$1" && tar -cf - .`;
 
 // Reads that stream. $1 a checkout of the repository, $2 branch, $3 tip, $4 the new worktree's path, $5 the folder's path in
-// the repository, $6 conversation id. The branch only moves forward; one with commits the tip lacks, or checked out with
+// the repository, $6 conversation id. The branch there moves to the tip when that loses nothing: every commit it has is in
+// the tip or on a remote, as a copy left from before a rebase. One with commits found nowhere else, or checked out with
 // changes, is refused. Any failing step undoes the ones before. Prints the folder to resume in.
 const LAND = `set -eu
 ${FAIL}
@@ -80,13 +81,13 @@ fi
 git cat-file -e "$tip^{commit}" 2>/dev/null || git fetch -q origin 2>/dev/null || true
 git cat-file -e "$tip^{commit}" 2>/dev/null || fail "$br's last commit isn't here or on origin."
 old=$(git rev-parse -q --verify "refs/heads/$br" || true)
-if [ -n "$old" ] && [ "$old" != "$tip" ] && ! git merge-base --is-ancestor "$old" "$tip"; then
-  fail "$br has commits here that the agent's copy doesn't. Bring them together, then continue again."
+if [ -n "$old" ] && [ -n "$(git rev-list -n 1 "$old" --not "$tip" --remotes)" ]; then
+  fail "$br has commits here that are neither in the agent's copy nor on a remote. Push or merge them, then continue again."
 fi
 at=$(git worktree list --porcelain | awk -v want="branch refs/heads/$br" '/^worktree /{w=substr($0,10)} $0==want{print w; exit}')
 if [ -n "$at" ]; then
   [ -z "$(git -C "$at" status --porcelain)" ] || fail "$br is checked out at $at with uncommitted changes."
-  [ "$old" = "$tip" ] || git -C "$at" merge -q --ff-only "$tip" >/dev/null || fail "Couldn't move $br forward at $at."
+  [ "$old" = "$tip" ] || git -C "$at" reset -q --keep "$tip" 2>/dev/null || fail "Couldn't move $br to the agent's copy at $at."
   undo() { [ "$old" = "$tip" ] || git -C "$at" reset -q --hard "$old"; }
   wt=$at
 else
@@ -182,7 +183,9 @@ export async function continueAgent(core, address, to) {
     if (packed) await sh(from, 'rm -rf "$1"', [packed]).catch(() => {});
     // It stopped here: start it again where it was, as it was.
     if (stopped) await hc(["send", address, ["claude", "--resume", stopped].map(quote).join(" ")]).catch(() => {});
-    notify({ title: `Couldn't continue on ${machineName(to)}`, body: e?.message ?? String(e), level: "error" });
+    // It may have stopped and started again in the same pane, which reads as nothing happening: say why, and leave it up.
+    const reason = e?.message ?? String(e);
+    notify({ title: `Couldn't continue on ${machineName(to)}`, body: stopped ? `${reason} It's running here again.` : reason, level: "error", timeout: 30000 });
   } finally {
     moving.delete(address);
   }
