@@ -12,6 +12,7 @@ const scope = vm.createContext({
   props: () => ({ footer: true }), settings: () => ({ zoom: 2 }), zoom: () => 2, updates: () => ({ app }),
   spaces: () => spaces, panes: () => panes, shared: key => saved[key], keys: () => boundKeys, window: () => ({ platform: "macos" }),
   run: (name, args) => calls.push([name, args === undefined ? null : plain(args)]), Date: { now: () => now },
+  openOverlay: spec => calls.push(["overlay", plain(spec)]),
 });
 vm.runInContext(bundle(file => fs.readFileSync(__dirname + "/" + file, "utf8")), scope);
 const tips = new Map();
@@ -33,7 +34,16 @@ assert.deepEqual(strings(icon), []);
 assert.deepEqual(tips.get("clean-up"), ["Clean up", { action: "t3-tabs.cleanup" }]);
 const buttons = find(render(), "footer-buttons");
 assert.equal(buttons.style.gap, 4);
-assert.deepEqual(buttons.items.map(button => button.key), ["settings", "t3-settings", "clean-up"]);
+assert.deepEqual(buttons.items.map(button => button.key), ["settings", "t3-settings", "clean-up", "usage"]);
+
+// Usage limits opens its popup over the button, left edges together, its card at the bottom of the popup's room.
+const usage = find(render(), "usage");
+fire(usage, "on_mouse_down:left", { bounds: { x: 200, y: 1800, width: 64, height: 64 } }, cx);
+fire(usage, "on_click", {}, cx);
+const [[, spec]] = calls.splice(0);
+assert.equal(spec.props.part, "usage");
+assert.equal(spec.at.x, 200);
+assert.equal(spec.at.y, 1800 - (4 + spec.height) * 2);
 
 saved["t3.notice"] = { gen: 1, at: now, action: "Settled", count: 3, shown: true, live: true };
 assert.ok(find(render(), "undo-notice-undo"));
