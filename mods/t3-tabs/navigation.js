@@ -1,4 +1,4 @@
-import { checking, exec, spaces, panes, agents, terminals, machines, run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home } from "herdr";
+import { checking, exec, spaces, panes, agents, terminals, machines, run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home, settings } from "herdr";
 import { namer, programOf, isSubAgent } from "./name.js";
 import { subAgents, terminalByAddress } from "./tree.js";
 import { focusAgent, focusPane } from "./zoom.js";
@@ -9,6 +9,9 @@ import { rememberProjects, shortFolder } from "./projects.js";
 import { t3Settings } from "./layout-settings.js";
 import { KEY } from "./store.js";
 import { writeLabel } from "./labels.js";
+import { continueAgent } from "./continue.js";
+
+const moveAgent = (address, to) => continueAgent({ exec, hc, run, notify, spaces, agents, settings, projects: () => shared(KEY.projects) }, address, to);
 
 // Checks a local directory via `sh` (`fs/promises` is sandboxed to manifest read roots and has no stat); fails open on shell errors.
 async function folderExists(folder) {
@@ -23,8 +26,8 @@ async function folderExists(folder) {
 export const nameOf = (c, lead, name) => c.named ? c.name : lead ? name(lead) : "Terminal";
 
 // One instance per Tabs view; the Herdr operations also admit the check's fake core.
-export function navigation(core = { checking: () => checking(), spaces, panes, agents, terminals, machines: () => machines(), run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home: () => home(), namer, programOf, focusAgent, focusPane, writeLabel, folderExists }) {
-  const { checking, spaces, panes, agents, terminals, machines, run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home, namer, programOf, focusAgent, focusPane, writeLabel, folderExists: checkFolder = folderExists } = core;
+export function navigation(core = { checking: () => checking(), spaces, panes, agents, terminals, machines: () => machines(), run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home: () => home(), namer, programOf, focusAgent, focusPane, writeLabel, folderExists, moveAgent }) {
+  const { checking, spaces, panes, agents, terminals, machines, run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home, namer, programOf, focusAgent, focusPane, writeLabel, folderExists: checkFolder = folderExists, moveAgent: move = moveAgent } = core;
   const trail = {}, owed = new Map();
   // Spaces that were Home until an agent started there: their rename may not have shown yet.
   const released = new Set();
@@ -558,6 +561,11 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
           if (!live) return;
           newTab(live, program);
         }
+      }
+      // `continue:<agent>:<machine>` (an agent's menu, each part URI-encoded, "" this computer). Not awaited: it takes seconds.
+      else if (command.startsWith("continue:")) {
+        const [rawAddress = "", rawMachine = ""] = command.slice("continue:".length).split(":");
+        move(decodeURIComponent(rawAddress), decodeURIComponent(rawMachine) || null);
       }
       else if (command.startsWith("space:")) selectSpace(Number(command.slice("space:".length)));
       else if (command === "space-next") walkSpaces(1);

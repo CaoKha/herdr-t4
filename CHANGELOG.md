@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-30
+
+- A Claude Code agent can **Continue on** another machine: right-click it between turns and pick the machine. It stops here and resumes there in the same conversation, with its branch, unpushed commits and uncommitted work, in a new worktree there. Your work here is stashed so the branch can come back the same way, with **Continue on this computer**. See the [guide](docs/user/guide.md).
+
 ## 2026-11-29
 
 - Pull requests' `⋯` has **Open in Linear**, beside Open on GitHub: it opens the pull request's review page in your Linear workspace (through `linear.review`, so no Linear key is needed). It's greyed for a pull request outside github.com.

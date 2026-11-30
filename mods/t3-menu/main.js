@@ -3,7 +3,7 @@
 
 import { View } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { checking, run, props, openOverlay, closeOverlay, theme, keys, terminals, agents, spaces, panes, setShared } from "herdr";
+import { checking, run, props, openOverlay, closeOverlay, theme, keys, terminals, agents, spaces, panes, machines, setShared } from "herdr";
 import { menuKeys, propsLit } from "./list.js";
 import { menuRow, menuRule, menuHint } from "./menu-row.js";
 import { isSubAgent } from "./name.js";
@@ -49,6 +49,18 @@ const terminalPane = (address) => panes().find((p) => p.terminal === address);
 const startTab = (sp) => run(`t3-tabs.new:${sp.id}`);
 const newTabKey = (sp) => sp?.active ? shortcut("t3-tabs.new") : "";
 
+// Continue on: a top-level Claude Code agent between turns, to each other machine whose core answers (t3-tabs continue.js).
+// In the agent's menu and its pane's, so it's there with the sidebar hidden too.
+function continueItems(address) {
+  const all = terminals(), every = agents();
+  const byAddress = new Map(all.map((k) => [k.address, k])), byAgent = new Map(every.map((x) => [x.address, x]));
+  const a = byAgent.get(address);
+  if (!a || a.app !== "claude-code" || a.status === "working" || a.status === "blocked" || paneAncestors(byAddress, byAgent)(address)) return [];
+  const here = spaces().find((s) => s.id === a.space)?.machine ?? null;
+  return machines().filter((m) => m.layout === "ready" && m.name !== here)
+    .map((m) => [`Continue on ${m.name ?? "this computer"}`, "continue", { address, machine: m.name ?? "" }]);
+}
+
 // An agent's menu, wherever it's right-clicked (an Agents row, a pane's sub-agent list): what it can do now, as T3's thread actions.
 function agentItems(address) {
   const all = terminals(), every = agents();
@@ -63,7 +75,8 @@ function agentItems(address) {
   const rename = a && !isSubAgent(address, byAddress) && !(a.program?.key === "pi" && k.labels?.["pi.session"]);
   const pinned = pinList().includes(address);
   return grouped(
-    a && !head ? [[pinned ? "Unpin" : "Pin", `t3-tabs.${pinned ? "unpin" : "pin"}:${address}`, {}]] : [],
+    continueItems(address),
+    a && !head ?[[pinned ? "Unpin" : "Pin", `t3-tabs.${pinned ? "unpin" : "pin"}:${address}`, {}]] : [],
     [
       ...(rename ? [[tabLeads >= 2 ? "Rename tab" : "Rename", "tab.rename", { id: a.tab }]] : []),
       ["Copy address", "copy", { text: address }],
@@ -97,6 +110,7 @@ function items(p, git, agents = null) {
       return grouped(
         tabbed
           ? [
+              ...(term ? continueItems(term.address) : []),
               ["Split right", "pane.split", { direction: "right", pane: tg.pane }],
               ["Split down", "pane.split", { direction: "down", pane: tg.pane }],
               [tabbed.zoomed ? "Unzoom pane" : "Zoom pane", "pane.zoom", { pane: tg.pane }],
@@ -167,7 +181,7 @@ function menuIcon(command, label, args) {
   if (command === "tab.new" && label === "Terminal") return "mods/t3-menu/icons/terminal.svg";
   const name = command === "copy" ? "copy" : command.startsWith("t3-tabs.pin:") ? "pin" : command.startsWith("t3-tabs.unpin:") ? "pin-off"
     : command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command === "space.new" && args?.folder ? "folder"
-    : command.endsWith(".new") ? "plus" : command === "worktree" ? (args?.action === "remove" ? "x" : "git-branch") : command.startsWith("t3-spaces.reconnect:") ? "server"
+    : command.endsWith(".new") ? "plus" : command === "worktree" ? (args?.action === "remove" ? "x" : "git-branch") : command.startsWith("t3-spaces.reconnect:") || command === "continue" ? "server"
     : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
   return `mods/t3-menu/icons/${name}.svg`;
 }
@@ -235,6 +249,7 @@ export default class Menu extends View {
     else if (it[1] === "tab.close") run(`t3-tabs.close-tab:${it[2].id}`);
     else if (it[1] === "pane.close") run(`t3-tabs.close-pane:${it[2].pane}`);
     else if (it[1] === "copy") cx.write_to_clipboard(it[2].text);
+    else if (it[1] === "continue") run(`t3-tabs.continue:${encodeURIComponent(it[2].address)}:${encodeURIComponent(it[2].machine)}`);
     else if (it[1] === "new-agent") run(`t3-tabs.new-agent:${encodeURIComponent(it[2].space)}:${encodeURIComponent(it[2].program.name)}`);
     else if (it[1] === "tab.new") { const sp = spaces().find((s) => it[2].space ? s.id === it[2].space : s.active); if (sp) startTab(sp); }
     else run(it[1], it[2]);
