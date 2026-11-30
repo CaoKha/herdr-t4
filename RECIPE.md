@@ -96,12 +96,12 @@ Context menus don't select or switch what was right-clicked; impossible items ar
 
 | Target | Available actions |
 | --- | --- |
-| Agent, including sub-agent list row | Pin/Unpin for top-level; Rename (or Rename tab when sharing a tab with another top-level agent) for top-level agents not named by `pi.session`; Copy address; Send back to parent; Close pane |
+| Agent, including sub-agent list row | Continue on <machine> for a top-level Claude Code agent between turns, one per other connected machine (it stops here and resumes there with its conversation, unpushed commits and uncommitted work); Pin/Unpin for top-level; Rename (or Rename tab when sharing a tab with another top-level agent) for top-level agents not named by `pi.session`; Copy address; Send back to parent; Close pane |
 | Space, including Agents group heading | New tab; Rename; Copy current path; New/Open worktree in repository; Remove worktree in linked worktree (`ansi1`); Close |
 | Synthetic unopened checkout | Open, Copy path |
 | Connected/rebuilt machine | New space here, Connect |
 | Tab | New tab, Rename, Close |
-| Terminal/pane header/zoom segment | Split right/down, Zoom pane/Unzoom pane; Copy address for terminal; right-click to program or back; Send back; Close pane |
+| Terminal/pane header/zoom segment | Continue on <machine> as the agent's; Split right/down, Zoom pane/Unzoom pane; Copy address for terminal; right-click to program or back; Send back; Close pane |
 
 Menu rules: [menus spec](docs/internals/specs/menus.md).
 

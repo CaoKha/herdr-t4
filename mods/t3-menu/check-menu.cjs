@@ -31,7 +31,7 @@ const rowNamed = (node, label) => !node || typeof node !== "object" ? null
   : node.style.accessibility_label === label ? node : node.items.map((n) => rowNamed(n, label)).find(Boolean) ?? null;
 const theme = { selected: "#selected", hover: "#hover", foreground: "#fg", muted: "#muted", dim: "#dim", border: "#border", popover: "#pop", working: "#blue", blocked: "#amber", done: "#green", accent: "#accent", ansi1: "#red" };
 let target = {}, calls = [], closed = [], state = {}, opened = 0, zoom = 1, view = { width: 1200, height: 800 }, mouse = { x: 0, y: 0 };
-let terms = [{ address: "t1", labels: {} }], agentList = [], keyList = [];
+let terms = [{ address: "t1", labels: {} }], agentList = [], keyList = [], machineList = [{ name: null, layout: "ready" }];
 let spaceList = [{ id: "s1", active: true, folder: "/work/p1", tabs: [{ id: "b1" }] }];
 let paneList = [{ pane: "p1", tab: "b1", terminal: "t1", cwd: "/work/s1" }];
 let focusState = {}, keyReads = 0;
@@ -51,7 +51,7 @@ const context = vm.createContext({
   View: class {}, div: el, svg: (path) => { const n = el(); n.style.path = path; return n; }, image: (path) => { const n = el(); n.style.path = path; return n; }, v_flex: el, h_flex: el,
   run: (name, args) => calls.push(args === undefined ? [name] : [name, args]), props: () => target, closeOverlay: (id) => { closed.push(id); }, openOverlay: (spec) => { calls.push(["overlay", spec]); return `o${++opened}`; },
   window: { viewport_size: () => view, mouse_position: () => mouse },
-  theme: () => theme, keys: () => { keyReads++; return keyList; }, settings: () => ({ zoom }), zoom: () => zoom, monoFont: () => "JetBrains Mono", terminals: () => [...terms], agents: () => [...agentList], spaces: () => spaceList, panes: () => paneList, focused: () => focusState, exec: async () => ({ code: 1 }),
+  theme: () => theme, keys: () => { keyReads++; return keyList; }, settings: () => ({ zoom }), zoom: () => zoom, monoFont: () => "JetBrains Mono", terminals: () => [...terms], agents: () => [...agentList], spaces: () => spaceList, panes: () => paneList, machines: () => machineList, focused: () => focusState, exec: async () => ({ code: 1 }),
   shared: (k) => state[k], setShared: (k, v) => { state[k] = v; }, hc: async () => ({ code: 0 }), notify() {},
   knownAgents: async () => [{ name: "Claude Code", run: ["claude"], installed: true, icon: "agents/claude.svg" }, { name: "Codex", run: ["codex"], installed: false }],
   keyLabel: (k) => tipScope.keyLabel(k),
@@ -150,7 +150,7 @@ assert.deepEqual(choose({ tab: "space", target: { id: "s1" } }, "Close"), [["spa
     agent({ status });
     assert.deepEqual(labels(), ["Pin", "Rename", "Copy address", "Close pane"], `${status}: the same items`);
   }
-  assert.deepEqual(groups(), [0, 1, 1, 2], "state, then names and copies, then Close pane: a rule between");
+  assert.deepEqual(groups(), [1, 2, 2, 3], "state, then names and copies, then Close pane: a rule between");
   agent({ program: { key: "pi", name: "Pi", agent: true } }, { "pi.session": "x" });
   assert.ok(!labels().includes("Rename"), "Pi names the tab");
   agent();
@@ -161,6 +161,24 @@ assert.deepEqual(choose({ tab: "space", target: { id: "s1" } }, "Close"), [["spa
   assert.equal(labels()[0], "Unpin");
   assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Unpin"), [["t3-tabs.unpin:t1", {}]], "Unpin with its Undo");
   delete state["t3.pins"];
+  // Continue on: a top-level Claude Code agent between turns, to each other machine whose core answers, and back.
+  machineList = [{ name: null, layout: "ready" }, { name: "vps", layout: "ready" }, { name: "old", layout: "unavailable" }];
+  agent({ app: "claude-code", space: "s1" });
+  assert.deepEqual(labels(), ["Continue on vps", "Pin", "Rename", "Copy address", "Close pane"]);
+  assert.deepEqual(groups().slice(0, 2), [0, 1], "a destination, before Pin");
+  assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue on vps"), [["t3-tabs.continue:t1:vps"]]);
+  for (const more of [{ status: "working" }, { status: "blocked" }, { app: "codex" }]) {
+    agent({ app: "claude-code", space: "s1", ...more });
+    assert.ok(!labels().some((l) => l.startsWith("Continue")), `not while ${JSON.stringify(more)}`);
+  }
+  agent({ app: "claude-code", space: "s1" });
+  assert.equal(items({ tab: "pane", target: { pane: "p1", terminal: "t1" } }, null)[0][0], "Continue on vps", "its pane's menu too, for a hidden sidebar");
+  spaceList.push({ id: "s2", machine: "vps", tabs: [] });
+  agent({ app: "claude-code", space: "s2" });
+  assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue on this computer"), [["t3-tabs.continue:t1:"]], "back from there");
+  spaceList.pop();
+  machineList = [{ name: null, layout: "ready" }];
+  agent();
   // A sub-agent kept in the tab beside its parent: no pin or rename of its own, and it can go back.
   agentList = [{ address: "t1", pane: "p1", tab: "b1", status: "working" }, { address: "t2", pane: "p2", tab: "b1", status: "done", focused: true }];
   paneList.push({ pane: "p2", tab: "b1", terminal: "t2" });
