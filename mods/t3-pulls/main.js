@@ -23,6 +23,7 @@ import { segmented } from "./segmented.js";
 import { compactField } from "./field.js";
 import { ui } from "./layout-settings.js";
 import { GIT } from "./git.js";
+import { execInstalled } from "./installed.js";
 
 const MOD = "mods/t3-pulls";
 const JIN_TIMEOUT = 20000, FETCH_TIMEOUT = 120000;
@@ -216,7 +217,7 @@ export default class Pulls extends View {
     const { repo, root } = st.info;
     st.actionError = null;
     cx.spawn(async (cx) => {
-      const r = await exec("jin.review", ["-d", `${repo}#${pr.number}`], { cwd: root, timeout: JIN_TIMEOUT }).catch(() => null);
+      const r = await execInstalled("jin.review",["-d", `${repo}#${pr.number}`], { cwd: root, timeout: JIN_TIMEOUT }).catch(() => null);
       if (!r) st.actionError = "jin.review isn't installed: bun add --global jin.review.";
       else if (r.code !== 0) st.actionError = (r.stderr || r.stdout || "").trim() || `jin.review exited ${r.code}`;
       cx.notify();

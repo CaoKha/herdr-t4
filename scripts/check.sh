@@ -64,6 +64,12 @@ grep -rnE --include='*.js' --exclude=gpui-kit.d.ts --exclude=color.js \
     -e '\+ *"[0-9a-fA-F]{2}"' -e '\+ *\([^)]*\? *"[0-9a-fA-F]{2}" *:' -e '`\$\{[^}]+\}[0-9a-fA-F]{2}`' shared mods extras/mods | grep -v '/vendor/' \
   && { echo "FAIL a color + two hex digits (above): use color.js alpha(color, share)"; fail=1; }
 
+# A program the person installs (gh, jin.review) can be on their terminal's PATH only (mise, asdf: ~/.zshrc), not Herdr's: it
+# runs through shared/installed.js execInstalled. Bare exec is for what the system ships (convert, zenity: a Linux distro's).
+os='sh|git|rm|open|printenv|mkdir|mv|cp|ls|cat|test|link|env|curl|sips|osascript|security|scutil|systemctl|systemd-run|convert|zenity'
+grep -rnoE --include='*.js' --exclude=gpui-kit.d.ts '\bexec\("[^"]+"' shared mods extras/mods | grep -vE "exec\\(\"($os)\"" \
+  && { echo "FAIL a program the person installs runs by bare exec (above): use installed.js execInstalled"; fail=1; }
+
 # accent is the focus ring's and emphasis's color, never a button's fill (docs/internals/t3-tokens.md "Buttons"): its foreground
 # only goes on the few non-buttons filled with it, listed here.
 for f in $(grep -rlE --include='*.js' --exclude=gpui-kit.d.ts 'accent_foreground' shared mods extras/mods); do

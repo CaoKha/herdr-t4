@@ -59,6 +59,7 @@ share images mods/t3-pulls mods/t3-issues
 share pictures mods/t3-pulls mods/t3-issues
 share code mods/t3-files mods/t3-pulls mods/t3-issues
 share github mods/t3-pulls mods/t3-issues
+share installed mods/t3-pulls mods/t3-issues extras/mods/review
 share inline-menu mods/t3-pulls mods/t3-issues
 share ago mods/t3-actions extras/mods/review mods/t3-pulls mods/t3-issues
 share shelf mods/t3-actions mods/t3-pulls mods/t3-issues
