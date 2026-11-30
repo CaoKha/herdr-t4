@@ -1,5 +1,5 @@
 // Continue on: real git and the real shell steps between two homes standing for two machines, `hc exec --on` faked by a
-// script that runs the command in the other home.
+// script that runs the command in the other home, and `hc send` by one that records the machine it ran on.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -15,7 +15,9 @@ const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "t3-continue-
 const homes = { here: path.join(root, "here"), box: path.join(root, "box") };
 const bin = path.join(root, "bin");
 fs.mkdirSync(bin);
+const sends = path.join(root, "sent");
 fs.writeFileSync(path.join(bin, "hc"), `#!/bin/sh
+if [ "$1" = send ]; then printf '%s\\t%s\\t%s\\n' "$(basename "$HOME")" "$2" "$3" >> ${sends}; exit 0; fi
 [ "$1" = exec ] || exit 2; shift
 [ "$1" = -i ] && shift
 [ "$1" = --on ] || exit 2
@@ -55,7 +57,9 @@ function fixture({ agentSpace = "s0", address = "t1", status = "idle", app = "cl
     { id: "s1", machine: "box", folder: theirs, tabs: [] },
   ];
   if (pid) write(path.join(sessionHome, ".claude/sessions", `${pid}.json`), JSON.stringify({ pid, sessionId: id, cwd }));
-  const runs = [], notes = [], sent = [];
+  const runs = [], notes = [];
+  fs.rmSync(sends, { force: true });
+  const sent = () => fs.existsSync(sends) ? fs.readFileSync(sends, "utf8").trim().split("\n").map((l) => l.split("\t")) : [];
   const core = {
     spaces: () => sp,
     agents: () => [{ address, space: agentSpace, app, status, tab_name: "fix login" }],
@@ -64,9 +68,8 @@ function fixture({ agentSpace = "s0", address = "t1", status = "idle", app = "cl
     run: (name, args) => runs.push([name, args]),
     notify: (n) => notes.push(n),
     hc: async (args) => {
-      if (args[0] === "get") return { code: 0, stdout: JSON.stringify({ pid: 1, foreground: { pid } }) };
-      sent.push(args);
-      return { code: 0, stdout: "" };
+      assert.equal(args[0], "get");
+      return { code: 0, stdout: JSON.stringify({ pid: 1, foreground: { pid } }) };
     },
     exec: (command, args, { on }) => new Promise((resolve) => {
       execFile(command, args, { env: env(on), cwd: homes[on ?? "here"], maxBuffer: 1 << 24 }, (e, stdout, stderr) =>
@@ -104,7 +107,7 @@ function fixture({ agentSpace = "s0", address = "t1", status = "idle", app = "cl
     assert.equal(fs.existsSync(path.join(homes.box, ".herdr")), false, "no worktree is left there");
     assert.deepEqual(status(mine), before, "the work here is untouched");
     assert.equal(git(mine, "stash", "list"), "");
-    assert.deepEqual(kit.plain(f.sent), [["send", "t1", "'claude' '--resume' 'c0ffee'"]], "it starts again where it was");
+    assert.deepEqual(f.sent(), [["here", "t1", "claude --resume c0ffee"]], "it starts again where it was");
     assert.deepEqual(kit.plain(f.runs), []);
   }
   // Once that commit is on a remote, their branch is a stale copy (as one left from before a rebase): the move below
@@ -161,6 +164,28 @@ function fixture({ agentSpace = "s0", address = "t1", status = "idle", app = "cl
     await scope.continueAgent(f.core, "t1", "box");
     assert.match(f.notes.find((n) => n.level === "error")?.body ?? "", /checked out at .* with uncommitted changes/);
     assert.ok(status(mine).includes(" M a.txt"), "the work here stays");
+  }
+
+  // A new conversation (no file until its first message) refused on the box: Claude Code starts afresh in the box's own
+  // terminal.
+  {
+    const pid = claude();
+    const f = fixture({ agentSpace: "s1", address: "box/t2", pid, sessionHome: homes.box, cwd: wt, id: "new0" });
+    await scope.continueAgent(f.core, "box/t2", null);
+    assert.match(f.notes.find((n) => n.level === "error")?.body ?? "", /checked out at .* with uncommitted changes/);
+    assert.deepEqual(f.sent(), [["box", "t2", "claude"]]);
+  }
+
+  // Once here is clean, it moves with its work and starts afresh, with no conversation to carry.
+  {
+    git(mine, "stash", "push", "-q", "-u");
+    const pid = claude();
+    const f = fixture({ agentSpace: "s1", address: "box/t2", pid, sessionHome: homes.box, cwd: wt, id: "new0" });
+    await scope.continueAgent(f.core, "box/t2", null);
+    assert.deepEqual(f.notes.filter((n) => n.level === "error"), []);
+    assert.deepEqual(kit.plain(f.runs), [["tab.new", { space: "s0", folder: mine, argv: ["claude"], focus: true }]]);
+    assert.deepEqual(status(mine), ["?? d.txt"]);
+    assert.equal(fs.existsSync(path.join(conversations(homes.here, mine), "new0.jsonl")), false);
   }
 
   fs.rmSync(root, { recursive: true, force: true });

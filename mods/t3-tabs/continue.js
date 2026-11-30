@@ -4,6 +4,7 @@
 // Where Claude Code keeps a folder's conversations: its real path, every character but a letter or digit a dash.
 const PROJECTS = `projects() { printf '%s/.claude/projects/%s' "$HOME" "$(cd "$1" && pwd -P | sed 's/[^A-Za-z0-9]/-/g')"; }`;
 const FAIL = `fail() { printf '%s\\n' "$*" >&2; exit 1; }`;
+const HC = `command -v hc >/dev/null 2>&1 || PATH=$HOME/.local/bin:$PATH`;
 
 // $1 Claude Code's pid: its own record names the conversation and the folder it started in.
 const SESSION = `cat "$HOME/.claude/sessions/$1.json"`;
@@ -27,9 +28,10 @@ done`;
 const STOP = `kill -TERM "$1" 2>/dev/null || exit 0
 i=0; while kill -0 "$1" 2>/dev/null; do i=$((i + 1)); [ "$i" -lt 50 ] || { echo "Claude Code didn't stop." >&2; exit 1; }; sleep 0.1; done`;
 
-// $1 folder, $2 conversation id. Packs into a new folder, printed with branch, tip and the folder's path in the repository:
-// the conversation, commits no remote has as a bundle, and uncommitted work (untracked files too, ignored ones not) as a
-// patch from a private index, so the person's staging is untouched and nothing is committed or signed.
+// $1 folder, $2 conversation id. Packs into a new folder, printed with branch, tip, the conversation id (empty: none yet) and
+// the folder's path in the repository: the conversation, commits no remote has as a bundle, and uncommitted work (untracked
+// files too, ignored ones not) as a patch from a private index, so the person's staging is untouched and nothing is
+// committed or signed. Claude Code writes a conversation at its first message, so a new one has nothing to carry.
 const PACK = `set -eu
 ${FAIL}
 ${PROJECTS}
@@ -39,11 +41,14 @@ cd "$(git rev-parse --show-toplevel)"
 branch=$(git symbolic-ref -q --short HEAD) || fail "HEAD is detached: check out a branch first."
 tip=$(git rev-parse HEAD)
 src=$(projects "$1")
-[ -f "$src/$2.jsonl" ] || fail "Claude Code's conversation $2 isn't on this machine."
 out=$(mktemp -d "\${TMPDIR:-/tmp}/herdr-continue.XXXXXX")
-mkdir "$out/claude"
-cp "$src/$2.jsonl" "$out/claude/"
-[ ! -d "$src/$2" ] || cp -R "$src/$2" "$out/claude/"
+id=
+if [ -f "$src/$2.jsonl" ]; then
+  id=$2
+  mkdir "$out/claude"
+  cp "$src/$2.jsonl" "$out/claude/"
+  [ ! -d "$src/$2" ] || cp -R "$src/$2" "$out/claude/"
+fi
 if [ -n "$(git rev-list -n 1 HEAD --not --remotes)" ]; then
   git bundle create "$out/commits.bundle" "refs/heads/$branch" --not --remotes >/dev/null 2>&1 || fail "Couldn't pack $branch's unpushed commits."
 fi
@@ -52,15 +57,15 @@ GIT_INDEX_FILE="$out/index" git add -A
 GIT_INDEX_FILE="$out/index" git diff --cached --binary HEAD > "$out/work.patch"
 rm -f "$out/index"
 [ -s "$out/work.patch" ] || rm -f "$out/work.patch"
-printf '%s\\n' "$out" "$branch" "$tip" "$rel"`;
+printf '%s\\n' "$out" "$branch" "$tip" "$id" "$rel"`;
 
 // $1 the packed folder: sends it whole as a tar stream.
 const SEND = `cd "$1" && tar -cf - .`;
 
 // Reads that stream. $1 a checkout of the repository, $2 branch, $3 tip, $4 the new worktree's path, $5 the folder's path in
-// the repository, $6 conversation id. The branch there moves to the tip when that loses nothing: every commit it has is in
-// the tip or on a remote, as a copy left from before a rebase. One with commits found nowhere else, or checked out with
-// changes, is refused. Any failing step undoes the ones before. Prints the folder to resume in.
+// the repository, $6 conversation id (empty: none). The branch there moves to the tip when that loses nothing: every commit
+// it has is in the tip or on a remote, as a copy left from before a rebase. One with commits found nowhere else, or checked
+// out with changes, is refused. Any failing step undoes the ones before. Prints the folder to resume in.
 const LAND = `set -eu
 ${FAIL}
 ${PROJECTS}
@@ -69,10 +74,10 @@ case $wt in "~") wt=$HOME ;; "~/"*) wt=$HOME/\${wt#"~/"} ;; esac
 in=$(mktemp -d "\${TMPDIR:-/tmp}/herdr-continue.XXXXXX")
 trap 'rm -rf "$in"' EXIT
 tar -C "$in" -xf - 2>/dev/null || fail "The agent's work didn't arrive whole."
-[ -f "$in/claude/$id.jsonl" ] || fail "The agent's work didn't arrive whole."
+[ -z "$id" ] || [ -f "$in/claude/$id.jsonl" ] || fail "The agent's work didn't arrive whole."
 cd "$1"
 if [ -f "$in/commits.bundle" ]; then
-  ref=refs/herdr-continue/$id
+  ref=refs/herdr-continue/$tip
   git fetch -q "$in/commits.bundle" "+refs/heads/$br:$ref" 2>/dev/null \\
     || { git fetch -q origin 2>/dev/null && git fetch -q "$in/commits.bundle" "+refs/heads/$br:$ref" 2>/dev/null; } \\
     || fail "$br's unpushed commits build on commits this checkout and origin don't have."
@@ -107,23 +112,31 @@ if [ -f "$in/work.patch" ]; then
   git -C "$wt" apply --binary "$in/work.patch" 2>/dev/null || { undo; fail "The uncommitted changes don't apply on $br at $wt."; }
 fi
 cwd=$(cd "$wt\${rel:+/\${rel%/}}" && pwd -P)
-dst=$(projects "$cwd")
-mkdir -p "$dst"
-cp -R "$in/claude/." "$dst/"
+if [ -n "$id" ]; then
+  dst=$(projects "$cwd")
+  mkdir -p "$dst"
+  cp -R "$in/claude/." "$dst/"
+fi
 printf '%s\\n' "$cwd"`;
 
 // $1 the source folder, $2 the packed folder, $3 where it went. The work now lives there: stash it here (git stash list
 // brings it back), so this checkout is clean for the branch to come back to.
 const SETTLE = `cd "$1" && if [ -f "$2/work.patch" ]; then git stash push -q -u -m "Continued on $3"; fi; rm -rf "$2"`;
 
+// $1 terminal, $2 folder, $3 conversation id. Runs on the agent's machine: hc tags a send from another machine as a message,
+// which a shell can't run.
+const RESTART = `${PROJECTS}
+${HC}
+c=claude; [ ! -f "$(projects "$2")/$3.jsonl" ] || c="claude --resume $3"
+hc send "$1" "$c"`;
+
 // Runs here: $1 source machine, $2 target ("" this computer), $3 send script, $4 its folder, $5 land script, then its arguments.
-const PIPE = `command -v hc >/dev/null 2>&1 || PATH=$HOME/.local/bin:$PATH
+const PIPE = `${HC}
 s=$1 t=$2 send=$3 dir=$4 land=$5; shift 5
 if [ -n "$s" ]; then hc exec --on "$s" sh -c "$send" sh "$dir"; else sh -c "$send" sh "$dir"; fi |
 if [ -n "$t" ]; then hc exec -i --on "$t" sh -c "$land" sh "$@"; else sh -c "$land" sh "$@"; fi`;
 
 const lastLine = (text) => (text ?? "").trim().split(/\r?\n/).pop()?.trim() ?? "";
-const quote = (s) => `'${s.replaceAll("'", "'\\''")}'`;
 const originKey = (url) => url.trim().toLowerCase().replace(/^[a-z+]+:\/\//, "").replace(/^[^@/]+@/, "").replace(/:(?!\d)/, "/").replace(/\.git\/?$/, "").replace(/\/$/, "");
 const machineName = (m) => m ?? "this computer";
 
@@ -169,20 +182,20 @@ export async function continueAgent(core, address, to) {
     const worktree = `${dir.replace(/\/$/, "")}/${main.split("/").pop().replace(/\.git$/, "")}/${branch.replaceAll("/", "-")}`;
     notify({ title: `Continuing on ${machineName(to)}`, body: `${a.tab_name || "The agent"} stops here and resumes there.`, level: "info" });
     await sh(from, STOP, [String(pid)]);
-    stopped = session.sessionId;
-    const [out, br, tip, rel] = (await sh(from, PACK, [session.cwd, session.sessionId])).replace(/\n$/, "").split("\n");
+    stopped = [address.split("/").pop(), session.cwd, session.sessionId];
+    const [out, br, tip, talk, rel] = (await sh(from, PACK, [session.cwd, session.sessionId])).replace(/\n$/, "").split("\n");
     packed = out;
-    const landed = lastLine(await sh(null, PIPE, [from ?? "", to ?? "", SEND, out, LAND, hit[0], br, tip, worktree, rel ?? "", session.sessionId], 600000));
+    const landed = lastLine(await sh(null, PIPE, [from ?? "", to ?? "", SEND, out, LAND, hit[0], br, tip, worktree, rel ?? "", talk], 600000));
     await sh(from, SETTLE, [session.cwd, out, machineName(to)]).catch(() => {});
     packed = null;
-    const argv = ["claude", "--resume", session.sessionId];
+    const argv = talk ? ["claude", "--resume", talk] : ["claude"];
     const there = spaces().find((s) => (s.machine ?? null) === to && s.folder === landed);
     if (there) run("tab.new", { space: there.id, folder: landed, argv, focus: true });
     else run("space.new", { machine: to ?? "", folder: landed, argv, focus: true });
   } catch (e) {
     if (packed) await sh(from, 'rm -rf "$1"', [packed]).catch(() => {});
     // It stopped here: start it again where it was, as it was.
-    if (stopped) await hc(["send", address, ["claude", "--resume", stopped].map(quote).join(" ")]).catch(() => {});
+    if (stopped) await sh(from, RESTART, stopped).catch(() => {});
     // It may have stopped and started again in the same pane, which reads as nothing happening: say why, and leave it up.
     const reason = e?.message ?? String(e);
     notify({ title: `Couldn't continue on ${machineName(to)}`, body: stopped ? `${reason} It's running here again.` : reason, level: "error", timeout: 30000 });
