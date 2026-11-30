@@ -7,7 +7,7 @@ const vm = require("node:vm");
 const test = require("node:test");
 const kit = require("./check-kit.js");
 
-const source = kit.strip(fs.readFileSync(path.join(__dirname, "daemon.js"), "utf8")) + "\nglobalThis.review = review;";
+const source = ["installed.js", "daemon.js"].map((f) => kit.strip(fs.readFileSync(path.join(__dirname, f), "utf8"))).join("\n") + "\nglobalThis.review = review;";
 const HEADERS = "/home/agent/.pulls.review/herdr-headers", SESSION = "secret-session";
 const RUN = ["--user", "--collect", "--unit=jin-review", "-p", "Type=oneshot", "-p", "RemainAfterExit=yes", "--working-directory=/srv", "jin.review", "-d", "--no-open", "--worktree"];
 

@@ -4,6 +4,7 @@
 import { exec } from "herdr";
 import { splitBody, imgAttributes, assetKey, size, UUID, mapImages, imagesOf } from "./images.js";
 import { GIT } from "./git.js";
+import { execInstalled } from "./installed.js";
 
 const GH_TIMEOUT = 26000, DISCOVER_TIMEOUT = 20000;
 
@@ -72,7 +73,7 @@ export function ghProblem(message) {
 /** gh's stdout for `args`, or a throw that says what went wrong; ghProblem knows the two that stop everything. */
 export async function gh(args) {
   let r;
-  try { r = await exec("gh", args, { timeout: GH_TIMEOUT }); }
+  try { r = await execInstalled("gh", args, { timeout: GH_TIMEOUT }); }
   catch { throw new Error("GitHub CLI (gh) is not installed."); }
   if (r.code === 0) return r.stdout;
   const err = (r.stderr ?? "").trim();

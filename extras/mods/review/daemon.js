@@ -1,6 +1,7 @@
 // The jin.review daemon's review API (plans/fork/04 in the fork), signed in with the session the CLI keeps in ~/.pulls.review.
 // A repository on another machine (`on`) has that machine's daemon, on its loopback: curl there carries each call.
 import { exec, home, readTextFile } from "herdr";
+import { execInstalled } from "./installed.js";
 
 const INSTALL = "bun add --global jin.review. See mods/README.md in github.com/JinJieBeWater/pulls.review.";
 const START = ["-d", "--no-open", "--worktree"];
@@ -60,7 +61,7 @@ function connect({ root, on = null }, fresh) {
 /** Runs `jin.review -d`, on `on` in a systemd user unit when there is one; says whether that unit keeps it. */
 async function start(root, on) {
   if (!on) {
-    const r = await exec("jin.review", START, { cwd: root }).catch(() => null);
+    const r = await execInstalled("jin.review", START, { cwd: root }).catch(() => null);
     if (!r) throw new Error(`jin.review isn't installed: ${INSTALL}`);
     return ran(r, true);
   }
@@ -70,7 +71,7 @@ async function start(root, on) {
   // A unit whose daemon died stays active (RemainAfterExit), and systemd-run refuses its name until it stops.
   if (unit) await exec("systemctl", ["--user", "stop", UNIT], { on }).catch(() => null);
   const r = unit ? await exec("systemd-run", [...RUN, `--working-directory=${root}`, "jin.review", ...START], { cwd: root, on })
-    : await exec("jin.review", START, { cwd: root, on });
+    : await execInstalled("jin.review", START, { cwd: root, on });
   return ran(r, unit);
 }
 
