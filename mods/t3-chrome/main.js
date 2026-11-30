@@ -21,6 +21,7 @@ import { tab as closableTab } from "./tab.js";
 import { keycap } from "./palette.js";
 import { alpha } from "./color.js";
 import { ui, zoom } from "./layout-settings.js";
+import { USAGE_CLOSED, openUsage, usageInit, usageView } from "./usage.js";
 
 // The space panel's surfaces (docs/adr/0017) that aren't a file, in the order + lists them: their names, icons and + keys. Review
 // wears pulls.review's own mark, as the Review bar does: a review, not a git command. In its colors, so an image. A page slot
@@ -35,7 +36,11 @@ const headPad = (root) => side(layoutNode(root, "panel")) + side(layoutNode(root
 const SURFACE_CLOSED = closedKey("t3-chrome", "surface");
 
 export default class WorkspaceChrome extends View {
-  async close() { stopsEnd(this); if (props()?.part === "surface-menu") setShared(SURFACE_CLOSED, Date.now()); }
+  async close() {
+    stopsEnd(this);
+    if (props()?.part === "surface-menu") setShared(SURFACE_CLOSED, Date.now());
+    if (props()?.part === "usage") setShared(USAGE_CLOSED, Date.now());
+  }
 
   init(_props, cx) {
     // The panel head's tab widths, by id, and where its strip is scrolled (scroll-strip.js).
@@ -45,6 +50,7 @@ export default class WorkspaceChrome extends View {
     // The footer Undo notice's available width and measured text widths (unzoomed logical px).
     this.noticeW = null; this.noticeSummaryW = {}; this.noticeUndoW = {};
     if (props()?.view === "settings") return initSettings(this, cx);
+    if (props()?.part === "usage") return usageInit(this, cx);
     stopsInit(this, cx);
     if (props()?.part?.startsWith("surface-")) {
       this.surfaceKeys = cx.focus_handle(); this.surfaceAt = propsLit(); this.reviewReason = "";
@@ -116,6 +122,7 @@ export default class WorkspaceChrome extends View {
   render(cx) {
     if (props()?.view === "settings") return settingsView(this);
     const t = theme();
+    if (props()?.part === "usage") return usageView(this, t);
     // Herdr draws again when a terminal's folder or the focus moves: that's when where the tab works can change.
     if (props()?.part?.startsWith("surface-") && props().part !== "surface-context") this.probeReview(cx);
     if (props()?.part?.startsWith("surface-")) return this.surfaceView(t);
@@ -172,7 +179,8 @@ export default class WorkspaceChrome extends View {
           .child(button("settings", "mods/t3-chrome/icons/settings.svg", "Settings", () => run("app.settings"), "app.settings"))
           .child(button("t3-settings", "mods/t3-chrome/icons/sliders-horizontal.svg", "Herdr T3 settings", () => run("t3-tabs.settings"), "t3-tabs.settings"))
           // Clean up: what closes and what still runs, in the dialog t3-tabs opens (ADR 0020).
-          .child(button("clean-up", "mods/t3-chrome/icons/trash-2.svg", "Clean up", () => run("t3-tabs.cleanup"), "t3-tabs.cleanup")))
+          .child(button("clean-up", "mods/t3-chrome/icons/trash-2.svg", "Clean up", () => run("t3-tabs.cleanup"), "t3-tabs.cleanup"))
+          .child(trigger(this, t, "usage", { icon: "mods/t3-chrome/icons/gauge.svg", label: "Usage limits", size: "default", closed: USAGE_CLOSED, onOpen: openUsage })))
         .child(noticeSlot)
         .when(Boolean(ready), el => el.child(tip(this, t, "app-update", `Update ${ready} downloaded. Click to restart`, stop(this, t, "app-update", div().id("app-update").h(32).px(12).flex_none().flex().items_center()
           .rounded_full().bg(alpha(t.accent, "26")).text_size(ui(12)).text_color(t.accent).hover(s => s.bg(alpha(t.accent, "40"))).on_hover(glow(this, "app-update"))

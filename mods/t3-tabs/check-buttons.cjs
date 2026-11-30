@@ -44,6 +44,8 @@ function load(dir) {
   vm.runInContext(strip(fs.readFileSync(path.join(__dirname, "../../shared/menu-row.js"), "utf8")), scope);
   // The brand bar's Home button, t3-chrome's alone.
   if (fs.existsSync(path.join(dir, "brand.js"))) vm.runInContext(strip(fs.readFileSync(path.join(dir, "brand.js"), "utf8")), scope);
+  // The footer's Usage limits, t3-chrome's alone.
+  if (fs.existsSync(path.join(dir, "usage.js"))) vm.runInContext("(() => {\n" + strip(fs.readFileSync(path.join(dir, "usage.js"), "utf8")) + "\nObject.assign(globalThis, { USAGE_CLOSED, openUsage, usageInit, usageView });\n})()", scope);
   vm.runInContext("(() => {\n" + strip(["color.js", "button.js", "trigger.js", "tab.js"].map(f => fs.readFileSync(path.join(dir, f), "utf8")).join("\n")) + "\nglobalThis.tab = tab; globalThis.drawButton = button; globalThis.radiusOf = radiusOf; globalThis.ghostTint = tint; globalThis.GROUP_GAP = GROUP_GAP; Object.assign(globalThis, { trigger, opener, popupOpen, hang });\n})();", scope);
   if (fs.existsSync(path.join(dir, "navigation.js"))) vm.runInContext("(() => {\n" + strip(fs.readFileSync(path.join(dir, "navigation.js"), "utf8")) + "\nglobalThis.nameOf = nameOf;\n})()", scope);
   vm.runInContext(fs.readFileSync(path.join(dir, "main.js"), "utf8").replace(/^import .*;\r?\n/gm, "").replace("export default class", "globalThis.Mod = class"), scope);

@@ -21,8 +21,19 @@ What the [RECIPE](../../../RECIPE.md) leaves out of the sidebar's frame: exact g
 ## Footer
 
 - 44px high. 32px buttons 4 apart (t3-tokens P3; radius 8, 16px icons), 8 in from the side and 4 from the top: Herdr Settings, the layout's sliders button (Layout Settings), then Clean up (`trash-2` icon, running `t3-tabs.cleanup`, which opens its dialog), a plain 32px icon button with no count and never disabled: whether a shell is idle takes a probe, so a press with nothing in it gets a toast ([dialogs](dialogs.md#clean-up)). Its tooltip reads `Clean up` with its shortcut.
+- Then Usage limits (`gauge`), a `trigger()` that opens [its card](#usage-limits).
 - The free space between them and the edge holds the [Undo notice](#undo-notice).
 - When an update has downloaded: a right-aligned 32px `Update` pill, 12px `accent` text on a 15% `accent` wash, running `app.update`.
+
+## Usage limits
+
+From T3 `chat/ThreadDetailsUsage.tsx` (its rows) in a card as [Details](details.md#card)': 280 wide, 1px `border`, radius 16, `popover`, no shadow.
+
+- A native popup with no frame, 4 above the button, left edges together. A popup can't grow upward, so it is as tall as the fullest card (two programs of two windows) and the card sits at its bottom.
+- A section per signed-in program, 8 above and below, a 1px `border` between: a 24 heading (Herdr's program icon at 14, the name in 12 medium `dim`), then each window, 10 in: label (56, `dim`), T3's 3px bar (groove `dim` at 25%, fill the share left, at least 6, `foreground` at 80%), `N% left` (60, right-aligned, medium), and below the bar `Resets in 3d 8h` (T3's `formatDuration`) in `dim`, blank once the reset has passed.
+- As T3's `limitTone`: at 20% left the fill and figure are `ansi3`, at 10% `ansi1`.
+- Claude Code: `five_hour` is Session and `seven_day` Weekly. Codex: a window is named by its length (under a day Session, under 28 days Weekly, else Monthly), else primary Session and secondary Weekly. Model-scoped windows are left out.
+- Read on every opening, the last read (this run) drawn meanwhile, `Reading…` before the first. The countdowns move with the minute. An expired Claude Code sign-in (`expiresAt`, or a 401/403 from either) isn't renewed: its refresh token is Claude Code's and Codex's own, and using it here would sign them out.
 
 ## Undo notice
 
