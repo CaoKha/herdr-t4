@@ -738,8 +738,8 @@ async function codeOnPage() {
   same(block("t3-pulls-thread-T1-hunk").source.split("\n").slice(1, -1), ["+line 4", "+line 5", "+line 6", "+line 7", "+line 8", "+line 9"], "the hunk's last rows");
   same(["t3-pulls-body-s1-7-1", "t3-pulls-body-s1-7-5"].map((id) => find(root, id).style.h), [[96], [316]],
     "a code view as high as its rows, a long line wrapped at the column, at most 15 rows");
-  same(["t3-pulls-body-s1-7-3", "t3-pulls-thread-T1-hunk"].map((id) => [find(root, id).style.h, find(root, id).style.max_h]), [[undefined, [316]], [undefined, [316]]],
-    "a diff as high as it draws, at most 15 rows");
+  same(["t3-pulls-body-s1-7-3", "t3-pulls-thread-T1-hunk"].map((id) => [find(root, id).style.h, find(root, id).style.max_h]), [[undefined, undefined], [undefined, undefined]],
+    "a short diff as high as its text, uncapped");
   assert.ok(find(root, "t3-pulls-body-s1-7-5").handlers.on_scroll_wheel, "a drawn box has its handle, and with it the wheel");
   p.refresh(); await p.settle();
   await p.draw(); await p.draw();

@@ -129,7 +129,10 @@ export function diffView(view, t, id, rows) {
     if (wash[r.kind] && r.text) block = block.highlight_range(at, at + r.text.length, wash[r.kind]);
     at += r.text.length + 1;
   }
-  return codeBox(view, t, id).max_h(CODE_ROWS * ui(CODE_LINE) + 2 * CODE_PAD).child(block);
+  // A scroll box lays a TextView out taller than it draws, leaving a gap and pushing what follows over it: only a diff that
+  // needs scrolling gets one, at a fixed height.
+  return rows.length > CODE_ROWS ? codeBox(view, t, id).h(CODE_ROWS * ui(CODE_LINE) + 2 * CODE_PAD).child(block)
+    : div().id(id).flex_none().rounded(6).bg(t.background).on_mouse_down("left", keepPress).child(block);
 }
 
 /** After a page's draw: whether what it drew differs from what's made, which syncCode then settles. */

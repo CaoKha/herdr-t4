@@ -73,20 +73,33 @@ assert.equal(block.style.selectable, true);
 assert.ok(block.source.startsWith("````diff\n") && block.source.endsWith("\n````"), "the fence outruns the text's backticks");
 assert.deepEqual(block.ranges.map(([a, b, color]) => [block.source.slice(a, b), color]),
   [["@@ -1,2 +1,2 @@", "F0d"], ["-old ```x```", "R1c"], ["+new", "G1c"], ["+", "G1c"]], "context unwashed, the rest by kind");
-const box = code.diffView(view, { background: "B", foreground: "F", ansi1: "R", ansi2: "G" }, "d", drows);
-assert.equal(box.style.max_h, 15 * 20 + 16, "at most CODE_ROWS rows, then scrolled inside");
+// A scroll box lays a TextView out taller than it draws: a short diff gets a plain box, sized by its text, with no wheel of its own.
+const T = { background: "B", foreground: "F", ansi1: "R", ansi2: "G" };
+const short = code.diffView(view, T, "d", drows);
+assert.equal(short.style.max_h, undefined, "a short diff isn't capped");
+assert.equal(short.style.h, undefined, "a short diff is as tall as its text");
+assert.ok(short.handlers["on_mouse_down:left"], "a press stays in the block");
+assert.equal(code.drewCode(view), false, "a short diff asks for no scroll handle");
+view.codeViews.scrolls.set("d", at(50));
+assert.ok(!code.diffView(view, T, "d", drows).handlers.on_scroll_wheel, "a short diff leaves the wheel to the page");
+// Past CODE_ROWS lines: a scroll box CODE_ROWS rows tall, fixed, since its content's measure can't be trusted.
+const lview = {};
+code.initCode(lview);
+const lrows = code.diffRows(Array.from({ length: 16 }, (_, i) => `+line ${i}`).join("\n"));
+const box = code.diffView(lview, T, "d", lrows);
+assert.equal(box.style.h, 15 * 20 + 16, "CODE_ROWS rows, then scrolled inside");
 assert.ok(!box.handlers.on_scroll_wheel, "no handle until syncCode makes it");
 assert.ok(box.handlers["on_mouse_down:left"], "a press stays in the block");
-assert.equal(code.drewCode(view), true, "a box without its handle: syncCode runs");
-view.codeViews.scrolls.set("d", at(50));
+assert.equal(code.drewCode(lview), true, "a box without its handle: syncCode runs");
+lview.codeViews.scrolls.set("d", at(50));
 const stopped = [];
-const wheel = (dy) => kit.fire(code.diffView(view, { background: "B" }, "d", drows), "on_scroll_wheel", { delta: { y: dy } }, { stop_propagation: () => stopped.push(dy) });
+const wheel = (dy) => kit.fire(code.diffView(lview, { background: "B" }, "d", lrows), "on_scroll_wheel", { delta: { y: dy } }, { stop_propagation: () => stopped.push(dy) });
 wheel(10); wheel(-10);
-view.codeViews.scrolls.set("d", at(0)); wheel(5);
+lview.codeViews.scrolls.set("d", at(0)); wheel(5);
 assert.deepEqual(stopped, [10, -10], "the block keeps the wheel only while it moves");
 const big = load(16 / 13), bigView = {};
 big.initCode(bigView);
-assert.equal(big.diffView(bigView, { background: "B", foreground: "F", ansi1: "R", ansi2: "G" }, "d", drows).style.max_h, 15 * 25 + 16, "rows grow with the text");
+assert.equal(big.diffView(bigView, T, "d", lrows).style.h, 15 * 25 + 16, "rows grow with the text");
 
 // An editor is as tall as its rows, so the box scrolls it; the box is CODE_ROWS of them at most.
 const cv = {};
