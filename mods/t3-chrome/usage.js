@@ -1,6 +1,6 @@
 // Usage limits: Claude Code's and Codex's plan windows, as T3 Code's thread details show them (chat/ThreadDetailsUsage.tsx),
-// each read with that program's own sign-in on this computer. A token lives only in the call that sends it: never kept,
-// drawn, logged or put in a program's arguments.
+// and Pi's, which are OpenCode Go's, the plan its key runs on. Each read with that program's own sign-in on this computer. A
+// token lives only in the call that sends it: never kept, drawn, logged or put in a program's arguments.
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { exec, window, openOverlay } from "herdr";
@@ -12,10 +12,16 @@ export const USAGE_CLOSED = closedKey("t3-chrome", "usage");
 // The Details card's width (docs/internals/specs/details.md), as T3 shows these rows in its thread details.
 const CARD_W = 280;
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
-const PROGRAMS = [{ key: "claude", name: "Claude Code", icon: "icons/claude.svg" }, { key: "codex", name: "Codex", icon: "icons/codex.svg" }];
-// A section: 8 above and below, its name, at most two windows of two lines each.
-const sectionH = () => 16 + ui(24) + 2 * (ui(20) + ui(16) + 4);
-const cardH = () => PROGRAMS.length * sectionH() + (PROGRAMS.length - 1) + 2;
+const PROGRAMS = [
+  { key: "claude", name: "Claude Code", icon: "icons/claude.svg", rows: 2 },
+  { key: "codex", name: "Codex", icon: "icons/codex.svg", rows: 2 },
+  // Pi's key is to OpenCode Go, so its rows are that plan's, named above them.
+  { key: "pi", name: "Pi", icon: "icons/pi.svg", rows: 3, plan: "OpenCode Go" },
+];
+// A section: 8 above and below, its name, its plan's name when the rows are another's, and its widest windows of two lines each.
+const ROW_H = () => ui(20) + ui(16) + 4;
+const sectionH = (p) => 16 + ui(24) + (p.plan ? ui(16) : 0) + p.rows * ROW_H();
+const cardH = () => PROGRAMS.reduce((h, p) => h + sectionH(p), 0) + (PROGRAMS.length - 1) + 2;
 // The last read of each, for this run in the JS context the mods share: an opening draws it at once and reads again.
 // Per program: undefined not read yet, null not signed in, { note } unreadable, { windows }.
 const last = () => (globalThis.t3Usage ??= {});
@@ -39,6 +45,12 @@ export const codexWindows = (body) => [["primary_window", "Session"], ["secondar
   return w && limit(w.used_percent, w.reset_at * 1000, (w.limit_window_seconds ?? 0) / 60, fallback);
 }).filter(Boolean);
 
+/** OpenCode Go's /inference/go/v1/usage: a meter per limit, `percent` 0–100 used and an ISO `resetsAt`. */
+export const opencodeWindows = (body) => [["rolling", "Session"], ["weekly", "Weekly"], ["monthly", "Monthly"]].map(([key, label]) => {
+  const w = body?.usage?.[key];
+  return w && limit(w.percent, Date.parse(w.resetsAt), 0, label);
+}).filter(Boolean);
+
 /** As T3's formatDuration: `3d 8h`, `2h 14m`, `5m`. */
 export function resetsIn(ms) {
   const left = Math.max(0, ms), d = Math.floor(left / DAY), h = Math.floor((left % DAY) / HOUR), m = Math.floor((left % HOUR) / MINUTE);
@@ -48,11 +60,11 @@ export function resetsIn(ms) {
 const json = (text) => { try { return JSON.parse(text); } catch { return null; } };
 const cat = (path) => exec("sh", ["-c", `cat "${path}"`], { timeout: 5000 }).then((r) => (r.code === 0 ? json(r.stdout) : null), () => null);
 
-async function ask(url, headers, program, windows) {
+async function ask(url, headers, program, windows, refused) {
   let res;
   try { res = await fetch(url, { headers }); } catch { return { note: "Couldn't reach the usage service." }; }
   // Claude Code and Codex renew their own sign-in while they run; renewing it here would sign them out.
-  if (res.status === 401 || res.status === 403) return { note: `Sign-in expired. Start ${program} to renew it.` };
+  if (res.status === 401 || res.status === 403) return { note: refused ?? `Sign-in expired. Start ${program} to renew it.` };
   if (!res.ok) return { note: `Couldn't read limits (HTTP ${res.status}).` };
   const body = await res.json().catch(() => null), found = body && windows(body);
   return found?.length ? { windows: found } : { note: "This account has no plan limits." };
@@ -77,6 +89,14 @@ export async function readCodex() {
     { Authorization: `Bearer ${tokens.access_token}`, ...(tokens.account_id ? { "ChatGPT-Account-Id": tokens.account_id } : {}) }, "Codex", codexWindows);
 }
 
+/** Pi's key to OpenCode Go (`$PI_CODING_AGENT_DIR`): a key, so no expiry to renew, but no other way back either. */
+export async function readPi() {
+  const key = (await cat("${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/auth.json"))?.["opencode-go"]?.key;
+  if (!key) return null;
+  return ask("https://opencode.ai/inference/go/v1/usage", { Authorization: `Bearer ${key}` }, "Pi", opencodeWindows,
+    "OpenCode Go refuses Pi's key. Connect it again in Pi.");
+}
+
 /** The popup, above the footer's button `b` (zoomed px) with left edges together; its card sits at the bottom of its room. */
 export function openUsage(b) {
   const z = zoom(), h = cardH();
@@ -84,10 +104,10 @@ export function openUsage(b) {
     ...(b ? { at: { x: b.x, y: b.y - (4 + h) * z } } : {}), props: { part: "usage" } });
 }
 
-/** Reads both again on every opening; the countdowns move with the minute. */
+/** Reads each again on every opening; the countdowns move with the minute. */
 export function usageInit(view, cx) {
   view.usage = { ...last() };
-  for (const { key, read } of [{ key: "claude", read: readClaude }, { key: "codex", read: readCodex }]) cx.spawn(async (cx) => {
+  for (const { key, read } of [{ key: "claude", read: readClaude }, { key: "codex", read: readCodex }, { key: "pi", read: readPi }]) cx.spawn(async (cx) => {
     const got = await read().catch(() => ({ note: "Couldn't read limits." }));
     last()[key] = view.usage[key] = got;
     cx.notify();
@@ -113,6 +133,8 @@ const windowRow = (t, key, w, now) => {
 };
 
 const note = (t, id, text) => div().id(id).min_h(ui(24)).px(10).py(4).text_color(t.dim).child(text);
+// A program's rows are another plan's: its name, 16 high, above them.
+const planName = (t, id, text) => div().id(id).h(ui(16)).pl(10).whitespace_nowrap().text_color(t.dim).child(text);
 
 export function usageView(view, t) {
   const u = view.usage ?? {}, now = Date.now();
@@ -124,11 +146,12 @@ export function usageView(view, t) {
         .child(image(p.icon).size(14).flex_none()).child(p.name))
       .children(got === undefined ? [note(t, `usage-${p.key}-reading`, "Reading…")]
         : got.note ? [note(t, `usage-${p.key}-note`, got.note)]
-        : got.windows.map((w) => windowRow(t, p.key, w, now)));
+        : [...(p.plan ? [planName(t, `usage-${p.key}-plan`, p.plan)] : []),
+          ...got.windows.map((w) => windowRow(t, p.key, w, now))]);
   };
   const card = v_flex().id("usage-card").w_full().rounded(16).border(1).border_color(t.border).bg(t.popover).overflow_hidden()
     .text_size(ui(12)).text_color(t.foreground)
-    .when(!shown.length, (el) => el.child(div().py(8).child(note(t, "usage-none", "Sign in to Claude Code or Codex to see their limits."))))
+    .when(!shown.length, (el) => el.child(div().py(8).child(note(t, "usage-none", "Sign in to Claude Code, Codex or Pi to see their limits."))))
     .children(shown.map((p, i) => (i ? section(p).border_t(1).border_color(t.border) : section(p))));
   return v_flex().id("usage").w_full().h(cardH()).justify_end().child(card);
 }
