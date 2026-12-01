@@ -13,7 +13,7 @@ import { readLocal, writeLocal } from "./store.js";
 import { shelfHead } from "./shelf.js";
 import { closeInlineMenu, inlineMenuKey } from "./inline-menu.js";
 import { pictureBody, fetchPictures, dropPictures } from "./pictures.js";
-import { initCode, diffView, drewCode, syncCode, dropCode } from "./code.js";
+import { initCode, drewCode, syncCode, dropCode } from "./code.js";
 import { ago } from "./ago.js";
 import { ui, zoom } from "./layout-settings.js";
 import { openUrl } from "./open-url.js";
@@ -174,8 +174,6 @@ export function section(view, t, key, title, rows, { open, count = null, summary
 const bodyColumn = (view) => Math.max(48, (view.width ?? 420) - 36);
 /** A body with its pictures and code (pictures.js), as wide as bodyColumn. */
 export const rich = (view, t, id, parts, open) => pictureBody(view, t, id, parts, { column: bodyColumn(view), open });
-/** Diff `rows` (code.js diffRows) as a code view 6 in, as wide as a body. */
-export const diffBlock = (view, t, id, rows) => diffView(view, t, id, rows).mx(6);
 
 /**
  * One comment: its author, a review's word if one (`word`, `wordColor`), how long ago, a link to it; then its body (`parts`).

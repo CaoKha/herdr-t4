@@ -5,7 +5,7 @@ import { div } from "gpui-kit";
 import { Editor, EditorState, ScrollHandle, TextView } from "gpui-base";
 import { checking, settings, theme } from "herdr";
 import { alpha } from "./color.js";
-import { ui } from "./layout-settings.js";
+import { ui, zoom } from "./layout-settings.js";
 import { keepPress } from "./button.js";
 
 export const codeFont = () => String(settings()?.font_family ?? "") || "Menlo";
@@ -41,8 +41,10 @@ export const codeEditor = (t, font, { language, value, wrap, gutter = true }) =>
 // A page's code view: CODE_TEXT lines inside padding 8, a row each (CODE_LINE: 12 at GPUI's default 1.618 line height, rounded up),
 // a wrapped line's rows guessed at CODE_CHAR a character; at most CODE_ROWS rows, the rest scrolled inside. The host gives
 // neither measure. All as written for 13px text (ui).
-const CODE_TEXT = 12, CODE_ROWS = 15, CODE_LINE = 20, CODE_PAD = 8, CODE_CHAR = 7.2;
-const sameCode = (a, b) => Boolean(a && b) && a.text === b.text && a.language === b.language && a.style === b.style;
+const CODE_TEXT = 12, CODE_ROWS = 15, CODE_LINE = 20, CODE_PAD = 8, CODE_CHAR = 7.2, HUNK_MARK = 20;
+// The Editor's own line: GPUI's 1.618 of its zoomed font, rounded to a whole pixel (seen at 12px and 15px, zoom 1.1).
+const editorLine = () => Math.round(ui(CODE_TEXT) * zoom() * 1.618) / zoom();
+const sameCode = (a, b) => Boolean(a && b) && a.text === b.text && a.language === b.language && a.style === b.style && a.wrap === b.wrap;
 /** The rows `lines` (strings) take wrapped at `column`, at the code's guessed character width. */
 const codeRows = (lines, column) => {
   const per = Math.max(1, Math.floor((column - 2 * CODE_PAD) / (CODE_CHAR * ui(CODE_TEXT) / CODE_TEXT)));
@@ -76,7 +78,7 @@ export function initCode(view) {
  * scrolls it, not the editor itself.
  */
 export function codeView(view, t, id, text, language, column) {
-  const c = view.codeViews, font = settings()?.font_family, want = { text, language, style: codeStyle(t, font) }, got = c.made.get(id);
+  const c = view.codeViews, font = settings()?.font_family, want = { text, language, style: codeStyle(t, font), wrap: true }, got = c.made.get(id);
   c.drawn.set(id, want);
   const rows = codeRows(text.split("\n"), column), line = ui(CODE_LINE);
   const box = codeBox(view, t, id).h(Math.min(rows, CODE_ROWS) * line + 2 * CODE_PAD);
@@ -135,6 +137,28 @@ export function diffView(view, t, id, rows) {
     : div().id(id).flex_none().rounded(6).bg(t.background).on_mouse_down("left", keepPress).child(block);
 }
 
+/**
+ * A review thread's hunk `rows` (diffRows) as code coloured in `language`, its +, - and context signs taken off into a column of
+ * marks at its left, each on its row's wash: the Editor paints no line backgrounds. Unwrapped, so a mark stays beside its line;
+ * a long line scrolls sideways. Until the editor is made, the code plain, row for row.
+ */
+export function hunkView(view, t, id, rows, language) {
+  const c = view.codeViews, font = settings()?.font_family, line = editorLine();
+  const code = rows.map((r) => (r.kind === "hunk" || r.kind === "head" || !/^[-+ ]/.test(r.text) ? r.text : r.text.slice(1)));
+  const want = { text: code.join("\n"), language, style: codeStyle(t, font), wrap: false }, got = c.made.get(id);
+  c.drawn.set(id, want);
+  const look = { add: [alpha(t.ansi2, "1c"), t.ansi2, "+"], del: [alpha(t.ansi1, "1c"), t.ansi1, "-"], hunk: [alpha(t.foreground, "0d"), t.dim, ""] };
+  const marks = div().flex().flex_col().flex_none().w(ui(HUNK_MARK)).children(rows.map((r, i) => {
+    const [wash, color, sign] = look[r.kind] ?? [null, t.dim, ""];
+    return div().id(`${id}-mark-${i}`).h(line).flex().items_center().justify_center().text_color(color).when(Boolean(wash), (el) => el.bg(wash)).child(sign);
+  }));
+  const body = sameCode(got, want) ? Editor.new(got.state).w_full().h(rows.length * line)
+    : div().flex().flex_col().text_color(t.muted).children(code.map((l) => div().h(line).whitespace_nowrap().child(l)));
+  return codeBox(view, t, id).h(Math.min(rows.length, CODE_ROWS) * line + 2 * CODE_PAD)
+    .child(div().flex().py(CODE_PAD).text_size(ui(CODE_TEXT)).font_family(codeFont())
+      .child(marks).child(div().flex_1().min_w(0).pr(CODE_PAD).child(body)));
+}
+
 /** After a page's draw: whether what it drew differs from what's made, which syncCode then settles. */
 export function drewCode(view) {
   const c = view.codeViews;
@@ -153,7 +177,9 @@ export function syncCode(view, cx, shown) {
   let made = 0;
   for (const [id, w] of want) {
     if (c.made.has(id)) continue;
-    c.made.set(id, { ...w, state: codeEditor(t, font, { language: w.language, value: w.text, wrap: true, gutter: false }) });
+    const state = codeEditor(t, font, { language: w.language, value: w.text, wrap: w.wrap, gutter: false });
+    state.set_selected_range({ start: 0, end: 0 });
+    c.made.set(id, { ...w, state });
     made++;
   }
   for (const id of boxes) if (!c.scrolls.has(id)) { c.scrolls.set(id, ScrollHandle.new()); made++; }

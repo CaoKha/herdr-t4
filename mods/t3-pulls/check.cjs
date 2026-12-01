@@ -197,7 +197,7 @@ function makePage({ spaces, panes = [], slots = ["files", "panel-empty", "pulls"
     Textarea: { new: (state) => element("textarea", state) },
     // Each code view's editor, counted: made outside the draw (render-guard.cjs refuses it there), released once.
     EditorState: { new: (o) => {
-      const e = { ...o, released: false, release() { assert.ok(!e.released, "an editor is released once"); e.released = true; return true; } };
+      const e = { ...o, released: false, set_selected_range() {}, release() { assert.ok(!e.released, "an editor is released once"); e.released = true; return true; } };
       w.editors.push(e);
       return e;
     } },
@@ -706,8 +706,9 @@ async function pictureTablesOnPage() {
 }
 
 // Fenced code in code views: an editor each, made after a draw of the shown page that has it, kept while the same text is drawn,
-// released once it isn't (a section shut, another PR), the page hidden or the copy closed. A ```diff block and a thread's hunk
-// are a selectable code block, never an editor: an added line on a green wash, a removed one on red.
+// released once it isn't (a section shut, another PR), the page hidden or the copy closed. A ```diff block is a selectable code
+// block, never an editor: an added line on a green wash, a removed one on red. A thread's hunk is an editor in its file's
+// language, its signs in marks beside it.
 async function codeOnPage() {
   const p = makePage({ spaces: [space("s1", "/r", true)] });
   const long = `// ${"x".repeat(117)}`, many = Array.from({ length: 40 }, (_, i) => `echo ${i}`).join("\n");
@@ -715,7 +716,7 @@ async function codeOnPage() {
   p.w.detail = (n) => ({ ...card(n, "feat", "main"), body: bodies[n] ?? "", headRefOid: "h", baseRefOid: "b", mergeable: "MERGEABLE", mergeStateStatus: "CLEAN",
     reviewDecision: null, latestOpinionatedReviews: { nodes: [] }, ...rollup([]) });
   const live = () => p.w.editors.filter((e) => !e.released).map((e) => [e.language ?? null, e.value]).sort((a, b) => (a[1] < b[1] ? -1 : 1));
-  const both = [["js", `const a = 1;\n${long}`], ["sh", many]];
+  const hunk = ["js", "line 4\nline 5\nline 6\nline 7\nline 8\nline 9"], both = [["js", `const a = 1;\n${long}`], ["sh", many], hunk];
   await p.tick(); await p.settle();
   p.w.open = false;
   await p.draw(); await p.draw();
@@ -725,42 +726,43 @@ async function codeOnPage() {
   let root = (await p.draw()).root;
   const editorIn = (id) => kit.walk(find(root, id)).some((x) => x.kind === "editor");
   assert.ok(!editorIn("t3-pulls-body-s1-7-1") && strings(find(root, "t3-pulls-body-s1-7-1")).some((s) => s.startsWith("const a = 1;")), "plain until its editor is made");
-  same(live(), both, "one editor a block, its language from the info string; none for the diff or the hunk");
+  same(live(), both, "one editor a block, its language from the info string; none for the diff; the hunk's from its file, its signs off");
   const e = p.w.editors[0];
   same([e.readonly, e.soft_wrap, e.line_numbers, e.folding, e.font_family, e.font_size], [true, true, false, false, "Mono", 12]);
   root = (await p.draw()).root;
-  assert.ok(editorIn("t3-pulls-body-s1-7-1") && !editorIn("t3-pulls-body-s1-7-3") && !editorIn("t3-pulls-thread-T1-hunk"));
+  assert.ok(editorIn("t3-pulls-body-s1-7-1") && !editorIn("t3-pulls-body-s1-7-3") && editorIn("t3-pulls-thread-T1-hunk"));
+  same(p.w.editors.find((x) => x.value === hunk[1]).soft_wrap, false, "the hunk unwrapped, so each mark stays beside its line");
+  same(strings(find(root, "t3-pulls-thread-T1-hunk-mark-0")), ["+"], "an added line's mark");
   // A diff is one selectable code block, each changed line washed by kind behind its text.
   const block = (id) => kit.walk(find(root, id)).find((x) => x.kind === "markdown");
   const washed = (id) => { const b = block(id), [from, to, color] = b.style.highlight_range; return [b.style.selectable, b.source.slice(from, to), color]; };
-  same([washed("t3-pulls-body-s1-7-3"), washed("t3-pulls-thread-T1-hunk")], [[[true], "+b", "#00ff001c"], [[true], "+line 9", "#00ff001c"]], "the last range painted: an added line");
+  same(washed("t3-pulls-body-s1-7-3"), [[true], "+b", "#00ff001c"], "the last range painted: an added line");
   assert.ok(block("t3-pulls-body-s1-7-3").source.includes("-a\n+b"));
-  same(block("t3-pulls-thread-T1-hunk").source.split("\n").slice(1, -1), ["+line 4", "+line 5", "+line 6", "+line 7", "+line 8", "+line 9"], "the hunk's last rows");
   same(["t3-pulls-body-s1-7-1", "t3-pulls-body-s1-7-5"].map((id) => find(root, id).style.h), [[96], [316]],
     "a code view as high as its rows, a long line wrapped at the column, at most 15 rows");
-  same(["t3-pulls-body-s1-7-3", "t3-pulls-thread-T1-hunk"].map((id) => [find(root, id).style.h, find(root, id).style.max_h]), [[undefined, undefined], [undefined, undefined]],
-    "a short diff as high as its text, uncapped");
+  same([find(root, "t3-pulls-body-s1-7-3").style.h, find(root, "t3-pulls-body-s1-7-3").style.max_h], [undefined, undefined], "a short diff as high as its text, uncapped");
+  same(find(root, "t3-pulls-thread-T1-hunk").style.h, [6 * 19 + 16], "a hunk as high as its rows: the editor's line, 12 × 1.618 rounded");
   assert.ok(find(root, "t3-pulls-body-s1-7-5").handlers.on_scroll_wheel, "a drawn box has its handle, and with it the wheel");
   p.refresh(); await p.settle();
   await p.draw(); await p.draw();
-  same([p.w.editors.length, live().length], [2, 2], "a re-read with the same text keeps its editors");
+  same([p.w.editors.length, live().length], [3, 3], "a re-read with the same text keeps its editors");
 
   p.view.sections = { ...p.view.sections, description: false };
   await p.draw();
-  same(live(), [], "a shut section's go");
+  same(live(), [hunk], "a shut section's go; the comments' stay");
   p.view.sections = { ...p.view.sections, description: true };
   await p.draw();
   same(live(), both, "open again, made again");
 
   p.view.pick(p.st(), 5, p.cx); await p.settle();
   await p.draw(); await p.draw();
-  same(live(), [["python", "x = 1"]], "another PR: the last one's go");
+  same(live(), [hunk, ["python", "x = 1"]], "another PR: the last one's go (the fixture's thread is on both)");
   p.w.open = false;
   await p.tick();
   same(live(), [], "hidden, none kept");
   p.w.open = true;
   await p.draw();
-  assert.equal(live().length, 1);
+  assert.equal(live().length, 2);
   await p.view.close();
   same(live(), [], "the copy closing releases them all");
 }
