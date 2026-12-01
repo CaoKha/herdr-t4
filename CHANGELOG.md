@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-01
+
+- A pull request's detail has a copy button right after its branch, before the `→` and the base: it puts the pull request's branch name on the clipboard.
+
 ## 2026-11-30
 
 - **Usage limits**: the gauge in the sidebar's footer shows how much of Claude Code's, Codex's and Pi's plan limits are left, as T3 Code does: the session (5-hour) and weekly windows, each with a bar, the share left and when it resets, amber at 20% left and red at 10%. Pi's are OpenCode Go's, which has a monthly window too. It reads them with the sign-in each program keeps on this computer, afresh each time it opens. A program you aren't signed in to is left out; an expired sign-in says to start that program, which renews it.
