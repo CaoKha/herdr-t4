@@ -14,11 +14,14 @@ const textView = (key, source) => {
     : (...a) => { if (k === "highlight_range") target.ranges.push(a); else target.style[k] = a[0]; return el; } });
   return el;
 };
-const load = (scale = 1) => {
+// An editor's state keeps what it was made with and where its cursor was put.
+const editorState = (opts) => ({ opts, cursor: null, set_selected_range(r) { this.cursor = r; }, release() {} });
+const load = (scale = 1, zoom = 1) => {
   const c = vm.createContext({ keepPress: (_e, cx) => cx.stop_propagation(), div: () => element(), TextView: { markdown: textView }, Editor: { new: () => element("editor") }, settings: () => ({ font_family: "Mono" }), alpha: (c, a) => `${c}${a}`,
-    ui: (n) => scale === 1 ? n : Math.round(n * scale) });
+    ui: (n) => scale === 1 ? n : Math.round(n * scale), zoom: () => zoom, EditorState: { new: editorState }, ScrollHandle: { new: () => ({ release() {} }) },
+    theme: () => ({}), checking: () => false });
   vm.runInContext(fs.readFileSync(path.join(__dirname, "code.js"), "utf8").replace(/^import [^;]*;\r?\n/gm, "").replace(/^export /gm, "")
-    + "\nglobalThis.code = { languageOf, fenceLanguage, fenceDiff, diffRows, diffRowsOf, codeStyle, codeSyntax, canScroll, initCode, diffView, codeView, drewCode };", c);
+    + "\nglobalThis.code = { languageOf, fenceLanguage, fenceDiff, diffRows, diffRowsOf, codeStyle, codeSyntax, canScroll, initCode, diffView, codeView, drewCode, hunkView, syncCode };", c);
   return c.code;
 };
 const code = load();
@@ -107,7 +110,29 @@ code.initCode(cv);
 const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\n");
 const plain = code.codeView(cv, {}, "c", lines, undefined, 400);
 assert.equal(plain.style.h, 15 * 20 + 16);
-cv.codeViews.made.set("c", { text: lines, language: undefined, style: code.codeStyle({}, "Mono"), state: {} });
+cv.codeViews.made.set("c", { text: lines, language: undefined, style: code.codeStyle({}, "Mono"), wrap: true, state: {} });
 const ed = kit.walk(code.codeView(cv, {}, "c", lines, undefined, 400)).find((n) => n.kind === "editor");
 assert.equal(ed?.style.h, 30 * 20, "the editor at its full rows");
-console.log("ok: code: languages by file name and fence, an editor's style and size, diff rows and block, a block's wheel");
+// A thread's hunk: its signs taken off into marks, the code unwrapped so each mark stays beside its line, the rows as tall as the
+// Editor's: 1.618 of its zoomed font, rounded.
+const hunk = (z = 1.1, scale = 1) => {
+  const c = load(scale, z), v = {};
+  c.initCode(v);
+  const t = { ansi1: "R", ansi2: "G", foreground: "F", dim: "D", muted: "M", background: "B" };
+  const rows = c.diffRows("@@ -1,3 +1,3 @@ f()\n a\n-b\n+c\n d");
+  return { c, v, t, rows, box: c.hunkView(v, t, "h", rows, "js") };
+};
+let h = hunk();
+assert.equal(h.v.codeViews.drawn.get("h").text, "@@ -1,3 +1,3 @@ f()\na\nb\nc\nd", "the code without its signs; the @@ row as it is");
+assert.equal(h.v.codeViews.drawn.get("h").wrap, false);
+assert.deepEqual([0, 1, 2, 3, 4].map((i) => { const m = kit.find(h.box, `h-mark-${i}`); return [kit.strings(m).join(""), m.style.bg ?? null]; }),
+  [["", "F0d"], ["", null], ["-", "R1c"], ["+", "G1c"], ["", null]], "a mark and a wash by kind");
+assert.equal(kit.find(h.box, "h-mark-0").style.h, 21 / 1.1, "a row: 12px zoomed to 13.2, × 1.618 rounded to 21");
+assert.equal(hunk(1.1, 16 / 13).box.items[0].items[0].items[0].style.h, 27 / 1.1, "at 15px: 16.5 × 1.618 rounded to 27");
+h.c.drewCode(h.v);
+h.c.syncCode(h.v, { notify() {} }, true);
+const made = h.v.codeViews.made.get("h").state;
+assert.equal(made.opts.soft_wrap, false, "made unwrapped");
+assert.deepEqual(kit.plain(made.cursor), { start: 0, end: 0 }, "its cursor at the start, or an unwrapped editor scrolls to its last line");
+assert.ok(kit.walk(h.c.hunkView(h.v, h.t, "h", h.rows, "js")).some((n) => n.kind === "editor"), "drawn in its editor once made");
+console.log("ok: code: languages by file name and fence, an editor's style and size, diff rows and block, a block's wheel, a hunk's marks");

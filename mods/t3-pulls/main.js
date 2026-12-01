@@ -14,10 +14,10 @@ import { discoverRepo, ghProblem, githubParts } from "./github.js";
 import { ownBranchPRs, prState, rollupKind, CHECK_LOOK, checksOf, reviewersOf, REVIEW_LOOK, verdict, tallies, TONE_COLOR, stackOf, matches,
   fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace, hunkTail, threadShut, checksOpenByDefault, sectionSummary } from "./model.js";
 import { initPictures } from "./pictures.js";
-import { codeFont, diffRowsOf } from "./code.js";
+import { codeFont, diffRowsOf, hunkView, languageOf } from "./code.js";
 import { inlineMenu } from "./inline-menu.js";
 import { initPage, stateFor, refreshPage, freshness, pageFrame, sectionOpen, toggleSection, section, control, textButton, note, line, rich, said,
-  stateIcon, browse, writeError, draftKey, since, diffBlock, closePage, ghFailed } from "./page.js";
+  stateIcon, browse, writeError, draftKey, since, closePage, ghFailed } from "./page.js";
 import { initComposer, sent, commentBox, replyBox, replyButton, BUSY } from "./composer.js";
 import { segmented } from "./segmented.js";
 import { compactField } from "./field.js";
@@ -446,7 +446,8 @@ export default class Pulls extends View {
       { disabled: Boolean(writing), reason: BUSY });
     return block
       // The whole hunk read once, so its @@ counts tell a removed "-- …" from a header; the end drawn.
-      .when(Boolean(hunk), (el) => el.child(diffBlock(this, t, `${id}-hunk`, hunkTail(diffRowsOf(comments[0], hunk))).mt(4)))
+      .when(Boolean(hunk), (el) => el.child(hunkView(this, t, `${id}-hunk`, hunkTail(diffRowsOf(comments[0], hunk)),
+        languageOf(thread.path.split("/").pop())).mt(4).mx(6)))
       .children(comments.map((c) => this.said(st, t, `${id}-${c.id}`, c, now)))
       .child(h_flex().id(`${id}-actions`).pt(4).px(6).gap(GROUP_GAP).items_center()
         .when(!thread.isResolved && thread.viewerCanReply && this.replyTo !== key, (el) => el.child(replyButton(this, t, id, key, writing)))

@@ -2,6 +2,7 @@
 
 ## 2026-12-01
 
+- The code under a review comment in a pull request is coloured by its file's language, as Files colours it. Added and removed lines are marked `+` and `-` in green and red at the left; a long line scrolls sideways instead of wrapping.
 - A diff in Pull requests and Issues (a review thread's lines, a `diff` block in a comment) is as tall as its lines, instead of leaving an empty space below them. The comment, Reply and Resolve that follow show in place, where they used to draw over the threads and the comment box below. A diff past 15 lines still scrolls inside.
 - A pull request's detail has a copy button right after its branch, before the `→` and the base: it puts the pull request's branch name on the clipboard.
 
