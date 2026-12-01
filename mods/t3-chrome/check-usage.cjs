@@ -23,10 +23,11 @@ const scope = vm.createContext({
   },
 });
 vm.runInContext(bundle(f => fs.readFileSync(`${__dirname}/${f}`, "utf8"), "usage.js")
-  + "\nObject.assign(globalThis, { claudeWindows, codexWindows, resetsIn, readClaude, readCodex, usageView });", scope);
-const { claudeWindows, codexWindows, resetsIn, readClaude, readCodex, usageView } = scope;
+  + "\nObject.assign(globalThis, { claudeWindows, codexWindows, opencodeWindows, resetsIn, readClaude, readCodex, readPi, usageView });", scope);
+const { claudeWindows, codexWindows, opencodeWindows, resetsIn, readClaude, readCodex, readPi, usageView } = scope;
 const plain = v => JSON.parse(JSON.stringify(v));
-const CLAUDE = "https://api.anthropic.com/api/oauth/usage", CODEX = "https://chatgpt.com/backend-api/wham/usage";
+const CLAUDE = "https://api.anthropic.com/api/oauth/usage", CODEX = "https://chatgpt.com/backend-api/wham/usage",
+  OPENCODE = "https://opencode.ai/inference/go/v1/usage";
 
 (async () => {
   // Room left, rounded and kept within 0–100; a window without a figure is left out.
@@ -39,6 +40,16 @@ const CLAUDE = "https://api.anthropic.com/api/oauth/usage", CODEX = "https://cha
     secondary_window: { used_percent: 4, reset_at: 1795096282, limit_window_seconds: 2592000 } } })),
     [{ label: "Session", left: 74, resetsAt: 1794509482000 }, { label: "Monthly", left: 96, resetsAt: 1795096282000 }]);
   assert.deepEqual(plain(codexWindows({ rate_limit: { primary_window: null, secondary_window: { used_percent: 50 } } })), [{ label: "Weekly", left: 50, resetsAt: null }]);
+  // OpenCode Go: a meter per limit, named as T3 names these windows, its own percent kept within 0–100; a meter not sent is left out.
+  assert.deepEqual(plain(opencodeWindows({ usage: {
+    rolling: { status: "ok", percent: 5, resetsAt: "2026-12-01T02:01:35.000Z" },
+    weekly: { status: "rate-limited", percent: 100, resetsAt: "2026-12-07T00:00:00.000Z" },
+    monthly: { status: "ok", percent: 120, resetsAt: null } } })),
+    [{ label: "Session", left: 95, resetsAt: Date.parse("2026-12-01T02:01:35.000Z") },
+      { label: "Weekly", left: 0, resetsAt: Date.parse("2026-12-07T00:00:00.000Z") },
+      { label: "Monthly", left: 0, resetsAt: null }]);
+  assert.deepEqual(plain(opencodeWindows({ usage: { rolling: { status: "ok" } } })), []);
+  assert.deepEqual(plain(opencodeWindows(null)), []);
   assert.deepEqual(["3d 8h", "2h 14m", "5m", "0m"], [resetsIn((80 * 60 + 30) * 60000), resetsIn(134 * 60000), resetsIn(5.5 * 60000), resetsIn(-1)]);
 
   // Claude Code: the Keychain item on macOS, else the credentials file; an expired sign-in isn't sent.
@@ -68,6 +79,22 @@ const CLAUDE = "https://api.anthropic.com/api/oauth/usage", CODEX = "https://cha
   assert.equal((await readCodex()).note, "Couldn't read limits (HTTP 500).");
   assert.deepEqual(plain(sent.pop().headers), { Authorization: "Bearer codex-token", "ChatGPT-Account-Id": "acct" });
 
+  // Pi: its key to OpenCode Go, kept in its auth file; a key isn't renewed here, so a refused one says to connect it again.
+  files = {};
+  assert.equal(await readPi(), null, "no auth.json");
+  files = { "/.pi/agent}/auth.json": JSON.stringify({ opencode: { type: "key", key: "zen-key" } }) };
+  assert.equal(await readPi(), null, "a pay-as-you-go key has no plan");
+  files = { "/.pi/agent}/auth.json": JSON.stringify({ "opencode-go": { type: "key", key: "go-key" } }) };
+  answers[OPENCODE] = { body: { usage: { rolling: { status: "ok", percent: 40, resetsAt: "2026-12-01T02:01:35.000Z" } } } };
+  assert.deepEqual(plain(await readPi()), { windows: [{ label: "Session", left: 60, resetsAt: Date.parse("2026-12-01T02:01:35.000Z") }] });
+  const go = sent.pop();
+  assert.deepEqual([go.url, plain(go.headers)], [OPENCODE, { Authorization: "Bearer go-key" }]);
+  answers[OPENCODE] = { status: 403 };
+  assert.equal((await readPi()).note, "OpenCode Go refuses Pi's key. Connect it again in Pi.");
+  answers[OPENCODE] = { body: { usage: { rolling: null, weekly: null, monthly: null } } };
+  assert.equal((await readPi()).note, "This account has no plan limits.");
+  files = {};
+
   // The popup: a section per signed-in program, amber at 20% left and red at 10%, a countdown while the reset is ahead.
   const now = Date.now();
   const view = { usage: { claude: { windows: [{ label: "Session", left: 20, resetsAt: now + 134 * 60000 + 30000 }, { label: "Weekly", left: 10, resetsAt: now - 1 }] }, codex: null } };
@@ -82,8 +109,14 @@ const CLAUDE = "https://api.anthropic.com/api/oauth/usage", CODEX = "https://cha
   tree = usageView(view, theme);
   assert.deepEqual(strings(find(tree, "usage-claude")), ["Claude Code", "Sign-in expired. Start Claude Code to renew it."]);
   assert.deepEqual(strings(find(tree, "usage-codex")), ["Codex", "Reading…"], "not read yet");
-  view.usage = { claude: null, codex: null };
+  // Pi names the plan its rows are, then its three windows; at 8% left its figure and bar are red.
+  view.usage = { claude: null, codex: null, pi: { windows: [{ label: "Session", left: 95, resetsAt: null }, { label: "Weekly", left: 50, resetsAt: null }, { label: "Monthly", left: 8, resetsAt: null }] } };
   tree = usageView(view, theme);
-  assert.deepEqual(strings(tree), ["Sign in to Claude Code or Codex to see their limits."]);
+  const pi = find(tree, "usage-pi");
+  assert.deepEqual(strings(pi), ["Pi", "OpenCode Go", "Session", "95% left", "", "Weekly", "50% left", "", "Monthly", "8% left", ""]);
+  assert.ok(JSON.stringify(find(pi, "usage-pi-Monthly")).includes(theme.ansi1));
+  view.usage = { claude: null, codex: null, pi: null };
+  tree = usageView(view, theme);
+  assert.deepEqual(strings(tree), ["Sign in to Claude Code, Codex or Pi to see their limits."]);
   console.log("ok: usage limits read, parsed and drawn");
 })().catch(e => { console.error(e); process.exit(1); });
