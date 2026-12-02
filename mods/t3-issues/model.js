@@ -11,17 +11,38 @@ export function identifiersIn(text) {
   return [...new Set([...String(text ?? "").matchAll(/([A-Za-z][A-Za-z0-9]*)-([1-9][0-9]*)/g)].map((m) => `${m[1].toUpperCase()}-${m[2]}`))];
 }
 
-/** The Linear issues a branch names: its `branch.<name>.herdr-issue` binding first, then the identifiers in the name, a few at most. */
-export function branchCandidates(branch, config) {
+/**
+ * The Linear issues a branch names: its `branch.<name>.herdr-issue` binding first, then the identifiers in the name, then those
+ * its pull request names (`linked`, pullLinks), a few at most.
+ */
+export function branchCandidates(branch, config, linked = []) {
   if (!branch) return [];
   const bound = String(config ?? "").split("\n").filter((l) => l.startsWith(`branch.${branch}.herdr-issue `)).flatMap((l) => identifiersIn(l.slice(l.indexOf(" ") + 1)));
-  return [...new Set([...bound, ...identifiersIn(branch)])].slice(0, MAX_CANDIDATES);
+  return [...new Set([...bound, ...identifiersIn(branch), ...linked])].slice(0, MAX_CANDIDATES);
 }
 
 /** The GitHub issue number a branch names: `123-…` or `…/123-…` (GitHub's own `gh issue develop` names), else null. */
 export function branchIssueNumber(branch) {
   const m = /(?:^|\/)([1-9][0-9]*)-/.exec(String(branch ?? ""));
   return m ? Number(m[1]) : null;
+}
+
+/** The GitHub issues a branch names: the number in its name, then those its pull request closes (pullLinks), a few at most. */
+export const branchNumbers = (branch, linked) => [...new Set([branchIssueNumber(branch), ...linked].filter(Boolean))].slice(0, MAX_CANDIDATES);
+
+/**
+ * What the branch's own pull request links, from its pull requests newest first: the issue numbers it closes in `repo` and the
+ * Linear identifiers its title and body name. Prose isn't a branch name: only upper-case `ENG-123`, outside `<!-- -->`, where
+ * templates keep placeholders. A pull request from a fork's branch of the same name has none of `heads` (github.js
+ * parseDiscovery) as its head.
+ */
+export function pullLinks(prs, heads, repo) {
+  const named = (r) => String(r?.nameWithOwner ?? "").toLowerCase();
+  const pr = (prs ?? []).find((p) => heads.includes(named(p.headRepository)));
+  if (!pr) return { numbers: [], ids: [] };
+  const numbers = (pr.closingIssuesReferences?.nodes ?? []).filter((i) => named(i.repository) === repo.toLowerCase()).map((i) => i.number);
+  const prose = `${pr.title ?? ""}\n${pr.body ?? ""}`.replace(/<!--[\s\S]*?(-->|$)/g, "");
+  return { numbers, ids: [...new Set(prose.match(/\b[A-Z][A-Z0-9]*-[1-9][0-9]*\b/g) ?? [])] };
 }
 
 const NAME = /^([A-Za-z][A-Za-z0-9]*)-([1-9][0-9]*)$/;

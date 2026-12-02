@@ -4,6 +4,7 @@
 import { exec, window } from "herdr";
 import { ownParts } from "./images.js";
 import { pageRest } from "./paging.js";
+import { branchPullLinks } from "./ghissues.js";
 import { MINE_FILTER, searchFilter, identifierFilter, fromLinear, branchCandidates } from "./model.js";
 
 const ENDPOINT = "https://api.linear.app/graphql";
@@ -96,10 +97,14 @@ async function writeIssue(key, issue, w) {
 export function linearIssues(key) {
   return {
     id: "linear", where: "Linear", refreshLabel: "Refresh Linear issues", openLabel: "Open in Linear", branchInFull: false,
-    branchIssues: (info) => issuesNamed(key, branchCandidates(info.branch, info.config)),
+    branchIssues: async (info) => {
+      // Linear works without gh: its login missing, the pull request just isn't read.
+      const linked = await branchPullLinks(info).then((l) => l.ids, () => []);
+      return issuesNamed(key, branchCandidates(info.branch, info.config, linked));
+    },
     noBranchIssue: (info) => {
       const ids = branchCandidates(info.branch, info.config);
-      return ids.length ? `No Linear issue ${ids.join(", ")}.` : `No Linear issue in this branch's name (${info.branch}). Name it like ABC-123-… or pick one in Mine.`;
+      return ids.length ? `No Linear issue ${ids.join(", ")}.` : `No Linear issue in this branch's name (${info.branch}) or its pull request. Name it like ABC-123-… or pick one in Mine.`;
     },
     mine: () => listIssues(key),
     search: (q) => listIssues(key, q),

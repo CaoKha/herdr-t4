@@ -2,6 +2,7 @@
 
 ## 2026-12-02
 
+- Issues' **Branch** tab also shows the issues the branch's pull request links, so a branch whose name carries no issue still finds its issue. On GitHub, the issues the pull request closes (`Fixes #12`, or linked in its Development box); on Linear, the `ENG-123` identifiers in its title and description.
 - Pull requests' **Branch** tab, for a branch with no pull request yet, lists the open ones it stacks on: a new layer of a stack shows the layers under it, newest first, instead of an empty tab.
 - In Review, the note beside **Send to agent** takes Space, the arrow keys and any letter while you type in it. With the file tree open, Space used to pick a file instead, and the arrows and `j`, `k`, `r`, `f`, `c`, `s` moved through the review.
 
