@@ -13,7 +13,7 @@ const same = (a, b, message) => assert.deepEqual(json(a), json(b), message);
 const read = (file) => fs.readFileSync(path.join(__dirname, file), "utf8");
 const m = (() => {
   const c = vm.createContext({});
-  vm.runInContext(`${kit.strip(read("model.js"))}\nglobalThis.m = { ownBranchPRs, prState, checkKind, rollupKind, checksOf,
+  vm.runInContext(`${kit.strip(read("model.js"))}\nglobalThis.m = { ownBranchPRs, stackedOn, prState, checkKind, rollupKind, checksOf,
     reviewersOf, verdict, tallies, stackOf, matches, fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace,
     hunkTail, threadShut, checksOpenByDefault, sectionSummary };`, c);
   return c.m;
@@ -31,6 +31,9 @@ const rollup = (contexts, extra = {}) => ({ commits: { nodes: [{ commit: { statu
 function forks() {
   const prs = [{ number: 1, headRepository: { nameWithOwner: "Me/App" } }, { number: 2, headRepository: { nameWithOwner: "stranger/app" } }, { number: 3, headRepository: null }];
   same(m.ownBranchPRs(prs, ["me/app", "org/app"]).map((p) => p.number), [1], "a fork's same-named branch isn't this branch");
+  const open = [card(4, "fix/buckets", "main"), card(5, "feat/other", "main"), card(6, "fix/base", "main", { isCrossRepository: true }), card(10, "main", "production")];
+  const refs = "refs/remotes/origin/HEAD\nrefs/remotes/origin/main\nrefs/remotes/origin/fix/buckets\nrefs/remotes/origin/fix/base\n";
+  same(m.stackedOn(open, refs, "origin", "main").map((p) => p.number), [4], "a layer merged into HEAD, not a fork's same-named branch nor the default branch's release PR");
 }
 
 function summaries() {
@@ -109,6 +112,7 @@ function makePage({ spaces, panes = [], slots = ["files", "panel-empty", "pulls"
     if (cmd === "git" && line.includes("--show-toplevel")) return { code: 0, stdout: `${o.cwd === "/q" ? "/q" : "/r"}\n${w.head ?? "feat"}\n` };
     if (cmd === "git" && line.includes("--get-regexp")) return { code: 0, stdout: CONFIG };
     if (cmd === "git" && args.includes("fetch")) { w.fetched = args.slice(-2); return w.fetchFails ? { code: 1, stderr: "fatal: couldn't find remote ref\n" } : { code: 0, stdout: "" }; }
+    if (cmd === "git" && args.includes("for-each-ref")) { w.mergedRead = [line, o.cwd]; return { code: 0, stdout: w.merged ?? "" }; }
     if (cmd === "git" && line.includes("--git-path FETCH_HEAD")) return { code: 0, stdout: ".git/FETCH_HEAD\n" };
     if (cmd === "cat" && args[0] === ".git/FETCH_HEAD") return { code: 0, stdout: w.fetched.map((ref) => `${ref.startsWith("refs/pull/") ? HEAD_SHA : BASE_SHA}\t\t'${ref}' of org/app\n`).join("") };
     if (cmd === "jin.review") return { code: 0, stdout: "" };
@@ -775,6 +779,13 @@ async function emptyStates() {
   assert.equal(await said(p, "t3-pulls-empty-branch"), "No pull request from feat.");
   p.view.setTab(p.st(), "repo", p.cx);
   assert.equal(await said(p, "t3-pulls-empty-repo"), "No open pull requests in org/app.");
+  p.w.lists = { branch: [], open: [card(5, "other", "main"), card(6, "base", "main")], total: 2 };
+  p.w.merged = "refs/remotes/upstream/base\n";
+  p.view.setTab(p.st(), "branch", p.cx);
+  p.refresh();
+  assert.equal(await said(p, "t3-pulls-stacked-on"), "No pull request from feat. It stacks on:");
+  same(p.w.mergedRead, ["--no-optional-locks -c core.fsmonitor=false for-each-ref --merged refs/heads/feat --format=%(refname) refs/remotes/upstream/", "/r"]);
+  same(strings(find((await p.draw()).root, "t3-pulls-list-branch")).filter((s) => s.startsWith("PR ")), ["PR 6"], "only the layer under the branch");
   p = makePage({ spaces: [space("s1", "/r", true)] });
   p.view.setTab(p.stateFor(p.w.spaces[0]), "repo", p.cx);
   await p.tick();

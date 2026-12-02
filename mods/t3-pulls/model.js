@@ -5,6 +5,14 @@ const memo = (fn) => { const kept = new WeakMap(); return (o) => { if (!kept.has
 /** The branch's PRs from a branch read: only those pushed from one of this clone's remotes, not a fork's same-named branch. */
 export const ownBranchPRs = (prs, heads) => prs.filter((p) => heads.includes(String(p.headRepository?.nameWithOwner ?? "").toLowerCase()));
 
+/** The open PRs a branch stacks on: this repository's whose head is in `refs`, `git for-each-ref --merged <branch> refs/remotes/<remote>/`,
+ * the default branch aside (its release PR stacks on nothing). */
+export function stackedOn(open, refs, remote, defaultBranch) {
+  const prefix = `refs/remotes/${remote}/`;
+  const merged = new Set(String(refs).split("\n").filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length)));
+  return open.filter((p) => !p.isCrossRepository && p.headRefName !== defaultBranch && merged.has(p.headRefName));
+}
+
 /** A PR's state as its row and detail draw it: the icon (in the mod's icons/) and the theme color. */
 export function prState(pr) {
   if (pr.state === "MERGED") return { label: "Merged", icon: "git-merge", color: "ansi5" };
