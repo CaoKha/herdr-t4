@@ -41,6 +41,8 @@ export function reviewKey(view, e, cx) {
   if (scopeKey(view, e, cx)) return;
   // The status has no keys of its own, and what's under it is out of reach while it's up.
   if (view.popup && e.keystroke !== "escape") return;
+  // Typing in the note is the note's; Escape and cmd-enter are the pick's.
+  if (view.linePick && view.noteFocused && e.keystroke !== "escape" && e.keystroke !== "cmd-enter") return;
   // The file tree's keys, as T3's: the ring moves, ↵ shows its file or group, or opens its folder; ←/→ fold.
   const rows = view.treeShown && !view.switching ? view.treeOf?.rows : null;
   const k = rows && treeKey(e.keystroke, rows, rows.findIndex(r => r.path === (view.focusPath ?? view.current)));
