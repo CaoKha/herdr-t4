@@ -71,6 +71,8 @@ export default class ReviewPanel extends View {
     // The picked lines' note; Enter in it sends them.
     this.lineNote = InputState.new({ placeholder: "Add a note" });
     this.lineNote.on("submit", (_e, cx) => { const s = this.shown(); if (s?.linePick) sendLines(s, cx); });
+    this.lineNote.on("focus", () => { this.noteFocused = true; });
+    this.lineNote.on("blur", () => { this.noteFocused = false; });
     // The colors the rows on screen are in.
     this.colorsKey = JSON.stringify(colors(theme()));
     this.handle = cx.focus_handle();

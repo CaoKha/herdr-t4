@@ -65,4 +65,26 @@ assert.deepEqual(plain(agentFor("s")), { terminal: "cc" }, "the tab's agent, pas
 focus = { space: "s", tab: "tab", terminal: "cc" }; agentFor("s");
 shown = [pane("cc2", true), pane("cc", true)];
 assert.deepEqual(plain(agentFor("s")), { terminal: "cc" }, "the last active agent first");
-console.log("ok: line picks, the pasted excerpt and the agent it goes to");
+// Typing in the note is the note's: Space, the arrows and j/k/r/f/c/s reach it, not the file tree or the shortcuts; Escape and
+// cmd-enter still go to the pick (keys.js).
+const keySrc = ["file-tree.js", "keys.js"].map((f) => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n")
+  .replace(/^import [^;]*;\r?\n/gm, "").replace(/^export (function|const) /gm, "$1 ") + "\nglobalThis.reviewKey = reviewKey;";
+let sent = 0;
+const keyContext = vm.createContext({ sendLines: () => sent++, scopeKey: () => false, step: () => -1, menuJump: () => -1, revealRow() {},
+  toggleDir() {}, pickGroup() {}, settingsBack() {}, submitModel() {}, foldAll() {}, FOLDS: [], TREE: "tree", NAV_NARROW: 0 });
+vm.runInContext(keySrc, keyContext);
+const tree = [{ path: "a.ts" }, { path: "b.ts" }];
+const keyView = { noteFocused: true, linePick: { path: "a.ts" }, treeShown: true, treeOf: { rows: tree }, current: "a.ts", picked: [],
+  select(p) { this.picked.push(p); }, step() { this.picked.push("step"); }, closePopup() {}, width: 999 };
+const press = (keystroke, key = keystroke) => {
+  let stopped = false;
+  keyContext.reviewKey(keyView, { keystroke, key }, { stop_propagation: () => { stopped = true; }, notify() {} });
+  return stopped;
+};
+for (const k of ["space", "down", "home", "j", "s"]) assert.equal(press(k), false, `${k} in the note is typed`);
+assert.deepEqual(keyView.picked, [], "nothing in the tree or the list moved");
+press("cmd-enter", "enter");
+assert.equal(sent, 1, "cmd-enter in the note sends");
+press("escape");
+assert.equal(keyView.linePick, null, "Escape in the note drops the pick");
+console.log("ok: line picks, the pasted excerpt, the agent it goes to and the note's keys");

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-02
+
+- In Review, the note beside **Send to agent** takes Space, the arrow keys and any letter while you type in it. With the file tree open, Space used to pick a file instead, and the arrows and `j`, `k`, `r`, `f`, `c`, `s` moved through the review.
+
 ## 2026-12-01
 
 - The code under a review comment in a pull request is coloured by its file's language, as Files colours it. Added and removed lines are marked `+` and `-` in green and red at the left; a long line scrolls sideways instead of wrapping.
