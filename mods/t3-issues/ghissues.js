@@ -1,7 +1,7 @@
 // GitHub issues for the Issues page, read only, through gh (github.js) on this computer.
 import { gql, ownerName, githubParts } from "./github.js";
 import { pageRest } from "./paging.js";
-import { fromGitHub, branchIssueNumber } from "./model.js";
+import { fromGitHub, branchIssueNumber, branchNumbers, pullLinks } from "./model.js";
 
 const GH_MINE_PAGE = 50;
 
@@ -13,6 +13,17 @@ const GH_FULL = `${GH_CARD} body bodyHTML labels(first: 20) { nodes { name color
 const GH_ISSUE = `query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { ${GH_FULL} } } }`;
 const GH_COMMENTS = `query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { issue(number: $number) {
   comments(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { ${GH_COMMENT} } } } } }`;
+
+const GH_BRANCH_PRS = `query($owner: String!, $name: String!, $branch: String!) { repository(owner: $owner, name: $name) {
+  pullRequests(headRefName: $branch, states: [OPEN, CLOSED, MERGED], first: 10, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes {
+    title body headRepository { nameWithOwner } closingIssuesReferences(first: 10) { nodes { number repository { nameWithOwner } } } } } } }`;
+
+/** What the branch's pull request links (model.js pullLinks); nothing when HEAD is detached or no GitHub repository is found. */
+export async function branchPullLinks(info) {
+  if (!info.branch || !info.repo) return pullLinks([], [], "");
+  const data = await gql(GH_BRANCH_PRS, { ...ownerName(info.repo), branch: info.branch });
+  return pullLinks(data?.repository?.pullRequests?.nodes, info.heads, info.repo);
+}
 
 /** The repository's issues the viewer is assigned and still open, or with `search` any issue its words find; newest first. */
 async function listGitHub(repo, search = "") {
@@ -38,12 +49,12 @@ export function githubIssues(repo) {
   return {
     id: "github", where: repo, refreshLabel: `Refresh GitHub issues in ${repo}`, openLabel: "Open on GitHub", branchInFull: true,
     branchIssues: async (info) => {
-      const n = branchIssueNumber(info.branch), issue = n ? await gitHubIssue(repo, n) : null;
-      return issue ? [issue] : [];
+      const numbers = branchNumbers(info.branch, (await branchPullLinks(info)).numbers);
+      return (await Promise.all(numbers.map((n) => gitHubIssue(repo, n)))).filter(Boolean);
     },
     noBranchIssue: (info) => {
       const n = branchIssueNumber(info.branch);
-      return n ? `No issue #${n} in ${repo}.` : `No issue number in this branch's name (${info.branch}).`;
+      return n ? `No issue #${n} in ${repo}.` : `No issue in this branch's name (${info.branch}) or its pull request.`;
     },
     mine: () => listGitHub(repo),
     search: (q) => listGitHub(repo, q),

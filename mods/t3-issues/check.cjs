@@ -17,7 +17,7 @@ process.on("exit", () => { for (const d of homes) fs.rmSync(d, { recursive: true
 
 const m = (() => {
   const c = vm.createContext({});
-  vm.runInContext(`${kit.strip(read("model.js"))}\nglobalThis.m = { identifiersIn, branchCandidates, branchIssueNumber, searchFilter, identifierFilter, fromLinear, fromGitHub,
+  vm.runInContext(`${kit.strip(read("model.js"))}\nglobalThis.m = { identifiersIn, branchCandidates, branchIssueNumber, branchNumbers, pullLinks, searchFilter, identifierFilter, fromLinear, fromGitHub,
     commentThreads, workflowOrder, sectionSummary, keyProblem, initials, linearState };`, c);
   return c.m;
 })();
@@ -41,7 +41,16 @@ function model() {
   same(m.branchCandidates("feat/eng-12-x", "branch.feat/eng-12-x.herdr-issue ENG-9,ops-2\nbranch.other.herdr-issue ENG-1\nremote.origin.url x"), ["ENG-9", "OPS-2", "ENG-12"],
     "a branch's binding first, then the names in it; another branch's binding isn't this one's");
   same(m.branchCandidates("a-1-b-2-c-3-d-4-e-5", ""), ["A-1", "B-2", "C-3", "D-4"], "a few at most");
+  same(m.branchCandidates("eng-12-x", "", ["ENG-9", "ENG-12"]), ["ENG-12", "ENG-9"], "then those its pull request names, once each");
+  same(m.branchNumbers("12-fix", [7, 12, 8, 9, 10]), [12, 7, 8, 9], "the name's number first, then the pull request's, once each, a few at most");
+  same(m.branchNumbers(null, []), []);
   same([m.branchIssueNumber("123-fix"), m.branchIssueNumber("feat/45-x"), m.branchIssueNumber("feat/v2"), m.branchIssueNumber("release-1.2"), m.branchIssueNumber(null)], [123, 45, null, null, null]);
+  const pr = (head, title, links) => ({ title, body: null, headRepository: { nameWithOwner: head }, closingIssuesReferences: { nodes: links.map(([repo, number]) => ({ number, repository: { nameWithOwner: repo } })) } });
+  same(m.pullLinks([pr("else/app", "Fork", [["org/app", 3]]), pr("Me/App", "Fix ENG-9", [["org/app", 12], ["else/lib", 5]]), pr("me/app", "Older", [["org/app", 4]])], ["me/app", "org/app"], "org/app"),
+    { numbers: [12], ids: ["ENG-9"] }, "the newest of the branch's own pull requests, a fork's of the same name aside; only this repository's issues");
+  same(m.pullLinks([], ["me/app"], "org/app"), { numbers: [], ids: [] });
+  same(m.pullLinks([{ ...pr("me/app", "Bump node-20 for UTF-8", []), body: "<!-- Link it, e.g. ENG-123 -->\nFixes ENG-9 and ENG-9" }], ["me/app"], "org/app").ids, ["UTF-8", "ENG-9"],
+    "upper-case names in prose, not a template's placeholder in a comment");
   same(m.searchFilter("#12").or.slice(2), [{ number: { eq: 12 } }]);
   same(m.searchFilter("eng-7").or.at(-1), { and: [{ team: { key: { eqIgnoreCase: "eng" } } }, { number: { eq: 7 } }] });
   same(m.searchFilter("login bug").or, [{ title: { containsIgnoreCase: "login bug" } }, { description: { containsIgnoreCase: "login bug" } }]);
@@ -66,7 +75,7 @@ const CONFIG = "remote.origin.url git@github.com:me/app.git\nremote.upstream.url
 function makePage({ spaces, branch = "feat/eng-12-x", key = "keychain", open = true, platform = "macos", store = new Map() } = {}) {
   const w = { spaces, ran: [], fetches: [], commands: [], held: [], open, branch, key, hold: null, web: { [PIC]: { type: "image/png", bytes: PNG } }, writeFails: false,
     named: [lin(9)], mine: [lin(9), lin(4)], search: [lin(31)], details: { "id-9": () => linFull(9, { pageInfo: { hasNextPage: false }, nodes: [linComment("c1", "Hi"), linComment("c2", "Re", "c1")] }) },
-    gh: { issues: { 12: ghIssue(12, { body: "GH body", bodyHTML: "<p>GH body</p>", comments: { pageInfo: { hasNextPage: false }, nodes: [] } }) }, mine: [ghIssue(12), ghIssue(3)] } };
+    gh: { issues: { 12: ghIssue(12, { body: "GH body", bodyHTML: "<p>GH body</p>", comments: { pageInfo: { hasNextPage: false }, nodes: [] } }) }, mine: [ghIssue(12), ghIssue(3)], prs: [] } };
   const sh = { "t3.panels": { s1: { tabs: [{ id: "issues", born: 1 }], active: "issues", open: true } } };
   const answer = (cmd, args, o) => {
     const line = args.join(" ");
@@ -77,6 +86,7 @@ function makePage({ spaces, branch = "feat/eng-12-x", key = "keychain", open = t
     if (cmd === "git" && line.includes("--get-regexp")) return { code: 0, stdout: CONFIG };
     if (cmd === "gh") {
       const query = args.find((a) => a.startsWith("query=")) ?? "", field = (k) => args.find((a) => a.startsWith(`${k}=`))?.slice(k.length + 1);
+      if (query.includes("pullRequests(headRefName")) return w.gh.prs ? { code: 0, stdout: JSON.stringify({ data: { repository: { pullRequests: { nodes: w.gh.prs } } } }) } : { code: 4, stdout: "", stderr: "To get started with GitHub CLI, please run:  gh auth login\n" };
       if (query.includes("search(type: ISSUE")) return { code: 0, stdout: JSON.stringify({ data: { search: { issueCount: w.gh.mine.length, nodes: w.gh.mine } } }) };
       const issue = w.gh.issues[Number(field("number"))];
       if (!issue) return { code: 1, stdout: "", stderr: "gh: Could not resolve to an Issue with the number of 99.\n" };
@@ -371,7 +381,7 @@ async function emptyStates() {
   const said = async (p, id) => { await p.tick(); await p.settle(); const root = (await p.draw()).root; return strings(find(root, id)).join(" "); };
   let p = makePage({ spaces: [space("s1", "/r", true)], branch: "pr-panel" });
   p.w.named = [];
-  assert.equal(await said(p, "t3-issues-empty-branch"), "No Linear issue in this branch's name (pr-panel). Name it like ABC-123-… or pick one in Mine.");
+  assert.equal(await said(p, "t3-issues-empty-branch"), "No Linear issue in this branch's name (pr-panel) or its pull request. Name it like ABC-123-… or pick one in Mine.");
   let root = (await p.draw()).root;
   assert.match(find(root, "t3-issues-refresh").style.accessibility_label[0], /Linear/, "Refresh says which provider it reads");
   same(strings(find(root, "t3-issues-tab-branch")), ["Branch", "0"]);
@@ -389,7 +399,7 @@ async function emptyStates() {
   p.w.searchBox.type("zzz");
   await p.draw();
   assert.equal(await said(p, "t3-issues-empty-mine"), 'No issues match "zzz" in Linear.');
-  for (const [branch, text] of [["pr-panel", "No issue number in this branch's name (pr-panel)."], ["99-fix", "No issue #99 in org/app."]]) {
+  for (const [branch, text] of [["pr-panel", "No issue in this branch's name (pr-panel) or its pull request."], ["99-fix", "No issue #99 in org/app."]]) {
     p = makePage({ spaces: [space("s1", "/r", true)], key: null, branch });
     p.view.useGitHub = true;
     assert.equal(await said(p, "t3-issues-empty-branch"), text);
@@ -401,8 +411,36 @@ async function emptyStates() {
   assert.equal(await said(p, "t3-issues-empty-mine"), "No open issues assigned to you in org/app.");
 }
 
+// A branch named without its issue: the one its pull request links.
+async function pullRequestLinks() {
+  const ownPR = (title, numbers) => ({ title, body: "", headRepository: { nameWithOwner: "me/app" }, closingIssuesReferences: { nodes: numbers.map((number) => ({ number, repository: { nameWithOwner: "org/app" } })) } });
+  let p = makePage({ spaces: [space("s1", "/r", true)], key: null, branch: "pr-panel" });
+  p.view.useGitHub = true;
+  p.w.gh.prs = [ownPR("Panel", [12])];
+  await p.tick();
+  let root = (await p.draw()).root;
+  assert.ok(find(root, "t3-issues-detail") && strings(root).includes("GH 12"), "GitHub: the issue the branch's pull request closes, at once");
+  const asked = p.w.ran.find((r) => r.cmd === "gh" && r.args.some((a) => a.includes("pullRequests(headRefName")));
+  same(asked.args.filter((a) => /^(owner|name|branch)=/.test(a)), ["owner=org", "name=app", "branch=pr-panel"]);
+
+  p = makePage({ spaces: [space("s1", "/r", true)], branch: "pr-panel" });
+  p.w.gh.prs = [ownPR("Fix ENG-9", [])];
+  await p.tick();
+  root = (await p.draw()).root;
+  assert.ok(find(root, "t3-issues-detail") && strings(root).includes("Issue 9"), "Linear: the issue the pull request's title names");
+  assert.ok(p.w.fetches.some((f) => f.body.query.includes("issues(filter") && JSON.stringify(f.body.variables).includes('"eq":9')));
+
+  p = makePage({ spaces: [space("s1", "/r", true)], branch: "pr-panel" });
+  p.w.gh.prs = null;
+  p.w.named = [];
+  await p.tick();
+  root = (await p.draw()).root;
+  assert.ok(find(root, "t3-issues-empty-branch") && !p.st().gh && !p.st().error, "Linear without gh's login: the branch's name alone, no failure");
+}
+
 (async () => {
   model();
+  await pullRequestLinks();
   await emptyStates();
   await keys();
   await linearPage();
