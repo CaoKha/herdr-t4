@@ -12,12 +12,12 @@ const CARD = "number title url state isDraft updatedAt headRefName baseRefName a
 /** One read for both tabs: `branch`'s PRs in any state (none when HEAD is detached) and the repository's open PRs. */
 export async function listPRs({ repo, branch }) {
   const mine = branch ? `branch: pullRequests(headRefName: $branch, states: [OPEN, CLOSED, MERGED], first: ${BRANCH_PAGE}, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { ${CARD} headRepository { nameWithOwner } } }` : "";
-  const data = await gql(`query($owner: String!, $name: String!${branch ? ", $branch: String!" : ""}) { repository(owner: $owner, name: $name) { ${mine}
+  const data = await gql(`query($owner: String!, $name: String!${branch ? ", $branch: String!" : ""}) { repository(owner: $owner, name: $name) { defaultBranchRef { name } ${mine}
     open: pullRequests(states: [OPEN], first: ${OPEN_PAGE}, orderBy: { field: UPDATED_AT, direction: DESC }) { totalCount nodes { ${CARD} isCrossRepository } } } }`,
   { ...ownerName(repo), ...(branch ? { branch } : {}) });
   const r = data?.repository;
   if (!r) throw new Error(`GitHub: ${repo} isn't there, or this gh login can't read it.`);
-  return { branch: branch ? r.branch?.nodes ?? [] : null, open: r.open?.nodes ?? [], openTotal: r.open?.totalCount ?? 0 };
+  return { branch: branch ? r.branch?.nodes ?? [] : null, defaultBranch: r.defaultBranchRef?.name ?? null, open: r.open?.nodes ?? [], openTotal: r.open?.totalCount ?? 0 };
 }
 
 const DETAIL = `query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) {

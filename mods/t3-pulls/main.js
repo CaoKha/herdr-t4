@@ -11,7 +11,7 @@ import { stopsInit, enter, stop } from "./focus.js";
 import { keycap } from "./palette.js";
 import { listPRs, prDetail, writePR, OPEN_PAGE } from "./gh.js";
 import { discoverRepo, ghProblem, githubParts } from "./github.js";
-import { ownBranchPRs, prState, rollupKind, CHECK_LOOK, checksOf, reviewersOf, REVIEW_LOOK, verdict, tallies, TONE_COLOR, stackOf, matches,
+import { ownBranchPRs, stackedOn, prState, rollupKind, CHECK_LOOK, checksOf, reviewersOf, REVIEW_LOOK, verdict, tallies, TONE_COLOR, stackOf, matches,
   fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace, hunkTail, threadShut, checksOpenByDefault, sectionSummary } from "./model.js";
 import { initPictures } from "./pictures.js";
 import { codeFont, diffRowsOf, hunkView, languageOf } from "./code.js";
@@ -26,7 +26,7 @@ import { GIT } from "./git.js";
 import { execInstalled } from "./installed.js";
 
 const MOD = "mods/t3-pulls";
-const JIN_TIMEOUT = 20000, FETCH_TIMEOUT = 120000;
+const JIN_TIMEOUT = 20000, FETCH_TIMEOUT = 120000, MERGED_TIMEOUT = 20000;
 const icon = (name) => `${MOD}/icons/${name}.svg`;
 const subject = (st, pr) => `${st.info.repo}#${pr.number}`;
 
@@ -73,7 +73,7 @@ export default class Pulls extends View {
   // count reads, so an answer to an older one never lands over a newer. `writing`: the write under way, one at a time.
   blank(sp, folder, tab = "branch") {
     return { id: sp.id, on: sp.machine ?? null, folder, tab, token: 0, detailToken: 0, reading: false, readAt: 0, info: null, problem: null,
-      gh: null, error: null, branch: null, open: null, openTotal: 0, picked: null, details: new Map(), busy: null, actionError: null, writing: null };
+      gh: null, error: null, branch: null, below: [], open: null, openTotal: 0, picked: null, details: new Map(), busy: null, actionError: null, writing: null };
   }
 
   read(st, cx) {
@@ -98,7 +98,15 @@ export default class Pulls extends View {
         if (early != null) this.readDetail(st, early, cx);
         const lists = await listPRs(info);
         if (!fresh()) return;
-        Object.assign(st, { gh: null, error: null, branch: lists.branch && ownBranchPRs(lists.branch, info.heads), open: lists.open, openTotal: lists.openTotal });
+        const branch = lists.branch && ownBranchPRs(lists.branch, info.heads);
+        let below = [];
+        if (branch?.length === 0) {
+          const r = await exec("git", [...GIT, "for-each-ref", "--merged", `refs/heads/${info.branch}`, "--format=%(refname)", `refs/remotes/${info.remote}/`],
+            { cwd: info.root, on: st.on, timeout: MERGED_TIMEOUT }).catch(() => null);
+          if (!fresh()) return;
+          if (r?.code === 0) below = stackedOn(lists.open, r.stdout, info.remote, lists.defaultBranch);
+        }
+        Object.assign(st, { gh: null, error: null, branch, below, open: lists.open, openTotal: lists.openTotal });
         const n = this.shownNumber(st);
         if (n != null && n !== early) this.readDetail(st, n, cx);
       } catch (e) {
@@ -282,11 +290,12 @@ export default class Pulls extends View {
 
   list(st, t) {
     const empty = (text) => emptyState(t, `t3-pulls-empty-${st.tab}`, null, null, text);
-    let prs;
+    let prs, lead = null;
     if (st.tab === "branch") {
       if (!st.info.branch) return empty("HEAD is detached: no branch to match.");
       prs = st.branch ?? [];
-      if (!prs.length) return empty(`No pull request from ${st.info.branch}.`);
+      if (!prs.length && !st.below.length) return empty(`No pull request from ${st.info.branch}.`);
+      if (!prs.length) { prs = st.below; lead = `No pull request from ${st.info.branch}. It stacks on:`; }
     } else {
       if (!st.open.length) return empty(`No open pull requests in ${st.info.repo}.`);
       prs = st.open.filter((p) => matches(p, this.search.value()));
@@ -294,6 +303,7 @@ export default class Pulls extends View {
     }
     const now = Date.now(), more = st.tab === "repo" && st.openTotal > st.open.length;
     return v_flex().id(`t3-pulls-list-${st.tab}`).size_full().overflow_y_scrollbar().px(12).pb(8).gap(2)
+      .when(lead, (el) => el.child(div().id("t3-pulls-stacked-on").px(8).py(8).text_size(ui(12)).text_color(t.dim).child(lead)))
       .children(prs.map((pr) => this.row(st, pr, t, now)))
       .when(more, (el) => el.child(div().px(8).py(8).text_size(ui(12)).text_color(t.dim).child(`The ${OPEN_PAGE} most recently updated of ${st.openTotal}.`)));
   }
