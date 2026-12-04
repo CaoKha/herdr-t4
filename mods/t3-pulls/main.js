@@ -26,7 +26,7 @@ import { GIT } from "./git.js";
 import { execInstalled } from "./installed.js";
 
 const MOD = "mods/t3-pulls";
-const JIN_TIMEOUT = 20000, FETCH_TIMEOUT = 120000, MERGED_TIMEOUT = 20000;
+const JIN_TIMEOUT = 20000, FETCH_TIMEOUT = 120000, MERGED_TIMEOUT = 20000, COPIED_FOR = 2000;
 const icon = (name) => `${MOD}/icons/${name}.svg`;
 const subject = (st, pr) => `${st.info.repo}#${pr.number}`;
 
@@ -46,6 +46,8 @@ export default class Pulls extends View {
     // Threads the person opened or shut, against threadShut's default; only this run's.
     /** @type {Map<string, boolean>} */
     this.threadsOpen = new Map();
+    /** @type {{ key: string } | null} */
+    this.copied = null;
     initPictures(this, cx, "cache/t3-pulls");
     this.fs = /** @type {any} */ (null);
     stopsInit(this, cx);
@@ -325,13 +327,20 @@ export default class Pulls extends View {
           .child(div().flex_none().child(since(pr.updatedAt, now))))), 6);
   }
 
+  copyBranch(key, branch, cx) {
+    cx.write_to_clipboard(branch);
+    const mark = this.copied = { key };
+    cx.timer.after(COPIED_FOR, (cx) => { if (this.copied === mark) { this.copied = null; cx.notify(); } });
+    cx.notify();
+  }
+
   // A list row's PR, the detail's until its own read lands.
   card(st, n) { return st.branch?.find((p) => p.number === n) ?? st.open?.find((p) => p.number === n) ?? null; }
 
   detail(st, n, t, cx) {
     const d = st.details.get(n), pr = d?.pr ?? this.card(st, n);
     if (!pr) return d?.error ? emptyState(t, "t3-pulls-detail-error", icon("git-pull-request"), `#${n} couldn't be read`, d.error) : loadingState(MOD, t, "t3-pulls-loading", `Loading #${n}…`);
-    const full = Boolean(d?.pr), s = prState(pr), now = Date.now();
+    const full = Boolean(d?.pr), s = prState(pr), now = Date.now(), copied = this.copied?.key === `${st.id}:${n}`;
     const stack = pr.state === "OPEN" ? stackOf(pr, st.open) : null;
     const part = (key, title, rows, { fallback = true, count = null } = {}) => {
       const open = sectionOpen(this, key, fallback), sum = open ? null : sectionSummary(key, pr, stack);
@@ -348,7 +357,8 @@ export default class Pulls extends View {
         .child(h_flex().pt(4).min_w(0).gap(4).items_center().text_size(ui(12)).text_color(t.dim)
           .child(div().flex_none().child(`${pr.author?.login ?? "ghost"} ·`))
           .child(div().min_w(0).truncate().child(pr.headRefName))
-          .child(control(this, t, "t3-pulls-copy-branch", "copy", "Copy branch name", (cx) => cx.write_to_clipboard(pr.headRefName), { size: "micro" }))
+          .child(control(this, t, "t3-pulls-copy-branch", copied ? "check" : "copy", "Copy branch name", (cx) => this.copyBranch(`${st.id}:${n}`, pr.headRefName, cx),
+            { size: "micro", color: copied ? t.ansi2 : undefined }))
           .child(div().min_w(0).truncate().child(`→ ${pr.baseRefName}`))
           .child(div().flex_none().child(`· ${s.label}, ${since(pr.updatedAt, now)}`)))
         .child(full ? this.status(pr, t) : div().pt(8).text_size(ui(12)).text_color(t.dim).child(d?.error ? "" : "Loading…"))

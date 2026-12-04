@@ -379,6 +379,14 @@ async function reviewHandoff() {
   find(root, "t3-pulls-more-item-3").handlers.on_click({}, p.cx);
   assert.equal(p.w.clipboard, "https://github.com/org/app/pull/7", "Copy link");
   root = (await p.draw()).root;
+  // Copy branch name answers with a green check, and the timer brings its copy icon back.
+  const copyBranch = () => kit.walk(find(root, "t3-pulls-copy-branch")).find((x) => x.style.role);
+  const glyph = () => kit.walk(copyBranch()).find((x) => /\.svg$/.test(x.kind)).kind.split("/").at(-1);
+  press("t3-pulls-copy-branch");
+  root = (await p.draw()).root;
+  same([p.w.clipboard, glyph(), copyBranch().style.text_color?.[0]], [p.st().details.get(7).pr.headRefName, "check.svg", "#00ff00"], "copied: a green check");
+  root = (await p.draw()).root;
+  same([glyph(), copyBranch().style.text_color?.[0]], ["copy.svg", "#888888"], "then the copy icon again");
   press("t3-pulls-more");
   root = (await p.draw()).root;
   find(root, "t3-pulls").handlers["on_mouse_down:left"]({}, p.cx);
