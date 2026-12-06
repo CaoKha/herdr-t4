@@ -34,7 +34,7 @@ From T3 `chat/ThreadDetailsUsage.tsx` (its rows) in a card as [Details](details.
 - A program whose rows are another plan's names it above them: 16 high, 10 in, `dim` (`OpenCode Go` under Pi).
 - As T3's `limitTone`: at 20% left the fill and figure are `ansi3`, at 10% `ansi1`.
 - Claude Code: `five_hour` is Session and `seven_day` Weekly. Codex: a window is named by its length (under a day Session, under 28 days Weekly, else Monthly), else primary Session and secondary Weekly. Model-scoped windows are left out. Pi: OpenCode Go's `rolling` (its 5-hour limit) is Session, `weekly` Weekly, `monthly` Monthly, each meter a whole `percent` used.
-- Read on every opening, the last read (this run) drawn meanwhile, `Reading…` before the first. The countdowns move with the minute. An expired Claude Code sign-in (`expiresAt`, or a 401/403 from either) isn't renewed: its refresh token is Claude Code's and Codex's own, and using it here would sign them out. Pi's key is never renewed either: a 401 or 403 from OpenCode Go says to connect it again in Pi.
+- Read on an opening, the last read (this run) drawn meanwhile, `Reading…` before the first; not again within a minute of figures read. A 429 (the service limits how often one account asks, the program's own reads included) keeps the last figures, or says `Too many reads just now`, and nothing is asked again until its `Retry-After` ends (a minute without one). The countdowns move with the minute. An expired Claude Code sign-in (`expiresAt`, or a 401/403 from either) isn't renewed: its refresh token is Claude Code's and Codex's own, and using it here would sign them out. Pi's key is never renewed either: a 401 or 403 from OpenCode Go says to connect it again in Pi.
 
 ## Undo notice
 

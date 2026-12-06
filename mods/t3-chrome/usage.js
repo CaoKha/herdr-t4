@@ -23,8 +23,18 @@ const ROW_H = () => ui(20) + ui(16) + 4;
 const sectionH = (p) => 16 + ui(24) + (p.plan ? ui(16) : 0) + p.rows * ROW_H();
 const cardH = () => PROGRAMS.reduce((h, p) => h + sectionH(p), 0) + (PROGRAMS.length - 1) + 2;
 // The last read of each, for this run in the JS context the mods share: an opening draws it at once and reads again.
-// Per program: undefined not read yet, null not signed in, { note } unreadable, { windows }.
+// Per program: undefined not read yet, null not signed in, { note } unreadable, { windows, at }; either with `wait`, the
+// time a refusal for asking too often lets it ask again.
 const last = () => (globalThis.t3Usage ??= {});
+
+/** What to keep once `got` is read at `now`: a refusal for asking too often keeps the last figures. */
+function settle(prev, got, now) {
+  if (got?.busy === undefined) return got?.windows ? { ...got, at: now } : got;
+  const wait = now + got.busy;
+  return prev?.windows ? { ...prev, wait } : { note: "Too many reads just now. Try again shortly.", wait };
+}
+// Each service limits how often one account asks, the program's own reads included (Claude Code's /usage).
+const due = (prev, now) => !(prev?.wait > now) && !(prev?.windows && now - prev.at < MINUTE);
 
 /** `used` percent of a window `mins` long that resets at `resetsAt` (ms), named for its length as T3 does. */
 function limit(used, resetsAt, mins, fallback) {
@@ -65,6 +75,7 @@ async function ask(url, headers, program, windows, refused) {
   try { res = await fetch(url, { headers }); } catch { return { note: "Couldn't reach the usage service." }; }
   // Claude Code and Codex renew their own sign-in while they run; renewing it here would sign them out.
   if (res.status === 401 || res.status === 403) return { note: refused ?? `Sign-in expired. Start ${program} to renew it.` };
+  if (res.status === 429) return { busy: Number(res.headers.get("retry-after")) * 1000 || MINUTE };
   if (!res.ok) return { note: `Couldn't read limits (HTTP ${res.status}).` };
   const body = await res.json().catch(() => null), found = body && windows(body);
   return found?.length ? { windows: found } : { note: "This account has no plan limits." };
@@ -104,14 +115,17 @@ export function openUsage(b) {
     ...(b ? { at: { x: b.x, y: b.y - (4 + h) * z } } : {}), props: { part: "usage" } });
 }
 
-/** Reads each again on every opening; the countdowns move with the minute. */
+/** Reads each again on an opening when due; the countdowns move with the minute. */
 export function usageInit(view, cx) {
   view.usage = { ...last() };
-  for (const { key, read } of [{ key: "claude", read: readClaude }, { key: "codex", read: readCodex }, { key: "pi", read: readPi }]) cx.spawn(async (cx) => {
-    const got = await read().catch(() => ({ note: "Couldn't read limits." }));
-    last()[key] = view.usage[key] = got;
-    cx.notify();
-  });
+  const now = Date.now();
+  for (const { key, read } of [{ key: "claude", read: readClaude }, { key: "codex", read: readCodex }, { key: "pi", read: readPi }]) {
+    if (due(last()[key], now)) cx.spawn(async (cx) => {
+      const got = await read().catch(() => ({ note: "Couldn't read limits." }));
+      last()[key] = view.usage[key] = settle(last()[key], got, Date.now());
+      cx.notify();
+    });
+  }
   cx.timer.every(MINUTE, (cx) => cx.notify());
 }
 

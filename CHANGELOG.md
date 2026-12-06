@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-06
+
+- **Usage limits** asks each service at most once a minute, however often you open it. When a service says it was asked too often (HTTP 429), the last figures stay up instead of `Couldn't read limits (HTTP 429)`, and it waits as long as the service says before asking again.
+
 ## 2026-12-04
 
 - A pull request's **Copy branch name** button turns into a green check for two seconds after a click, so you can see the branch was copied.

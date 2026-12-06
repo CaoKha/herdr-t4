@@ -5,11 +5,12 @@ const vm = require("node:vm");
 const { elements, find, strings, bundle } = require("./check-kit.js");
 
 const el = elements(), theme = { dim: "#777777", foreground: "#ffffff", border: "#333333", popover: "#222222", ansi1: "#ff0000", ansi3: "#ffff00" };
-let files = {}, keychain = null, platform = "macos", answers = {};
+let files = {}, keychain = null, platform = "macos", answers = {}, clock = Date.now();
+class FakeDate extends Date { static now() { return clock; } }
 const sent = [];
 const scope = vm.createContext({
   div: el, h_flex: el, v_flex: el, image: src => el("image", src), shared: () => null, settings: () => ({}), window: () => ({ platform }),
-  openOverlay() {}, JSON, Math, Number, Date, Promise,
+  openOverlay() {}, JSON, Math, Number, Date: FakeDate, Promise,
   exec: async (cmd, args) => {
     if (cmd === "security") return keychain === null ? { code: 44, stdout: "" } : { code: 0, stdout: keychain };
     const file = Object.keys(files).find(f => args[1].includes(f));
@@ -19,12 +20,12 @@ const scope = vm.createContext({
     sent.push({ url, headers });
     const a = answers[url];
     if (!a) throw new Error("offline");
-    return { status: a.status ?? 200, ok: (a.status ?? 200) < 400, json: async () => a.body };
+    return { status: a.status ?? 200, ok: (a.status ?? 200) < 400, json: async () => a.body, headers: { get: n => a.headers?.[n] ?? null } };
   },
 });
 vm.runInContext(bundle(f => fs.readFileSync(`${__dirname}/${f}`, "utf8"), "usage.js")
-  + "\nObject.assign(globalThis, { claudeWindows, codexWindows, opencodeWindows, resetsIn, readClaude, readCodex, readPi, usageView });", scope);
-const { claudeWindows, codexWindows, opencodeWindows, resetsIn, readClaude, readCodex, readPi, usageView } = scope;
+  + "\nObject.assign(globalThis, { claudeWindows, codexWindows, opencodeWindows, resetsIn, readClaude, readCodex, readPi, usageInit, usageView });", scope);
+const { claudeWindows, codexWindows, opencodeWindows, resetsIn, readClaude, readCodex, readPi, usageInit, usageView } = scope;
 const plain = v => JSON.parse(JSON.stringify(v));
 const CLAUDE = "https://api.anthropic.com/api/oauth/usage", CODEX = "https://chatgpt.com/backend-api/wham/usage",
   OPENCODE = "https://opencode.ai/inference/go/v1/usage";
@@ -59,7 +60,7 @@ const CLAUDE = "https://api.anthropic.com/api/oauth/usage", CODEX = "https://cha
   answers[CLAUDE] = { body: { five_hour: { utilization: 10, resets_at: null } } };
   assert.deepEqual(plain(await readClaude()), { windows: [{ label: "Session", left: 90, resetsAt: null }] });
   assert.equal(sent.pop().headers.Authorization, "Bearer sk-claude");
-  keychain = login(Date.now() - 1);
+  keychain = login(clock - 1);
   assert.match((await readClaude()).note, /^Sign-in expired\. Start Claude Code/);
   assert.equal(sent.length, 0, "an expired token isn't sent");
   keychain = login(Date.now() + 60000);
@@ -95,8 +96,44 @@ const CLAUDE = "https://api.anthropic.com/api/oauth/usage", CODEX = "https://cha
   assert.equal((await readPi()).note, "This account has no plan limits.");
   files = {};
 
+  // Openings: figures under a minute old aren't asked for again; a refusal for asking too often keeps them and waits as told.
+  const open = async () => {
+    const view = {}, tasks = [], cx = { spawn: f => tasks.push(f(cx)), notify() {}, timer: { every() {} } };
+    usageInit(view, cx);
+    await Promise.all(tasks);
+    return view.usage;
+  };
+  const figures = (left) => ({ five_hour: { utilization: 100 - left, resets_at: null } });
+  files = { "/.credentials.json": JSON.stringify({ claudeAiOauth: { accessToken: "sk-claude", expiresAt: clock + 86400000 } }) };
+  answers[CLAUDE] = { body: figures(90) };
+  sent.length = 0;
+  assert.equal((await open()).claude.windows[0].left, 90);
+  answers[CLAUDE] = { body: figures(80) };
+  clock += 30000;
+  assert.equal((await open()).claude.windows[0].left, 90, "not asked again within a minute");
+  assert.equal(sent.length, 1);
+  clock += 31000;
+  answers[CLAUDE] = { status: 429, headers: { "retry-after": "120" } };
+  assert.equal((await open()).claude.windows[0].left, 90, "a 429 keeps the last figures");
+  answers[CLAUDE] = { body: figures(80) };
+  clock += 61000;
+  assert.equal((await open()).claude.windows[0].left, 90, "not asked again before Retry-After ends");
+  assert.equal(sent.length, 2);
+  clock += 60000;
+  assert.equal((await open()).claude.windows[0].left, 80);
+  scope.t3Usage = {};
+  answers[CLAUDE] = { status: 429 };
+  assert.match((await open()).claude.note, /^Too many reads/, "a 429 with no figures says so");
+  clock += 59000;
+  await open();
+  assert.equal(sent.length, 4, "a 429 without Retry-After waits a minute");
+  clock += 2000;
+  answers[CLAUDE] = { body: figures(70) };
+  assert.equal((await open()).claude.windows[0].left, 70);
+  files = {}; answers = {}; sent.length = 0;
+
   // The popup: a section per signed-in program, amber at 20% left and red at 10%, a countdown while the reset is ahead.
-  const now = Date.now();
+  const now = clock;
   const view = { usage: { claude: { windows: [{ label: "Session", left: 20, resetsAt: now + 134 * 60000 + 30000 }, { label: "Weekly", left: 10, resetsAt: now - 1 }] }, codex: null } };
   let tree = usageView(view, theme);
   assert.equal(find(tree, "usage-codex"), null, "a program not signed in has no section");
