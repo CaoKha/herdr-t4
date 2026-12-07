@@ -52,6 +52,9 @@ const opts = { collapsed: new Set(), full: new Map(), split: false, width: 900 }
 // Unanchored notes under the header, an anchored one under its line, children after their header; a binary file its header alone.
 assert.deepEqual(kinds(buildItems(review, review.groups[0], opts)), ["f", "n(whole file)", "h", "r3", "n(on the new line 2)", "f", "g", "f", "h", "r3"]);
 assert.deepEqual(plain(groupFiles(review.groups[0])), ["a.ts", "b.png", "c.ts"]);
+// A rule above each file and group header ends what came before it: none above the first, nor between a group and its first file.
+assert.deepEqual(plain(buildItems(review, review.groups[0], opts).filter(item => item.kind === "file" || item.kind === "group").map(item => [item.key, Boolean(item.rule)])),
+  [["f:a.ts", false], ["f:b.png", true], ["g:k", true], ["f:c.ts", false]]);
 // Collapsed files show only their header; a whole file replaces the hunks; split pairs the rows.
 assert.deepEqual(kinds(buildItems(review, review.groups[0], { ...opts, collapsed: new Set(["a.ts", "c.ts"]) })), ["f", "f", "g", "f"]);
 assert.deepEqual(kinds(buildItems(review, review.groups[0], { ...opts, full: new Map([["a.ts", { rows: [row(" ", 1, 1), row("+", undefined, 2)] }]]), collapsed: new Set(["c.ts"]) })), ["f", "n(whole file)", "r2", "n(on the new line 2)", "f", "g", "f"]);

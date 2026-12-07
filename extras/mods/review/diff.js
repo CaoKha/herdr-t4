@@ -228,10 +228,10 @@ function diffItem(view, t, item) {
       // As the app's file header: the reviewed box, the path and its marks; the counts, the status, the whole file and the fold.
       // A row holds no handlers: headerPress places a press by these parts' positions.
       const f = item.file, open = !view.collapsed.has(f.path), full = view.full.has(f.path), loading = full && !view.full.get(f.path);
-      // 12 in on both sides, the page's edge (t3-tokens "Rules" R1); its controls icon-micro. As Pierre's header: on the code's
-      // ground, no rules, the file in front unlit (the tree's selected row says which).
+      // 12 in on both sides, the page's edge (t3-tokens "Rules" R1); its controls icon-micro. On the code's ground, the file in
+      // front unlit (the tree's selected row says which); a rule above it ends the file before.
       const slot = () => div().size(20).flex_none().flex().items_center().justify_center();
-      return h_flex().w_full().h(item.size).px(12).gap(8).items_center()
+      return h_flex().w_full().h(item.size).px(12).gap(8).items_center().when(Boolean(item.rule), el => el.border_t_1().border_color(t.border))
         .child(checkMark(t, f.changed ? "changed" : f.reviewed ? "all" : "none"))
         .child(div().min_w(0).flex_shrink_1().truncate().when(f.reviewed, el => el.text_color(t.dim)).child(f.previousPath ? `${f.previousPath} → ${f.path}` : f.path))
         .when(f.test, el => el.child(svg(`${LU}/flask-conical.svg`).size(14).flex_none().text_color(isLight(t.background) ? "#15803d" : "#4ade80")))
@@ -246,7 +246,7 @@ function diffItem(view, t, item) {
           .child(slot().child(svg(`mods/review/icons/chevron-${open ? "down" : "right"}.svg`).size(16).text_color(t.dim))));
     }
     case "group":
-      return h_flex().w_full().h(item.size).px(12).gap(8).items_center().font_semibold().text_color(t.ansi4)
+      return h_flex().w_full().h(item.size).px(12).gap(8).items_center().font_semibold().text_color(t.ansi4).when(Boolean(item.rule), el => el.border_t_1().border_color(t.border))
         .when(item.group.critical, el => el.child(div().text_color(t.blocked).child("!")))
         .child(div().min_w(0).truncate().child(item.group.label));
     case "hunk":

@@ -238,7 +238,7 @@ export function buildItems(review, group, { collapsed, full, split, width, wrap 
   const addFile = (path) => {
     const file = byPath.get(path);
     if (!file) return;
-    items.push({ key: `f:${path}`, kind: "file", file, size: ui(FILE), path });
+    items.push({ key: `f:${path}`, kind: "file", file, size: ui(FILE), path, rule: items.length > 0 && items.at(-1).kind !== "group" });
     if (collapsed.has(path)) return;
     const notes = notesOf(group, path), whole = full.get(path), hunks = file.hunks;
     // What its items show: rows arriving, a page more (a hunk added, or the last one's rows), a whole file, its notes (and
@@ -251,7 +251,7 @@ export function buildItems(review, group, { collapsed, full, split, width, wrap 
   };
   for (const path of group.files) addFile(path);
   for (const child of group.children) {
-    items.push({ key: `g:${child.key}`, kind: "group", group: child, size: ui(GROUP) });
+    items.push({ key: `g:${child.key}`, kind: "group", group: child, size: ui(GROUP), rule: items.length > 0 });
     for (const path of child.files) addFile(path);
   }
   return items;
