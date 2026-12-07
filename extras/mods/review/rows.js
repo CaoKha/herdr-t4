@@ -257,6 +257,8 @@ export function buildItems(review, group, { collapsed, full, split, width, wrap 
   return items;
 }
 
+export const ruleUnder = (item, next) => next?.kind === "group" || (next?.kind === "file" && item.kind !== "group");
+
 /** A file's items under its header: its own notes, then its rows (or the whole file's), with their lines' notes. */
 function fileItems(path, file, notes, whole, split, width, wrap) {
   const items = [];

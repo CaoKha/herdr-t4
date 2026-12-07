@@ -2,8 +2,8 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, v_virtual_list, TextView, Input } from "gpui-base";
 import { notify, spaces } from "herdr";
 import { review } from "./daemon.js";
-import { codeInset, FILE, noteWidth, NUMBER_W, ROW, wrapRow } from "./rows.js";
-import { canFull } from "./review-load.js";
+import { codeInset, FILE, noteWidth, NUMBER_W, ROW, ruleUnder, wrapRow } from "./rows.js";
+import { canFull, dimmed } from "./review-load.js";
 import { mono, isLight, checkMark, diffStats, popover } from "./controls.js";
 import { PANE, LU } from "./review-menu.js";
 import { button as drawButton, keepPress } from "./button.js";
@@ -157,7 +157,7 @@ export function diffView(view, t) {
         // The range drawn is the only word on where the list is scrolled, and its frames on when a scroll has landed.
         (range) => {
           view.visible = range; view.frames++;
-          return Array.from({ length: range.end - range.start }, (_, k) => items[range.start + k] ? diffItem(view, t, items[range.start + k]) : div().w_full().h(view.trailing()));
+          return Array.from({ length: range.end - range.start }, (_, k) => items[range.start + k] ? diffItem(view, t, items[range.start + k], items[range.start + k + 1]) : div().w_full().h(view.trailing()));
         })
         .track_scroll(view.scroll).size_full()
         .on_item_click((key, cx) => {
@@ -209,27 +209,30 @@ export function hbars(view, t) {
 function drawCode(t, row, numbers, shift = 0, wrapped = null, picked = false) {
   if (!row) return div().flex_1().min_w(0).h_full().bg(t.canvas);
   const tint = picked ? alpha(t.accent, "26") : row.kind === "+" ? alpha(t.ansi2, "0e") : row.kind === "-" ? alpha(t.ansi1, "0e") : null;
-  const code = (tokens) => spans(tokens).map(([text, color]) => div().flex_none().text_color(color ?? t.foreground).child(text));
+  const code = (tokens) => spans(tokens).map(([text, color]) => div().flex_none().text_color(color ?? dimmed(t.foreground, t.background)).child(text));
   // Herdr ships JetBrains Mono; Geist Mono, a common terminal font here, draws `=>` over the space before it.
   return h_flex().flex_1().min_w(0).h_full().overflow_hidden().font_family(mono()).when(Boolean(tint), el => el.bg(tint))
     .when(!wrapped, el => el.items_center()).when(Boolean(wrapped), el => el.items_start())
     .children(numbers.map(number => div().w(ui(NUMBER_W)).flex_none().pr(6).text_right().text_color(picked ? t.foreground : t.dim).cursor_pointer()
       .when(Boolean(wrapped), el => el.h(ui(ROW)).flex().items_center().justify_end()).child(number === undefined ? "" : String(number))))
-    .child(div().w(12).flex_none().text_color(row.kind === "+" ? t.ansi2 : row.kind === "-" ? t.ansi1 : t.dim)
+    .child(div().w(12).flex_none().text_color(dimmed(row.kind === "+" ? t.ansi2 : row.kind === "-" ? t.ansi1 : t.dim, t.background))
       .when(Boolean(wrapped), el => el.h(ui(ROW)).flex().items_center()).child(row.kind === " " ? "" : row.kind))
     .child(wrapped
       ? v_flex().flex_1().min_w(0).overflow_hidden().children(wrapped.map(tokens => h_flex().h(ui(ROW)).flex_none().items_center().whitespace_nowrap().children(code(tokens))))
       : h_flex().flex_1().min_w(0).overflow_hidden().whitespace_nowrap().child(h_flex().flex_none().relative().left(-shift).children(code(row.tokens))));
 }
 
-function diffItem(view, t, item) {
+// The rule ends a file under its last row, not over the next header, which sits at the view's top or sticks there.
+const diffItem = (view, t, item, next) => itemBody(view, t, item).when(ruleUnder(item, next), el => el.border_b_1().border_color(t.border));
+
+function itemBody(view, t, item) {
   switch (item.kind) {
     case "file": {
       // As the app's file header: the reviewed box, the path and its marks; the counts, the status, the whole file and the fold.
       // A row holds no handlers: headerPress places a press by these parts' positions.
       const f = item.file, open = !view.collapsed.has(f.path), full = view.full.has(f.path), loading = full && !view.full.get(f.path);
-      // 12 in on both sides, the page's edge (t3-tokens "Rules" R1); its controls icon-micro. As Pierre's header: on the code's
-      // ground, no rules, the file in front unlit (the tree's selected row says which).
+      // 12 in on both sides, the page's edge (t3-tokens "Rules" R1); its controls icon-micro. On the code's ground, the file in
+      // front unlit (the tree's selected row says which).
       const slot = () => div().size(20).flex_none().flex().items_center().justify_center();
       return h_flex().w_full().h(item.size).px(12).gap(8).items_center()
         .child(checkMark(t, f.changed ? "changed" : f.reviewed ? "all" : "none"))

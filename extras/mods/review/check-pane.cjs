@@ -31,7 +31,7 @@ const { plain } = kit;
 // The text size every bundle reads (layout-settings.js ui): 13, sizes as written.
 let textAt = 13;
 const rows = load("rows.js", { shared: () => null, settings: () => ({ ui_font_size: textAt }) });
-const { pairRows, buildItems, noteHeight, pageLabel, groupFiles, contentWidth, codeInset, noteWidth, clipRows, rowsToAsk, LOOKAHEAD, wrapRow, wrapColumns, charWidth, lineCount, codeChar } = vm.runInContext("({ pairRows, buildItems, noteHeight, pageLabel, groupFiles, contentWidth, codeInset, noteWidth, clipRows, rowsToAsk, LOOKAHEAD, wrapRow, wrapColumns, charWidth, lineCount, codeChar })", rows);
+const { pairRows, buildItems, ruleUnder, noteHeight, pageLabel, groupFiles, contentWidth, codeInset, noteWidth, clipRows, rowsToAsk, LOOKAHEAD, wrapRow, wrapColumns, charWidth, lineCount, codeChar } = vm.runInContext("({ pairRows, buildItems, ruleUnder, noteHeight, pageLabel, groupFiles, contentWidth, codeInset, noteWidth, clipRows, rowsToAsk, LOOKAHEAD, wrapRow, wrapColumns, charWidth, lineCount, codeChar })", rows);
 
 const row = (kind, old, next) => ({ kind, old, new: next, tokens: [[`${kind}${old ?? ""}:${next ?? ""}`]] });
 // A run of deletions faces the additions after it; context faces itself.
@@ -52,6 +52,10 @@ const opts = { collapsed: new Set(), full: new Map(), split: false, width: 900 }
 // Unanchored notes under the header, an anchored one under its line, children after their header; a binary file its header alone.
 assert.deepEqual(kinds(buildItems(review, review.groups[0], opts)), ["f", "n(whole file)", "h", "r3", "n(on the new line 2)", "f", "g", "f", "h", "r3"]);
 assert.deepEqual(plain(groupFiles(review.groups[0])), ["a.ts", "b.png", "c.ts"]);
+// A rule under the row before each file and group header ends what came before it, never on a header's top, which a header
+// at the view's top or stuck there would carry: none before the first, nor between a group and its first file.
+{ const items = buildItems(review, review.groups[0], opts);
+  assert.deepEqual(plain(items.filter((item, i) => ruleUnder(item, items[i + 1])).map(item => item.key)), ["n:a.ts:1", "f:b.png"]); }
 // Collapsed files show only their header; a whole file replaces the hunks; split pairs the rows.
 assert.deepEqual(kinds(buildItems(review, review.groups[0], { ...opts, collapsed: new Set(["a.ts", "c.ts"]) })), ["f", "f", "g", "f"]);
 assert.deepEqual(kinds(buildItems(review, review.groups[0], { ...opts, full: new Map([["a.ts", { rows: [row(" ", 1, 1), row("+", undefined, 2)] }]]), collapsed: new Set(["c.ts"]) })), ["f", "n(whole file)", "r2", "n(on the new line 2)", "f", "g", "f"]);
@@ -310,7 +314,7 @@ const env = {
   // Shared values every mod sees.
   shared: (key) => sharedStore.get(key) ?? null, setShared: (key, value) => sharedStore.set(key, value),
   run: (name, args) => calls.push([name, args]), notify: (n) => notes.push(n), nextCommand: () => new Promise(done => waiting.push(done)), theme: () => ({ background: "#17191d", chrome: "#111315", selected: "#ffffff17", foreground: "#eeeeee", ansi1: "#ff0000", ansi2: "#00ff00", dim: "#888888", input: "#ffffff24" }),
-  FILE: 32, ROW: 20, NUMBER_W: 40, codeChar, groupFiles, buildItems, pageLabel, contentWidth, codeInset, noteWidth, clipRows, rowsToAsk, LOOKAHEAD, wrapRow, wrapColumns,
+  FILE: 32, ROW: 20, NUMBER_W: 40, codeChar, groupFiles, buildItems, ruleUnder, pageLabel, contentWidth, codeInset, noteWidth, clipRows, rowsToAsk, LOOKAHEAD, wrapRow, wrapColumns,
   // The daemon: rows only for the files asked for, and the first group's with `firstRows`; no run going. A later batch's
   // rows come on their own.
   review: async (_root, route, body) => {
@@ -1754,20 +1758,22 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
   answers.get("/commit/c1")({ ...late, title: "new" }); await wait();
   answer({ ...late, title: "old" }); await wait();
   assert.equal(pane.review.title, "new");
+  // Every code color is dimmed alike, a third of the way into the background, alpha kept; a color not hex is left.
+  assert.deepEqual([mainScope.dimmed("#cdd6f4", "#1e1e2e"), mainScope.dimmed("#cdd6f480", "#1e1e2e"), mainScope.dimmed(undefined, "#1e1e2e"), mainScope.dimmed("#fff", "#000")], ["#959bb5", "#959bb580", undefined, "#adadad"]);
   // The theme changing during a read: its rows have the old colors, so they're dropped and read again in the new.
   const paints = [], lightTheme = mainScope.theme;
   mainScope.review = (root, route, body) => route === "/api/review" ? new Promise(r => paints.push([body, r])) : daemon(root, route, body);
   pane.load(cx);
   mainScope.theme = () => ({ ...lightTheme(), foreground: "#111111" }); pane.render(cx);
   paints[0][1]({ ...late, title: "old colors" }); await wait();
-  assert.ok(pane.review.title !== "old colors" && paints[1][0].colors.foreground === "#111111");
+  assert.ok(pane.review.title !== "old colors" && paints[1][0].colors.foreground === mainScope.dimmed("#111111", lightTheme().background));
   paints[1][1]({ ...late, title: "new colors" }); await wait();
   assert.equal(pane.review.title, "new colors");
   mainScope.review = daemon; pane.render(cx); await wait();
   // Changed while the pane isn't drawn, a poll's read in the meantime doesn't stand for it: the first render reads the rows anew.
   mainScope.theme = () => ({ ...lightTheme(), foreground: "#222222" });
   pane.load(cx, true); await wait(); pane.render(cx); await wait();
-  assert.ok(bodies.some(b => b.colors?.foreground === "#222222" && b.rows.length));
+  assert.ok(bodies.some(b => b.colors?.foreground === mainScope.dimmed("#222222", lightTheme().background) && b.rows.length));
   mainScope.theme = lightTheme; pane.render(cx); await wait();
   // Retry takes its press's cx: the render's is gone by then (gpui-kit.d.ts), and a read started on it would leave `loading` set for good.
   pane.error = "down";
@@ -2135,17 +2141,18 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
       : daemon(root, route, body);
     const color = () => p.full.get("a.ts")?.rows[0].tokens[0][1];
     p.toggleFull(p.fileAt("a.ts"), cx); held[0](); await wait();
-    assert.equal(color(), "#eeeeee");
+    const dim = (c) => mainScope.dimmed(c, light().background);
+    assert.equal(color(), dim("#eeeeee"));
     scope.theme = () => ({ ...light(), foreground: "#111111" }); p.render(cx); await wait();
     held.at(-1)(); await wait();
-    assert.equal(color(), "#111111", "shown, read again");
+    assert.equal(color(), dim("#111111"), "shown, read again");
     p.toggleFull(p.fileAt("a.ts"), cx); p.toggleFull(p.fileAt("a.ts"), cx);
     const before = held.at(-1);
     scope.theme = () => ({ ...light(), foreground: "#222222" }); p.render(cx); await wait();
     before(); await wait();
-    assert.notEqual(color(), "#111111", "in flight, dropped");
+    assert.notEqual(color(), dim("#111111"), "in flight, dropped");
     held.at(-1)(); await wait();
-    assert.equal(color(), "#222222");
+    assert.equal(color(), dim("#222222"));
     scope.theme = light;
   }
   {

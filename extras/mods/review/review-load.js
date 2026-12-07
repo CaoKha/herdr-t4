@@ -8,10 +8,21 @@ import { pref } from "./controls.js";
 // How long a read may take before the pane says it didn't answer and offers Retry; its answer still counts if it comes.
 const LOAD_TIMEOUT = 30000;
 
-// Syntax kinds in the theme's own colors, as the shipped files mod colors code.
+const CODE_DIM = 0.32;
+const HEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
+const long = (color) => /^#[0-9a-f]{3}$/i.test(color ?? "") ? `#${[...color.slice(1)].map(c => c + c).join("")}` : color ?? "";
+export function dimmed(color, ground) {
+  const c = HEX.exec(long(color)), g = HEX.exec(long(ground));
+  if (!c || !g) return color;
+  const channel = (hex, i) => parseInt(hex.slice(i, i + 2), 16);
+  const mixed = [0, 2, 4].map(i => Math.round(channel(c[1], i) + (channel(g[1], i) - channel(c[1], i)) * CODE_DIM).toString(16).padStart(2, "0"));
+  return `#${mixed.join("")}${c[2] ?? ""}`;
+}
+
 export function colors(t) {
-  const kinds = { foreground: t.foreground, keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi3, number: t.ansi1, constant: t.ansi6, boolean: t.ansi6 };
-  return Object.fromEntries(Object.entries(kinds).filter(([, color]) => /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(color ?? "")));
+  const kinds = { foreground: t.foreground, keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi3, number: t.ansi1, constant: t.ansi6, boolean: t.ansi6,
+    property: t.ansi3, attribute: t.ansi3, tag: t.ansi1 };
+  return Object.fromEntries(Object.entries(kinds).map(([kind, color]) => [kind, dimmed(color, t.background)]).filter(([, color]) => HEX.test(color ?? "")));
 }
 
 // A read of the page shown. Only the latest counts: one that doesn't answer in LOAD_TIMEOUT says so and offers Retry.

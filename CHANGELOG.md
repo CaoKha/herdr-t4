@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-07
+
+- In Review, properties are coloured like types and tags like numbers, punctuation is the same colour as the code around it, and every colour in the code, plain text in Markdown included, is dimmed by the same amount, so the diff is easier on the eyes.
+- In Review, a line across the diff above each file's header shows where one file ends and the next begins.
+
 ## 2026-12-06
 
 - **Usage limits** asks each service at most once a minute, however often you open it. When a service says it was asked too often (HTTP 429), the last figures stay up instead of `Couldn't read limits (HTTP 429)`, and it waits as long as the service says before asking again.
