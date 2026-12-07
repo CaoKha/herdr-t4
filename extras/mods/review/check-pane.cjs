@@ -31,7 +31,7 @@ const { plain } = kit;
 // The text size every bundle reads (layout-settings.js ui): 13, sizes as written.
 let textAt = 13;
 const rows = load("rows.js", { shared: () => null, settings: () => ({ ui_font_size: textAt }) });
-const { pairRows, buildItems, noteHeight, pageLabel, groupFiles, contentWidth, codeInset, noteWidth, clipRows, rowsToAsk, LOOKAHEAD, wrapRow, wrapColumns, charWidth, lineCount, codeChar } = vm.runInContext("({ pairRows, buildItems, noteHeight, pageLabel, groupFiles, contentWidth, codeInset, noteWidth, clipRows, rowsToAsk, LOOKAHEAD, wrapRow, wrapColumns, charWidth, lineCount, codeChar })", rows);
+const { pairRows, buildItems, ruleUnder, noteHeight, pageLabel, groupFiles, contentWidth, codeInset, noteWidth, clipRows, rowsToAsk, LOOKAHEAD, wrapRow, wrapColumns, charWidth, lineCount, codeChar } = vm.runInContext("({ pairRows, buildItems, ruleUnder, noteHeight, pageLabel, groupFiles, contentWidth, codeInset, noteWidth, clipRows, rowsToAsk, LOOKAHEAD, wrapRow, wrapColumns, charWidth, lineCount, codeChar })", rows);
 
 const row = (kind, old, next) => ({ kind, old, new: next, tokens: [[`${kind}${old ?? ""}:${next ?? ""}`]] });
 // A run of deletions faces the additions after it; context faces itself.
@@ -52,9 +52,10 @@ const opts = { collapsed: new Set(), full: new Map(), split: false, width: 900 }
 // Unanchored notes under the header, an anchored one under its line, children after their header; a binary file its header alone.
 assert.deepEqual(kinds(buildItems(review, review.groups[0], opts)), ["f", "n(whole file)", "h", "r3", "n(on the new line 2)", "f", "g", "f", "h", "r3"]);
 assert.deepEqual(plain(groupFiles(review.groups[0])), ["a.ts", "b.png", "c.ts"]);
-// A rule above each file and group header ends what came before it: none above the first, nor between a group and its first file.
-assert.deepEqual(plain(buildItems(review, review.groups[0], opts).filter(item => item.kind === "file" || item.kind === "group").map(item => [item.key, Boolean(item.rule)])),
-  [["f:a.ts", false], ["f:b.png", true], ["g:k", true], ["f:c.ts", false]]);
+// A rule under the row before each file and group header ends what came before it, never on a header's top, which a header
+// at the view's top or stuck there would carry: none before the first, nor between a group and its first file.
+{ const items = buildItems(review, review.groups[0], opts);
+  assert.deepEqual(plain(items.filter((item, i) => ruleUnder(item, items[i + 1])).map(item => item.key)), ["n:a.ts:1", "f:b.png"]); }
 // Collapsed files show only their header; a whole file replaces the hunks; split pairs the rows.
 assert.deepEqual(kinds(buildItems(review, review.groups[0], { ...opts, collapsed: new Set(["a.ts", "c.ts"]) })), ["f", "f", "g", "f"]);
 assert.deepEqual(kinds(buildItems(review, review.groups[0], { ...opts, full: new Map([["a.ts", { rows: [row(" ", 1, 1), row("+", undefined, 2)] }]]), collapsed: new Set(["c.ts"]) })), ["f", "n(whole file)", "r2", "n(on the new line 2)", "f", "g", "f"]);
@@ -313,7 +314,7 @@ const env = {
   // Shared values every mod sees.
   shared: (key) => sharedStore.get(key) ?? null, setShared: (key, value) => sharedStore.set(key, value),
   run: (name, args) => calls.push([name, args]), notify: (n) => notes.push(n), nextCommand: () => new Promise(done => waiting.push(done)), theme: () => ({ background: "#17191d", chrome: "#111315", selected: "#ffffff17", foreground: "#eeeeee", ansi1: "#ff0000", ansi2: "#00ff00", dim: "#888888", input: "#ffffff24" }),
-  FILE: 32, ROW: 20, NUMBER_W: 40, codeChar, groupFiles, buildItems, pageLabel, contentWidth, codeInset, noteWidth, clipRows, rowsToAsk, LOOKAHEAD, wrapRow, wrapColumns,
+  FILE: 32, ROW: 20, NUMBER_W: 40, codeChar, groupFiles, buildItems, ruleUnder, pageLabel, contentWidth, codeInset, noteWidth, clipRows, rowsToAsk, LOOKAHEAD, wrapRow, wrapColumns,
   // The daemon: rows only for the files asked for, and the first group's with `firstRows`; no run going. A later batch's
   // rows come on their own.
   review: async (_root, route, body) => {
@@ -1758,7 +1759,7 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
   answer({ ...late, title: "old" }); await wait();
   assert.equal(pane.review.title, "new");
   // Every code color is dimmed alike, a third of the way into the background, alpha kept; a color not hex is left.
-  assert.deepEqual([mainScope.dimmed("#cdd6f4", "#1e1e2e"), mainScope.dimmed("#cdd6f480", "#1e1e2e"), mainScope.dimmed(undefined, "#1e1e2e")], ["#959bb5", "#959bb580", undefined]);
+  assert.deepEqual([mainScope.dimmed("#cdd6f4", "#1e1e2e"), mainScope.dimmed("#cdd6f480", "#1e1e2e"), mainScope.dimmed(undefined, "#1e1e2e"), mainScope.dimmed("#fff", "#000")], ["#959bb5", "#959bb580", undefined, "#adadad"]);
   // The theme changing during a read: its rows have the old colors, so they're dropped and read again in the new.
   const paints = [], lightTheme = mainScope.theme;
   mainScope.review = (root, route, body) => route === "/api/review" ? new Promise(r => paints.push([body, r])) : daemon(root, route, body);

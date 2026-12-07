@@ -2,7 +2,7 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, v_virtual_list, TextView, Input } from "gpui-base";
 import { notify, spaces } from "herdr";
 import { review } from "./daemon.js";
-import { codeInset, FILE, noteWidth, NUMBER_W, ROW, wrapRow } from "./rows.js";
+import { codeInset, FILE, noteWidth, NUMBER_W, ROW, ruleUnder, wrapRow } from "./rows.js";
 import { canFull, dimmed } from "./review-load.js";
 import { mono, isLight, checkMark, diffStats, popover } from "./controls.js";
 import { PANE, LU } from "./review-menu.js";
@@ -157,7 +157,7 @@ export function diffView(view, t) {
         // The range drawn is the only word on where the list is scrolled, and its frames on when a scroll has landed.
         (range) => {
           view.visible = range; view.frames++;
-          return Array.from({ length: range.end - range.start }, (_, k) => items[range.start + k] ? diffItem(view, t, items[range.start + k]) : div().w_full().h(view.trailing()));
+          return Array.from({ length: range.end - range.start }, (_, k) => items[range.start + k] ? diffItem(view, t, items[range.start + k], items[range.start + k + 1]) : div().w_full().h(view.trailing()));
         })
         .track_scroll(view.scroll).size_full()
         .on_item_click((key, cx) => {
@@ -222,16 +222,19 @@ function drawCode(t, row, numbers, shift = 0, wrapped = null, picked = false) {
       : h_flex().flex_1().min_w(0).overflow_hidden().whitespace_nowrap().child(h_flex().flex_none().relative().left(-shift).children(code(row.tokens))));
 }
 
-function diffItem(view, t, item) {
+// The rule ends a file under its last row, not over the next header, which sits at the view's top or sticks there.
+const diffItem = (view, t, item, next) => itemBody(view, t, item).when(ruleUnder(item, next), el => el.border_b_1().border_color(t.border));
+
+function itemBody(view, t, item) {
   switch (item.kind) {
     case "file": {
       // As the app's file header: the reviewed box, the path and its marks; the counts, the status, the whole file and the fold.
       // A row holds no handlers: headerPress places a press by these parts' positions.
       const f = item.file, open = !view.collapsed.has(f.path), full = view.full.has(f.path), loading = full && !view.full.get(f.path);
       // 12 in on both sides, the page's edge (t3-tokens "Rules" R1); its controls icon-micro. On the code's ground, the file in
-      // front unlit (the tree's selected row says which); a rule above it ends the file before.
+      // front unlit (the tree's selected row says which).
       const slot = () => div().size(20).flex_none().flex().items_center().justify_center();
-      return h_flex().w_full().h(item.size).px(12).gap(8).items_center().when(Boolean(item.rule), el => el.border_t_1().border_color(t.border))
+      return h_flex().w_full().h(item.size).px(12).gap(8).items_center()
         .child(checkMark(t, f.changed ? "changed" : f.reviewed ? "all" : "none"))
         .child(div().min_w(0).flex_shrink_1().truncate().when(f.reviewed, el => el.text_color(t.dim)).child(f.previousPath ? `${f.previousPath} → ${f.path}` : f.path))
         .when(f.test, el => el.child(svg(`${LU}/flask-conical.svg`).size(14).flex_none().text_color(isLight(t.background) ? "#15803d" : "#4ade80")))
@@ -246,7 +249,7 @@ function diffItem(view, t, item) {
           .child(slot().child(svg(`mods/review/icons/chevron-${open ? "down" : "right"}.svg`).size(16).text_color(t.dim))));
     }
     case "group":
-      return h_flex().w_full().h(item.size).px(12).gap(8).items_center().font_semibold().text_color(t.ansi4).when(Boolean(item.rule), el => el.border_t_1().border_color(t.border))
+      return h_flex().w_full().h(item.size).px(12).gap(8).items_center().font_semibold().text_color(t.ansi4)
         .when(item.group.critical, el => el.child(div().text_color(t.blocked).child("!")))
         .child(div().min_w(0).truncate().child(item.group.label));
     case "hunk":
