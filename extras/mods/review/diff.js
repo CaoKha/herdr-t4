@@ -3,7 +3,7 @@ import { v_flex, h_flex, Scrollbar, v_virtual_list, TextView, Input } from "gpui
 import { notify, spaces } from "herdr";
 import { review } from "./daemon.js";
 import { codeInset, FILE, noteWidth, NUMBER_W, ROW, wrapRow } from "./rows.js";
-import { canFull } from "./review-load.js";
+import { canFull, dimmed } from "./review-load.js";
 import { mono, isLight, checkMark, diffStats, popover } from "./controls.js";
 import { PANE, LU } from "./review-menu.js";
 import { button as drawButton, keepPress } from "./button.js";
@@ -209,13 +209,13 @@ export function hbars(view, t) {
 function drawCode(t, row, numbers, shift = 0, wrapped = null, picked = false) {
   if (!row) return div().flex_1().min_w(0).h_full().bg(t.canvas);
   const tint = picked ? alpha(t.accent, "26") : row.kind === "+" ? alpha(t.ansi2, "0e") : row.kind === "-" ? alpha(t.ansi1, "0e") : null;
-  const code = (tokens) => spans(tokens).map(([text, color]) => div().flex_none().text_color(color ?? t.foreground).child(text));
+  const code = (tokens) => spans(tokens).map(([text, color]) => div().flex_none().text_color(color ?? dimmed(t.foreground, t.background)).child(text));
   // Herdr ships JetBrains Mono; Geist Mono, a common terminal font here, draws `=>` over the space before it.
   return h_flex().flex_1().min_w(0).h_full().overflow_hidden().font_family(mono()).when(Boolean(tint), el => el.bg(tint))
     .when(!wrapped, el => el.items_center()).when(Boolean(wrapped), el => el.items_start())
     .children(numbers.map(number => div().w(ui(NUMBER_W)).flex_none().pr(6).text_right().text_color(picked ? t.foreground : t.dim).cursor_pointer()
       .when(Boolean(wrapped), el => el.h(ui(ROW)).flex().items_center().justify_end()).child(number === undefined ? "" : String(number))))
-    .child(div().w(12).flex_none().text_color(row.kind === "+" ? t.ansi2 : row.kind === "-" ? t.ansi1 : t.dim)
+    .child(div().w(12).flex_none().text_color(dimmed(row.kind === "+" ? t.ansi2 : row.kind === "-" ? t.ansi1 : t.dim, t.background))
       .when(Boolean(wrapped), el => el.h(ui(ROW)).flex().items_center()).child(row.kind === " " ? "" : row.kind))
     .child(wrapped
       ? v_flex().flex_1().min_w(0).overflow_hidden().children(wrapped.map(tokens => h_flex().h(ui(ROW)).flex_none().items_center().whitespace_nowrap().children(code(tokens))))

@@ -47,6 +47,7 @@ The optional Review page (`extras/mods/review`, for the pulls.review fork): tool
 
 - R1 throughout: file headers 12 horizontal, the reviewed box on the left and the last 20 slot on the right; hunk rows 12 horizontal, text truncated 12 inside the right; file comments 12 horizontal; line-comment cards 12 outside; group summary 12 horizontal.
 - Only code and hunk headers use the window's code font; everything else the layout font.
+- Code is coloured by syntax kind from the theme: keywords `ansi5`, strings `ansi2`, functions `ansi4`, types, properties and attributes `ansi3`, numbers and tags `ansi1`, constants `ansi6`, comments `dim`, punctuation and operators `muted`, variables and whatever the daemon leaves unkinded (Markdown prose) `foreground`. Every one of them, and the `+`/`-` signs, is mixed 32% into `background` (`review-load.js` `dimmed`), past Catppuccin's 22% step from `foreground` to `muted`, so code sits below `muted`.
 - Wrapped rows are 20 high. Unicode wide characters, combining marks and joined sequences keep their shapes and break safely.
 - Settings' Lines: Wrap/Scroll is this page's own, independent of Files.
 - A binary file shows only its `binary` header and requests no rows.

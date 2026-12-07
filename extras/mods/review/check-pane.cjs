@@ -1757,20 +1757,22 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
   answers.get("/commit/c1")({ ...late, title: "new" }); await wait();
   answer({ ...late, title: "old" }); await wait();
   assert.equal(pane.review.title, "new");
+  // Every code color is dimmed alike, a third of the way into the background, alpha kept; a color not hex is left.
+  assert.deepEqual([mainScope.dimmed("#cdd6f4", "#1e1e2e"), mainScope.dimmed("#cdd6f480", "#1e1e2e"), mainScope.dimmed(undefined, "#1e1e2e")], ["#959bb5", "#959bb580", undefined]);
   // The theme changing during a read: its rows have the old colors, so they're dropped and read again in the new.
   const paints = [], lightTheme = mainScope.theme;
   mainScope.review = (root, route, body) => route === "/api/review" ? new Promise(r => paints.push([body, r])) : daemon(root, route, body);
   pane.load(cx);
   mainScope.theme = () => ({ ...lightTheme(), foreground: "#111111" }); pane.render(cx);
   paints[0][1]({ ...late, title: "old colors" }); await wait();
-  assert.ok(pane.review.title !== "old colors" && paints[1][0].colors.foreground === "#111111");
+  assert.ok(pane.review.title !== "old colors" && paints[1][0].colors.foreground === mainScope.dimmed("#111111", lightTheme().background));
   paints[1][1]({ ...late, title: "new colors" }); await wait();
   assert.equal(pane.review.title, "new colors");
   mainScope.review = daemon; pane.render(cx); await wait();
   // Changed while the pane isn't drawn, a poll's read in the meantime doesn't stand for it: the first render reads the rows anew.
   mainScope.theme = () => ({ ...lightTheme(), foreground: "#222222" });
   pane.load(cx, true); await wait(); pane.render(cx); await wait();
-  assert.ok(bodies.some(b => b.colors?.foreground === "#222222" && b.rows.length));
+  assert.ok(bodies.some(b => b.colors?.foreground === mainScope.dimmed("#222222", lightTheme().background) && b.rows.length));
   mainScope.theme = lightTheme; pane.render(cx); await wait();
   // Retry takes its press's cx: the render's is gone by then (gpui-kit.d.ts), and a read started on it would leave `loading` set for good.
   pane.error = "down";
@@ -2138,17 +2140,18 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
       : daemon(root, route, body);
     const color = () => p.full.get("a.ts")?.rows[0].tokens[0][1];
     p.toggleFull(p.fileAt("a.ts"), cx); held[0](); await wait();
-    assert.equal(color(), "#eeeeee");
+    const dim = (c) => mainScope.dimmed(c, light().background);
+    assert.equal(color(), dim("#eeeeee"));
     scope.theme = () => ({ ...light(), foreground: "#111111" }); p.render(cx); await wait();
     held.at(-1)(); await wait();
-    assert.equal(color(), "#111111", "shown, read again");
+    assert.equal(color(), dim("#111111"), "shown, read again");
     p.toggleFull(p.fileAt("a.ts"), cx); p.toggleFull(p.fileAt("a.ts"), cx);
     const before = held.at(-1);
     scope.theme = () => ({ ...light(), foreground: "#222222" }); p.render(cx); await wait();
     before(); await wait();
-    assert.notEqual(color(), "#111111", "in flight, dropped");
+    assert.notEqual(color(), dim("#111111"), "in flight, dropped");
     held.at(-1)(); await wait();
-    assert.equal(color(), "#222222");
+    assert.equal(color(), dim("#222222"));
     scope.theme = light;
   }
   {

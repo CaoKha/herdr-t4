@@ -2,6 +2,7 @@
 
 ## 2026-12-07
 
+- In Review, properties are coloured like types and tags like numbers, and every colour in the code, plain text in Markdown included, is dimmed by the same amount, so the diff is easier on the eyes.
 - In Review, a line across the diff above each file's header shows where one file ends and the next begins.
 
 ## 2026-12-06
