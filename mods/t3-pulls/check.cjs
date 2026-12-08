@@ -15,7 +15,7 @@ const m = (() => {
   const c = vm.createContext({});
   vm.runInContext(`${kit.strip(read("model.js"))}\nglobalThis.m = { ownBranchPRs, stackedOn, prState, checkKind, rollupKind, checksOf,
     reviewersOf, verdict, tallies, stackOf, matches, fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace,
-    hunkTail, threadShut, checksOpenByDefault, sectionSummary };`, c);
+    threadRows, suggestionRows, threadShut, checksOpenByDefault, sectionSummary };`, c);
   return c.m;
 })();
 const os = require("node:os");
@@ -446,7 +446,22 @@ function sections() {
   same(entries.map((e) => e.id), ["r1", "c1", "T2", "T1"], "comments and reviews by time (a wordless comment review says nothing), then threads");
   same(entries.map((e) => e.kind ?? null), ["Approved", "Comment", null, null]);
   same([m.threadPlace(TALK().threads[0]), m.threadPlace(TALK().threads[1]), m.threadPlace({ path: "x" })], ["src/a.js:12", "src/b.js:3", "x"], "an outdated thread keeps its old line");
-  same(m.hunkTail(TALK().threads[0].comments[0].diffHunk.split("\n")), ["+line 4", "+line 5", "+line 6", "+line 7", "+line 8", "+line 9"], "the hunk's last six lines");
+  const tail = m.threadRows({ originalLine: 9 }, Array.from({ length: 9 }, (_, i) => ({ text: `+line ${i + 1}`, kind: "add", newLine: i + 1 })));
+  same(tail.map((r) => r.text), ["+line 4", "+line 5", "+line 6", "+line 7", "+line 8", "+line 9"], "a comment on one line: the hunk's last six lines");
+  // @@ -1,3 +1,4 @@: a, -b, +c, +d, e; e is old 3, new 4.
+  const hunk = [{ text: "@@", kind: "hunk" }, { text: " a", kind: "", oldLine: 1, newLine: 1 }, { text: "-b", kind: "del", oldLine: 2 },
+    { text: "+c", kind: "add", newLine: 2 }, { text: "+d", kind: "add", newLine: 3 }, { text: " e", kind: "", oldLine: 3, newLine: 4 }];
+  const range = { originalStartLine: 2, originalLine: 3, diffSide: "RIGHT" };
+  same(m.threadRows(range, hunk).map((r) => r.text), ["+c", "+d"], "a comment on several lines: those lines, as GitHub shows them");
+  same(m.threadRows({ originalStartLine: 2, originalLine: 2, diffSide: "LEFT", startDiffSide: "LEFT" }, hunk).map((r) => r.text), ["-b"], "on the old side");
+  same(m.threadRows({ originalStartLine: 2, originalLine: 3, diffSide: "RIGHT", startDiffSide: "LEFT" }, hunk).map((r) => r.text), ["-b", "+c", "+d"], "from the old side to the new");
+  const long = [...hunk, ...["f", "g", "h"].map((x, i) => ({ text: ` ${x}`, kind: "", oldLine: 4 + i, newLine: 5 + i }))];
+  same(m.threadRows({ originalStartLine: 20, originalLine: 22, diffSide: "RIGHT" }, long).map((r) => r.text), ["+c", "+d", " e", " f", " g", " h"], "lines the hunk doesn't hold: its end");
+  same(m.suggestionRows(range, hunk, "x\ny\nz"), [{ text: "-c", kind: "del" }, { text: "-d", kind: "del" }, { text: "+x", kind: "add" },
+    { text: "+y", kind: "add" }, { text: "+z", kind: "add" }], "a suggestion: the lines it's on taken out, its own put in");
+  same(m.suggestionRows({ originalLine: 4, diffSide: "RIGHT" }, hunk, "").map((r) => r.text), ["-e"], "an empty one takes its line out");
+  same(m.suggestionRows({ originalStartLine: 1, originalLine: 2, diffSide: "RIGHT" }, hunk, "z").map((r) => r.text), ["-a", "-c", "+z"], "a line already removed isn't taken out again");
+  same(m.suggestionRows({ originalLine: 9, diffSide: "RIGHT" }, hunk, "x"), null, "not in the hunk: none");
   same([m.threadShut({ isResolved: true }), m.threadShut({ isOutdated: true }), m.threadShut({})], [true, true, false]);
 }
 
@@ -740,7 +755,7 @@ async function codeOnPage() {
   assert.ok(!editorIn("t3-pulls-body-s1-7-1") && strings(find(root, "t3-pulls-body-s1-7-1")).some((s) => s.startsWith("const a = 1;")), "plain until its editor is made");
   same(live(), both, "one editor a block, its language from the info string; none for the diff; the hunk's from its file, its signs off");
   const e = p.w.editors[0];
-  same([e.readonly, e.soft_wrap, e.line_numbers, e.folding, e.font_family, e.font_size], [true, true, false, false, "Mono", 12]);
+  same([e.readonly, e.soft_wrap, e.line_numbers, e.folding, e.font_family, e.font_size], [true, false, false, false, "Mono", 12], "read-only and unwrapped, as GitHub draws code");
   root = (await p.draw()).root;
   assert.ok(editorIn("t3-pulls-body-s1-7-1") && !editorIn("t3-pulls-body-s1-7-3") && editorIn("t3-pulls-thread-T1-hunk"));
   same(p.w.editors.find((x) => x.value === hunk[1]).soft_wrap, false, "the hunk unwrapped, so each mark stays beside its line");
@@ -750,8 +765,8 @@ async function codeOnPage() {
   const washed = (id) => { const b = block(id), [from, to, color] = b.style.highlight_range; return [b.style.selectable, b.source.slice(from, to), color]; };
   same(washed("t3-pulls-body-s1-7-3"), [[true], "+b", "#00ff001c"], "the last range painted: an added line");
   assert.ok(block("t3-pulls-body-s1-7-3").source.includes("-a\n+b"));
-  same(["t3-pulls-body-s1-7-1", "t3-pulls-body-s1-7-5"].map((id) => find(root, id).style.h), [[96], [316]],
-    "a code view as high as its rows, a long line wrapped at the column, at most 15 rows");
+  same(["t3-pulls-body-s1-7-1", "t3-pulls-body-s1-7-5"].map((id) => find(root, id).style.h), [[2 * 19 + 16], [15 * 19 + 16]],
+    "a code view a row a line, the long one unwrapped, at most 15 rows");
   same([find(root, "t3-pulls-body-s1-7-3").style.h, find(root, "t3-pulls-body-s1-7-3").style.max_h], [undefined, undefined], "a short diff as high as its text, uncapped");
   same(find(root, "t3-pulls-thread-T1-hunk").style.h, [6 * 19 + 16], "a hunk as high as its rows: the editor's line, 12 × 1.618 rounded");
   assert.ok(find(root, "t3-pulls-body-s1-7-5").handlers.on_scroll_wheel, "a drawn box has its handle, and with it the wheel");
@@ -777,6 +792,26 @@ async function codeOnPage() {
   assert.equal(live().length, 2);
   await p.view.close();
   same(live(), [], "the copy closing releases them all");
+}
+
+// A thread comment's ```suggestion is a diff of the lines it's on against its own; elsewhere, plain code.
+async function suggestionOnPage() {
+  const p = makePage({ spaces: [space("s1", "/r", true)] });
+  p.w.detail = (n) => ({ ...card(n, "feat", "main"), body: "```suggestion\nnot in a thread\n```", headRefOid: "h", baseRefOid: "b", mergeable: "MERGEABLE",
+    mergeStateStatus: "CLEAN", reviewDecision: null, latestOpinionatedReviews: { nodes: [] }, ...rollup([]) });
+  const t1 = p.w.talk.threads[0];
+  Object.assign(t1, { originalStartLine: 8, originalLine: 9, diffSide: "RIGHT" });
+  t1.comments[0].diffHunk = `@@ -0,0 +1,9 @@\n${t1.comments[0].diffHunk}`;
+  t1.comments.push(said("t1s", "cy", "2026-01-01T00:40:00Z", "```suggestion\nline eight\n```"));
+  await p.tick(); await p.settle();
+  await p.draw();
+  const root = (await p.draw()).root;
+  same(["t3-pulls-thread-T1-hunk", "t3-pulls-thread-T1-t1s-body-0"].map((id) => kit.walk(find(root, id)).filter((x) => /-mark-\d+$/.test(x.key ?? "")).map((x) => strings(x).join(""))),
+    [["+", "+"], ["-", "-", "+"]], "the thread its two lines; the suggestion them taken out and its own put in");
+  same(p.w.editors.filter((e) => !e.released).map((e) => e.value).sort(), ["line 8\nline 9", "line 8\nline 9\nline eight", "not in a thread"],
+    "the suggestion's code in an editor, signs off; the description's plain");
+  assert.ok(!kit.walk(find(root, "t3-pulls-body-s1-7-0")).some((x) => /-mark-/.test(x.key ?? "")), "outside a thread, a plain code view");
+  await p.view.close();
 }
 
 // Every empty list says why in one line; none is blank.
@@ -820,5 +855,6 @@ async function emptyStates() {
   await picturesOnPage();
   await pictureTablesOnPage();
   await codeOnPage();
+  await suggestionOnPage();
   console.log("t3-pulls checks passed");
 })().catch((e) => { console.error(e); process.exit(1); });

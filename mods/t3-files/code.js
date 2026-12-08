@@ -38,29 +38,29 @@ export const codeStyle = (t, font) => JSON.stringify([...Object.values(codeSynta
 export const codeEditor = (t, font, { language, value, wrap, gutter = true }) => EditorState.new({ language, value, readonly: true, soft_wrap: wrap,
   font_family: font, font_size: ui(CODE_TEXT), syntax: codeSyntax(t), ...(gutter ? {} : { line_numbers: false, folding: false }) });
 
-// A page's code view: CODE_TEXT lines inside padding 8, a row each (CODE_LINE: 12 at GPUI's default 1.618 line height, rounded up),
-// a wrapped line's rows guessed at CODE_CHAR a character; at most CODE_ROWS rows, the rest scrolled inside. The host gives
-// neither measure. All as written for 13px text (ui).
-const CODE_TEXT = 12, CODE_ROWS = 15, CODE_LINE = 20, CODE_PAD = 8, CODE_CHAR = 7.2, HUNK_MARK = 20;
+// A page's code view: CODE_TEXT lines inside padding 8, a row each; at most CODE_ROWS rows, the rest scrolled inside. A diff
+// block's row is CODE_LINE: 12 at GPUI's default 1.618 line height, rounded up. All as written for 13px text (ui).
+const CODE_TEXT = 12, CODE_ROWS = 15, CODE_LINE = 20, CODE_PAD = 8, HUNK_MARK = 20;
 // The Editor's own line: GPUI's 1.618 of its zoomed font, rounded to a whole pixel (seen at 12px and 15px, zoom 1.1).
 const editorLine = () => Math.round(ui(CODE_TEXT) * zoom() * 1.618) / zoom();
 const sameCode = (a, b) => Boolean(a && b) && a.text === b.text && a.language === b.language && a.style === b.style && a.wrap === b.wrap;
-/** The rows `lines` (strings) take wrapped at `column`, at the code's guessed character width. */
-const codeRows = (lines, column) => {
-  const per = Math.max(1, Math.floor((column - 2 * CODE_PAD) / (CODE_CHAR * ui(CODE_TEXT) / CODE_TEXT)));
-  return lines.reduce((n, l) => n + Math.max(1, Math.ceil(l.length / per)), 0);
-};
 /**
  * A code view's box, scrolled inside once its content passes CODE_ROWS rows. It takes the wheel only while it can move that way,
  * so at its ends, or with nothing to scroll, the page scrolls. Its position is a handle made after the draw (syncCode). A press
  * stays here, as in Files' content: the page's own handler would take the keyboard from the selection; what's inside hears it first.
  */
-const codeBox = (view, t, id) => {
+const codeBox = (view, t, id, height, content) => {
   const handle = view.codeViews.scrolls.get(id);
   view.codeViews.boxes.add(id);
-  return div().id(id).flex_none().rounded(6).bg(t.background).overflow_y_scrollbar().on_mouse_down("left", keepPress)
-    .when(Boolean(handle), (el) => el.track_scroll(handle).on_scroll_wheel((e, cx) => { if (canScroll(handle, e.delta.y)) cx.stop_propagation(); }));
+  // A wheel stopped on the area that scrolls never reaches its own scroll: it is kept from the page one element out.
+  return div().id(id).flex_none().h(height).on_mouse_down("left", keepPress)
+    .when(Boolean(handle), (el) => el.on_scroll_wheel((e, cx) => { if (canScroll(handle, e.delta.y)) cx.stop_propagation(); }))
+    .child(div().id(`${id}-scroll`).size_full().rounded(6).bg(t.background).overflow_y_scrollbar().when(Boolean(handle), (el) => el.track_scroll(handle))
+      .child(content));
 };
+// gpui-component's code editor scrolls past its last line by half its height, at least 3 lines, and takes the wheel while it can.
+// Twice its rows and 3 lines more leaves it nothing to scroll; clipped to its rows, it stays on them and the box takes the wheel.
+const stillEditor = (state, height, line) => div().h(height).overflow_hidden().child(Editor.new(state).w_full().h(2 * (height + 3 * line)));
 /** Whether a scroll area at `pos` (a ScrollHandle) moves for a wheel of `dy` (positive towards its top). */
 export const canScroll = (pos, dy) => {
   const y = pos.offset().y;
@@ -73,17 +73,16 @@ export function initCode(view) {
 }
 
 /**
- * `text` as read-only code `id`, `column` wide, in `language` (undefined: plain), wrapped, without line numbers. Its editor is
- * made after the draw (syncCode); until then the text plain, the same size. The editor is as tall as its rows, so the box
- * scrolls it, not the editor itself.
+ * `text` as read-only code `id` in `language` (undefined: plain), without line numbers; unwrapped, as GitHub draws it, so each
+ * line is a row and a long one scrolls sideways. Its editor is made after the draw (syncCode); until then the text plain, row for row.
  */
-export function codeView(view, t, id, text, language, column) {
-  const c = view.codeViews, font = settings()?.font_family, want = { text, language, style: codeStyle(t, font), wrap: true }, got = c.made.get(id);
+export function codeView(view, t, id, text, language) {
+  const c = view.codeViews, font = settings()?.font_family, want = { text, language, style: codeStyle(t, font), wrap: false }, got = c.made.get(id);
   c.drawn.set(id, want);
-  const rows = codeRows(text.split("\n"), column), line = ui(CODE_LINE);
-  const box = codeBox(view, t, id).h(Math.min(rows, CODE_ROWS) * line + 2 * CODE_PAD);
-  return sameCode(got, want) ? box.child(div().p(CODE_PAD).child(Editor.new(got.state).w_full().h(rows * line)))
-    : box.p(CODE_PAD).text_size(ui(CODE_TEXT)).font_family(codeFont()).text_color(t.muted).child(text);
+  const lines = text.split("\n"), line = editorLine();
+  return codeBox(view, t, id, Math.min(lines.length, CODE_ROWS) * line + 2 * CODE_PAD, div().p(CODE_PAD).child(sameCode(got, want)
+    ? stillEditor(got.state, lines.length * line, line)
+    : div().flex().flex_col().text_size(ui(CODE_TEXT)).font_family(codeFont()).text_color(t.muted).children(lines.map((l) => div().h(line).whitespace_nowrap().child(l)))));
 }
 
 // A file's header lines in a unified diff, outside its hunks.
@@ -95,17 +94,18 @@ const DIFF_HEAD = /^(\+\+\+|---|diff |index |(new|deleted) file mode |(old|new) 
  * "-- comment" stays removed; outside one `+++` and `---` are headers.
  */
 export function diffRows(text) {
-  let old = 0, now = 0;
+  let old = 0, now = 0, oldAt = 0, newAt = 0;
   return String(text ?? "").replace(/\r?\n$/, "").split(/\r?\n/).map((raw) => {
-    const line = raw.replace(/\t/g, "    "), counts = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
-    if (counts) { old = Number(counts[1] ?? 1); now = Number(counts[2] ?? 1); }
+    const line = raw.replace(/\t/g, "    "), counts = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
+    if (counts) { oldAt = Number(counts[1]); old = Number(counts[2] ?? 1); newAt = Number(counts[3]); now = Number(counts[4] ?? 1); }
     if (counts || /^@@.*@@/.test(line)) return { text: line, kind: "hunk" };
     if (line.startsWith("\\")) return { text: line, kind: "head" };
     const kind = line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "";
     if (old <= 0 && now <= 0) return { text: line, kind: DIFF_HEAD.test(line) ? "head" : kind };
-    if (kind !== "add") old--;
-    if (kind !== "del") now--;
-    return { text: line, kind };
+    const row = { text: line, kind };
+    if (kind !== "add") { old--; row.oldLine = oldAt++; }
+    if (kind !== "del") { now--; row.newLine = newAt++; }
+    return row;
   });
 }
 
@@ -133,7 +133,7 @@ export function diffView(view, t, id, rows) {
   }
   // A scroll box lays a TextView out taller than it draws, leaving a gap and pushing what follows over it: only a diff that
   // needs scrolling gets one, at a fixed height.
-  return rows.length > CODE_ROWS ? codeBox(view, t, id).h(CODE_ROWS * ui(CODE_LINE) + 2 * CODE_PAD).child(block)
+  return rows.length > CODE_ROWS ? codeBox(view, t, id, CODE_ROWS * ui(CODE_LINE) + 2 * CODE_PAD, block)
     : div().id(id).flex_none().rounded(6).bg(t.background).on_mouse_down("left", keepPress).child(block);
 }
 
@@ -152,11 +152,10 @@ export function hunkView(view, t, id, rows, language) {
     const [wash, color, sign] = look[r.kind] ?? [null, t.dim, ""];
     return div().id(`${id}-mark-${i}`).h(line).flex().items_center().justify_center().text_color(color).when(Boolean(wash), (el) => el.bg(wash)).child(sign);
   }));
-  const body = sameCode(got, want) ? Editor.new(got.state).w_full().h(rows.length * line)
+  const body = sameCode(got, want) ? stillEditor(got.state, rows.length * line, line)
     : div().flex().flex_col().text_color(t.muted).children(code.map((l) => div().h(line).whitespace_nowrap().child(l)));
-  return codeBox(view, t, id).h(Math.min(rows.length, CODE_ROWS) * line + 2 * CODE_PAD)
-    .child(div().flex().py(CODE_PAD).text_size(ui(CODE_TEXT)).font_family(codeFont())
-      .child(marks).child(div().flex_1().min_w(0).pr(CODE_PAD).child(body)));
+  return codeBox(view, t, id, Math.min(rows.length, CODE_ROWS) * line + 2 * CODE_PAD, div().flex().py(CODE_PAD).text_size(ui(CODE_TEXT)).font_family(codeFont())
+    .child(marks).child(div().flex_1().min_w(0).pr(CODE_PAD).child(body)));
 }
 
 /** After a page's draw: whether what it drew differs from what's made, which syncCode then settles. */

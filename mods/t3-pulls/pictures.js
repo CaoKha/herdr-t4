@@ -76,12 +76,15 @@ async function download(cache, key, src) {
  * A body's `parts` ({ text }, { code: { text, info } }, { image: { alt, url, src, key, width } } or { table }) as TextView.markdown
  * draws them, its code in code views (code.js; a diff in diff rows, made once per part), a table with pictures as a grid, and its pictures between the text: downloaded,
  * as wide as `column` at most, their shape kept; until then the alt text, quiet; failed or without an address (`src` null), the
- * alt and an Open image link. `open(url, cx)` opens the original in the browser.
+ * alt and an Open image link. `open(url, cx)` opens the original in the browser. `suggested(id, text)` draws a ```suggestion, or
+ * returns null to leave it plain code.
  */
-export function pictureBody(view, t, id, parts, { column, open }) {
+export function pictureBody(view, t, id, parts, { column, open, suggested = null }) {
   return v_flex().id(id).px(6).pt(4).gap(8).children(parts.map((part, i) => {
+    const suggestion = part.code?.info?.trim() === "suggestion" && suggested?.(`${id}-${i}`, part.code.text);
+    if (suggestion) return suggestion;
     if (part.code) return fenceDiff(part.code.info) ? diffView(view, t, `${id}-${i}`, diffRowsOf(part.code, part.code.text))
-      : codeView(view, t, `${id}-${i}`, part.code.text, fenceLanguage(part.code.info), column);
+      : codeView(view, t, `${id}-${i}`, part.code.text, fenceLanguage(part.code.info));
     if (part.table) return pictureTable(view, t, `${id}-table-${i}`, part.table, column, open);
     if (!part.image) return TextView.markdown(`${id}-${i}`, part.text).selectable(true).scrollable(false).text_size(ui(13));
     return picture(view, t, `${id}-image-${i}`, part.image, column, open);

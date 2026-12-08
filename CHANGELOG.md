@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-08
+
+- A pull request's review thread on several lines shows all of them, as GitHub does, instead of the last six, and a suggestion in it shows as GitHub's Suggested change: the lines it's on in red, its own in green.
+- Code in a pull request or issue shows every line: long lines scroll sideways, as on GitHub, instead of wrapping, so the end of a block is no longer cut off.
+- A code block longer than 15 lines scrolls inside its box under the wheel, and the page stays put until the block reaches its end.
+- A review thread keeps its code beside its `+` and `-` marks: the code no longer opens a few lines down or scrolls away from them under the wheel.
+
 ## 2026-12-07
 
 - In Review, properties are coloured like types and tags like numbers, punctuation is the same colour as the code around it, and every colour in the code, plain text in Markdown included, is dimmed by the same amount, so the diff is easier on the eyes.

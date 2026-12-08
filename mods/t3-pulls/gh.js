@@ -52,7 +52,7 @@ const THREAD_COMMENT = "id body bodyHTML url createdAt diffHunk author { login }
 const PARTS = {
   comments: "comments(first: 100, after: $comments) { PAGE nodes { id body bodyHTML url createdAt author { login } } }",
   reviews: "reviews(first: 100, after: $reviews) { PAGE nodes { id body bodyHTML url state submittedAt author { login } } }",
-  threads: `threads: reviewThreads(first: 50, after: $threads) { PAGE nodes { id path line originalLine isResolved isOutdated viewerCanReply viewerCanResolve viewerCanUnresolve
+  threads: `threads: reviewThreads(first: 50, after: $threads) { PAGE nodes { id path line originalLine originalStartLine diffSide startDiffSide isResolved isOutdated viewerCanReply viewerCanResolve viewerCanUnresolve
     comments(first: 100) { PAGE nodes { ${THREAD_COMMENT} } } } }`,
 };
 // PAGE_CAP rounds read 1000 comments, 1000 reviews and 500 threads; past that, or a thread's 1100th reply, `truncated` says so.
