@@ -23,6 +23,7 @@ same(kinds(parts), [["text", "Intro "], ["image", "a", "https://x/1.png", null, 
   ["text", " end\n"], ["code", "md", "![not](https://x/3.png)"], ["text", "kept `![inline](https://x/4.png)` too\n"], ["code", "", '<img src="https://x/5.png">']],
 "Markdown and HTML pictures among the text, fenced code apart; no picture inside code, fenced or inline");
 same(img.splitBody("   \n"), [], "nothing to draw");
+same(img.splitBody("```suggestion\n```"), [{ code: { text: "", info: "suggestion" } }], "an empty suggestion stays: it takes its lines out");
 
 // Fenced code: in a list (its indent off), a longer fence holding a shorter, one fence kind holding the other, unclosed, CRLF.
 same(kinds(img.splitBody("1. Install:\n   ```sh\n   npm i\n     --save\n   ```\n2. Run\n")),

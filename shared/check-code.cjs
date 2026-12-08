@@ -69,6 +69,8 @@ assert.ok(!code.canScroll(at(50), 0), "a sideways wheel stays the page's");
 // A diff is one selectable code block: each washed row's range is its own text in the source, a longer fence past any backticks.
 const view = {};
 code.initCode(view);
+assert.deepEqual(Array.from(code.diffRows("@@ -10,3 +20,3 @@ f\n a\n-b\n+c\n d"), (r) => [r.oldLine ?? null, r.newLine ?? null]),
+  [[null, null], [10, 20], [11, null], [null, 21], [12, 22]], "each row's line on the old side and on the new, where it has one");
 const drows = code.diffRows("@@ -1,2 +1,2 @@\n-old ```x```\n+new\n same\n+");
 const draw = (v, d) => kit.find(code.diffView(v, { ansi1: "R", ansi2: "G", foreground: "F", background: "B" }, "d", d), "d-text");
 let block = draw(view, drows);
@@ -100,22 +102,26 @@ const wheel = (dy) => kit.fire(code.diffView(lview, { background: "B" }, "d", lr
 wheel(10); wheel(-10);
 lview.codeViews.scrolls.set("d", at(0)); wheel(5);
 assert.deepEqual(stopped, [10, -10], "the block keeps the wheel only while it moves");
+// A wheel stopped on the scrolling element never reaches its own scroll, so the box keeps the wheel from the page around it.
+const held = code.diffView(lview, { background: "B" }, "d", lrows), scroller = kit.walk(held).find((n) => "track_scroll" in n.style);
+assert.ok(scroller && scroller !== held && !scroller.handlers.on_scroll_wheel, "the wheel kept around the area that scrolls, not on it");
 const big = load(16 / 13), bigView = {};
 big.initCode(bigView);
 assert.equal(big.diffView(bigView, T, "d", lrows).style.h, 15 * 25 + 16, "rows grow with the text");
 
-// An editor is as tall as its rows, so the box scrolls it; the box is CODE_ROWS of them at most.
+// A code view is unwrapped, a row a line, so no row is guessed or cut; the box is CODE_ROWS of them at most and scrolls the rest.
 const cv = {};
 code.initCode(cv);
-const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\n");
-const plain = code.codeView(cv, {}, "c", lines, undefined, 400);
-assert.equal(plain.style.h, 15 * 20 + 16);
-cv.codeViews.made.set("c", { text: lines, language: undefined, style: code.codeStyle({}, "Mono"), wrap: true, state: {} });
+const lines = Array.from({ length: 30 }, (_, i) => `line ${i} ${"x".repeat(i * 9)}`).join("\n");
+const plain = code.codeView(cv, {}, "c", lines, undefined);
+assert.equal(plain.style.h, 15 * 19 + 16, "15 rows of the editor's line: 12 × 1.618 rounded");
+assert.equal(cv.codeViews.drawn.get("c").wrap, false, "unwrapped: a long line scrolls sideways");
+cv.codeViews.made.set("c", { ...cv.codeViews.drawn.get("c"), state: {} });
 const clipped = (box) => {
   const nodes = kit.walk(box), ed = nodes.find((n) => n.kind === "editor"), clip = nodes.find((n) => n.items.includes(ed));
   return [clip?.style.h, ed?.style.h, Boolean(clip?.style.hasOwnProperty("overflow_hidden"))];
 };
-assert.deepEqual(clipped(code.codeView(cv, {}, "c", lines, undefined, 400)), [30 * 20, 2 * (30 + 3) * 20, true], "the editor clipped to its full rows");
+assert.deepEqual(clipped(code.codeView(cv, {}, "c", lines, undefined)), [30 * 19, 2 * (30 * 19 + 3 * 19), true], "the editor clipped to all its lines");
 // A thread's hunk: its signs taken off into marks, the code unwrapped so each mark stays beside its line, the rows as tall as the
 // Editor's: 1.618 of its zoomed font, rounded.
 const hunk = (z = 1.1, scale = 1) => {
@@ -131,7 +137,7 @@ assert.equal(h.v.codeViews.drawn.get("h").wrap, false);
 assert.deepEqual([0, 1, 2, 3, 4].map((i) => { const m = kit.find(h.box, `h-mark-${i}`); return [kit.strings(m).join(""), m.style.bg ?? null]; }),
   [["", "F0d"], ["", null], ["-", "R1c"], ["+", "G1c"], ["", null]], "a mark and a wash by kind");
 assert.equal(kit.find(h.box, "h-mark-0").style.h, 21 / 1.1, "a row: 12px zoomed to 13.2, × 1.618 rounded to 21");
-assert.equal(hunk(1.1, 16 / 13).box.items[0].items[0].items[0].style.h, 27 / 1.1, "at 15px: 16.5 × 1.618 rounded to 27");
+assert.equal(kit.find(hunk(1.1, 16 / 13).box, "h-mark-0").style.h, 27 / 1.1, "at 15px: 16.5 × 1.618 rounded to 27");
 h.c.drewCode(h.v);
 h.c.syncCode(h.v, { notify() {} }, true);
 const made = h.v.codeViews.made.get("h").state;

@@ -173,20 +173,20 @@ export function section(view, t, key, title, rows, { open, count = null, summary
 // A body's width: the page less the detail's 12 and the body's 6, each side.
 const bodyColumn = (view) => Math.max(48, (view.width ?? 420) - 36);
 /** A body with its pictures and code (pictures.js), as wide as bodyColumn. */
-export const rich = (view, t, id, parts, open) => pictureBody(view, t, id, parts, { column: bodyColumn(view), open });
+export const rich = (view, t, id, parts, open, suggested = null) => pictureBody(view, t, id, parts, { column: bodyColumn(view), open, suggested });
 
 /**
  * One comment: its author, a review's word if one (`word`, `wordColor`), how long ago, a link to it; then its body (`parts`).
- * `open(url, cx)` opens a link.
+ * `open(url, cx)` opens a link; `suggested` draws a ```suggestion (pictureBody).
  */
-export function said(view, t, id, c, { now, parts, open, word = null, wordColor = null }) {
+export function said(view, t, id, c, { now, parts, open, word = null, wordColor = null, suggested = null }) {
   return v_flex().id(id).pt(8).gap(2)
     .child(h_flex().h(ui(24)).px(6).gap(6).items_center().text_size(ui(12))
       .child(div().flex_none().font_medium().child(c.author))
       .when(Boolean(word), (el) => el.child(div().flex_none().text_color(wordColor ?? t.dim).child(word)))
       .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(since(c.at, now)))
       .when(Boolean(c.url), (el) => el.child(control(view, t, `${id}-link`, "link", "Open comment in the browser", (cx) => open(c.url, cx), { size: "micro" }))))
-    .when(parts.length > 0, (el) => el.child(rich(view, t, `${id}-body`, parts, open)));
+    .when(parts.length > 0, (el) => el.child(rich(view, t, `${id}-body`, parts, open, suggested)));
 }
 
 /** A state's `icon`, in the mod's icons, in its `color`: a theme key, else a color of its own. */

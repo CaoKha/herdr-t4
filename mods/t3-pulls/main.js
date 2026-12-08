@@ -12,7 +12,7 @@ import { keycap } from "./palette.js";
 import { listPRs, prDetail, writePR, OPEN_PAGE } from "./gh.js";
 import { discoverRepo, ghProblem, githubParts } from "./github.js";
 import { ownBranchPRs, stackedOn, prState, rollupKind, CHECK_LOOK, checksOf, reviewersOf, REVIEW_LOOK, verdict, tallies, TONE_COLOR, stackOf, matches,
-  fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace, hunkTail, threadShut, checksOpenByDefault, sectionSummary } from "./model.js";
+  fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace, threadRows, suggestionRows, threadShut, checksOpenByDefault, sectionSummary } from "./model.js";
 import { initPictures } from "./pictures.js";
 import { codeFont, diffRowsOf, hunkView, languageOf } from "./code.js";
 import { inlineMenu } from "./inline-menu.js";
@@ -442,8 +442,8 @@ export default class Pulls extends View {
   }
 
   // One comment, a review's word colored by what it says.
-  said(st, t, id, c, now, word = null) {
-    return said(this, t, id, { author: c.author?.login ?? "ghost", at: c.createdAt ?? c.submittedAt, url: c.url }, { now, word,
+  said(st, t, id, c, now, word = null, suggested = null) {
+    return said(this, t, id, { author: c.author?.login ?? "ghost", at: c.createdAt ?? c.submittedAt, url: c.url }, { now, word, suggested,
       wordColor: word === "Approved" ? t.ansi2 : word === "Changes requested" ? t.ansi1 : t.dim,
       parts: c.body?.trim() ? githubParts(c, c.body, c.bodyHTML) : [], open: (url, cx) => browse(st, url, cx) });
   }
@@ -462,13 +462,14 @@ export default class Pulls extends View {
     const block = v_flex().id(id).pt(8).gap(2).child(head);
     if (!open) return block;
     const key = draftKey(subject(st, pr), thread.id), writing = st.writing, hunk = comments[0]?.diffHunk;
+    const rows = hunk ? diffRowsOf(comments[0], hunk) : null, language = languageOf(thread.path.split("/").pop());
+    const suggested = rows && ((sid, text) => { const s = suggestionRows(thread, rows, text); return s && hunkView(this, t, sid, s, language); });
     const flip = (kind, text) => textButton(this, t, `${id}-${kind}`, text, "plain", (cx) => this.write(st, pr, { kind, thread }, cx),
       { disabled: Boolean(writing), reason: BUSY });
     return block
-      // The whole hunk read once, so its @@ counts tell a removed "-- …" from a header; the end drawn.
-      .when(Boolean(hunk), (el) => el.child(hunkView(this, t, `${id}-hunk`, hunkTail(diffRowsOf(comments[0], hunk)),
-        languageOf(thread.path.split("/").pop())).mt(4).mx(6)))
-      .children(comments.map((c) => this.said(st, t, `${id}-${c.id}`, c, now)))
+      // The whole hunk read once, so its @@ counts tell a removed "-- …" from a header; the lines the comment is on drawn.
+      .when(Boolean(rows), (el) => el.child(hunkView(this, t, `${id}-hunk`, threadRows(thread, rows), language).mt(4).mx(6)))
+      .children(comments.map((c) => this.said(st, t, `${id}-${c.id}`, c, now, null, suggested)))
       .child(h_flex().id(`${id}-actions`).pt(4).px(6).gap(GROUP_GAP).items_center()
         .when(!thread.isResolved && thread.viewerCanReply && this.replyTo !== key, (el) => el.child(replyButton(this, t, id, key, writing)))
         .when(!thread.isResolved && thread.viewerCanResolve, (el) => el.child(flip("resolve", "Resolve")))

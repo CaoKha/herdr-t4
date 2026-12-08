@@ -105,7 +105,7 @@ export function splitBody(md) {
     at = c.end;
   }
   if (at < text.length) parts.push({ text: text.slice(at) });
-  return parts.filter((p) => p.image || p.table || (p.code ?? p).text.trim());
+  return parts.filter((p) => p.image || p.table || p.code?.info === "suggestion" || (p.code ?? p).text.trim());
 }
 
 /** `parts` with each picture, a table cell's too, made `f(image)`, in document order: a table's header, then its rows, left to right. */

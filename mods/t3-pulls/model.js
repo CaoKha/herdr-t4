@@ -183,9 +183,23 @@ export const threadPlace = (thread) => {
   return line == null ? thread.path : `${thread.path}:${line}`;
 };
 
-// A comment is about the end of its hunk, which can run to hundreds of lines: its last rows.
+// A hunk (diffRows) runs to the line its comment is on, and can run to hundreds of lines: a comment on one line shows its last rows.
 const HUNK_LINES = 6;
-export const hunkTail = (rows) => rows.slice(-HUNK_LINES);
+/** The rows a thread's comment is on, from its first line to its last, each on its side of the diff; null when the hunk doesn't hold them. */
+const commented = (thread, rows) => {
+  const at = (side, line) => rows.findIndex((r) => (side === "LEFT" ? r.oldLine : r.newLine) === line);
+  const to = at(thread.diffSide, thread.originalLine);
+  const from = thread.originalStartLine == null ? to : at(thread.startDiffSide ?? thread.diffSide, thread.originalStartLine);
+  return from < 0 || to < from ? null : rows.slice(from, to + 1);
+};
+/** What a thread shows of its hunk: the lines a comment on several is on, as GitHub shows them; else the hunk's last rows. */
+export const threadRows = (thread, rows) => (thread.originalStartLine != null && commented(thread, rows)) || rows.slice(-HUNK_LINES);
+/** A ```suggestion `text` as GitHub draws it: the lines it's on taken out, its own put in; null when the hunk doesn't hold them. */
+export function suggestionRows(thread, rows, text) {
+  const on = commented(thread, rows);
+  return on && [...on.filter((r) => r.newLine != null).map((r) => ({ text: `-${r.text.slice(1)}`, kind: "del" })),
+    ...(text ? text.split("\n") : []).map((l) => ({ text: `+${l.replace(/\t/g, "    ")}`, kind: "add" }))];
+}
 
 /** A thread starts shut when it needs nothing now: resolved, or about code that has since changed. */
 export const threadShut = (thread) => Boolean(thread.isResolved || thread.isOutdated);
