@@ -15,6 +15,7 @@ D=${DEMO:-$temporary/herdr-t3-demo} H=$D/home A=$D/app
 case $D in *..*) echo "DEMO can't climb out with .." >&2; exit 1;; "$temporary"/?*) ;; *) echo "DEMO must be under $temporary (it is deleted by down, and pi shortens paths only under its realpath)" >&2; exit 1;; esac
 # down deletes only a folder up made.
 mark=$D/.herdr-t3-demo
+bundle=/Applications/Herdr.app; [ -d "$bundle" ] || bundle=$HOME/Applications/Herdr.app
 
 # Only the demo's variables: an agent's shell exports its own core, app and pi dirs, which would leak in.
 demo() {
@@ -40,7 +41,7 @@ up() {
   ln -s "$(realpath "$(command -v jin.review)")" "$H/.local/bin/jin.review"
   # OpenCode Go's DeepSeek V4.1 Flash, straight to opencode.ai. Its key is the one thing you add yourself (see `up`'s last line).
   # Copies, for /retro: a skill it reads shows on screen by its path.
-  mkdir -p "$H/.agents/skills"; cp -RL "$HOME/.agents/skills/retro" "$HOME/.agents/skills/writing-for-agents" "$H/.agents/skills/"
+  mkdir -p "$H/.agents/skills"; cp -RL "$HOME/.agents/skills/retro" "$HOME/.agents/skills/writing-for-agents" "$H/.agents/skills/" 2>/dev/null || echo "no retro skills: the actions scene can't run /retro" >&2
   jq -n --arg s "$H/.agents/skills" '{defaultProvider: "opencode-go", defaultModel: "deepseek-v4.1-flash", defaultThinkingLevel: "high", hideThinkingBlock: true,
     skills: [$s + "/retro", $s + "/writing-for-agents"], theme: "herdr", packages: [$t]}' --arg t "${PI_HERDR_THEME:-$H/code/pi-stuff/packages/pi-herdr-theme}" > "$H/.pi/agent/settings.json"
   # jin.review's daemon, in English, analyzing with that pi.
@@ -61,7 +62,7 @@ up() {
 # A session of its own, so it outlives the shell that started it.
 app() {
   ours && { echo "the demo window is open" >&2; return; }
-  v=$(defaults read /Applications/Herdr.app/Contents/Info CFBundleShortVersionString)
+  v=$(defaults read "$bundle/Contents/Info" CFBundleShortVersionString)
   jq -n --arg v "$v" '{last_run: $v, presented: [$v]}' > "$A/update-notes.json"
   set -- $(swift - <<'SWIFT'
 import AppKit
@@ -75,7 +76,7 @@ SWIFT
   jq -n --arg d "$1" '{state: "windowed", display: ($d | ascii_downcase), bounds: [15, 50, 1680, 1042]}' > "$A/window.json"
   W=/Applications/OmniWM.app/Contents/MacOS/omniwmctl
   back=$(pgrep -qx OmniWM && "$W" query focused-window --format json | jq -r '.result.payload.window.id // empty' || true)
-  ( cd "$H"; demo python3 -I -c 'import os, sys; os.setsid(); os.execv(sys.argv[1], sys.argv[1:])' /Applications/Herdr.app/Contents/MacOS/Herdr > "$D/app.log" 2>&1 < /dev/null & )
+  ( cd "$H"; demo python3 -I -c 'import os, sys; os.setsid(); os.execv(sys.argv[1], sys.argv[1:])' "$bundle/Contents/MacOS/Herdr" > "$D/app.log" 2>&1 < /dev/null & )
   for _ in 1 2 3 4 5 6 7 8 9 10; do demo herdr-app status >/dev/null 2>&1 && break; sleep 1; done
   # Its own window only: other Herdr windows (yours, another demo's) have another home.
   for p in $(pgrep -f 'MacOS/Herdr$'); do ps eww -o command= -p "$p" | grep -qF "HERDR_APP_HOME=$A " && echo "$p" > "$D/app.pid"; done
