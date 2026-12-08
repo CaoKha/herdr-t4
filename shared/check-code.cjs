@@ -111,8 +111,11 @@ const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\n");
 const plain = code.codeView(cv, {}, "c", lines, undefined, 400);
 assert.equal(plain.style.h, 15 * 20 + 16);
 cv.codeViews.made.set("c", { text: lines, language: undefined, style: code.codeStyle({}, "Mono"), wrap: true, state: {} });
-const ed = kit.walk(code.codeView(cv, {}, "c", lines, undefined, 400)).find((n) => n.kind === "editor");
-assert.equal(ed?.style.h, 30 * 20, "the editor at its full rows");
+const clipped = (box) => {
+  const nodes = kit.walk(box), ed = nodes.find((n) => n.kind === "editor"), clip = nodes.find((n) => n.items.includes(ed));
+  return [clip?.style.h, ed?.style.h, Boolean(clip?.style.hasOwnProperty("overflow_hidden"))];
+};
+assert.deepEqual(clipped(code.codeView(cv, {}, "c", lines, undefined, 400)), [30 * 20, 2 * (30 + 3) * 20, true], "the editor clipped to its full rows");
 // A thread's hunk: its signs taken off into marks, the code unwrapped so each mark stays beside its line, the rows as tall as the
 // Editor's: 1.618 of its zoomed font, rounded.
 const hunk = (z = 1.1, scale = 1) => {
@@ -135,4 +138,10 @@ const made = h.v.codeViews.made.get("h").state;
 assert.equal(made.opts.soft_wrap, false, "made unwrapped");
 assert.deepEqual(kit.plain(made.cursor), { start: 0, end: 0 }, "its cursor at the start, or an unwrapped editor scrolls to its last line");
 assert.ok(kit.walk(h.c.hunkView(h.v, h.t, "h", h.rows, "js")).some((n) => n.kind === "editor"), "drawn in its editor once made");
+assert.deepEqual(clipped(h.c.hunkView(h.v, h.t, "h", h.rows, "js")), [5 * 21 / 1.1, 2 * (5 * 21 / 1.1 + 3 * 21 / 1.1), true], "a hunk's editor clipped to its rows, so it can't scroll under its marks");
+const two = h.c.diffRows("+a\n+b");
+h.c.hunkView(h.v, h.t, "s", two, "js");
+h.c.drewCode(h.v);
+h.c.syncCode(h.v, { notify() {} }, true);
+assert.deepEqual(clipped(h.c.hunkView(h.v, h.t, "s", two, "js")), [2 * 21 / 1.1, 2 * (2 * 21 / 1.1 + 3 * 21 / 1.1), true], "a short hunk too");
 console.log("ok: code: languages by file name and fence, an editor's style and size, diff rows and block, a block's wheel, a hunk's marks");

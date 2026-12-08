@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-08
+
+- A pull request's review thread keeps its code beside its `+` and `-` marks: the code no longer opens a few lines down or scrolls away from them under the wheel. A code block in a description or comment no longer scrolls into blank space past its last line either.
+
 ## 2026-12-07
 
 - In Review, properties are coloured like types and tags like numbers, punctuation is the same colour as the code around it, and every colour in the code, plain text in Markdown included, is dimmed by the same amount, so the diff is easier on the eyes.

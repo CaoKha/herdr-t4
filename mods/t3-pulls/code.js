@@ -61,6 +61,9 @@ const codeBox = (view, t, id) => {
   return div().id(id).flex_none().rounded(6).bg(t.background).overflow_y_scrollbar().on_mouse_down("left", keepPress)
     .when(Boolean(handle), (el) => el.track_scroll(handle).on_scroll_wheel((e, cx) => { if (canScroll(handle, e.delta.y)) cx.stop_propagation(); }));
 };
+// gpui-component's code editor scrolls past its last line by half its height, at least 3 lines, and takes the wheel while it can.
+// Twice its rows and 3 lines more leaves it nothing to scroll; clipped to its rows, it stays on them and the box takes the wheel.
+const stillEditor = (state, height, line) => div().h(height).overflow_hidden().child(Editor.new(state).w_full().h(2 * (height + 3 * line)));
 /** Whether a scroll area at `pos` (a ScrollHandle) moves for a wheel of `dy` (positive towards its top). */
 export const canScroll = (pos, dy) => {
   const y = pos.offset().y;
@@ -82,7 +85,7 @@ export function codeView(view, t, id, text, language, column) {
   c.drawn.set(id, want);
   const rows = codeRows(text.split("\n"), column), line = ui(CODE_LINE);
   const box = codeBox(view, t, id).h(Math.min(rows, CODE_ROWS) * line + 2 * CODE_PAD);
-  return sameCode(got, want) ? box.child(div().p(CODE_PAD).child(Editor.new(got.state).w_full().h(rows * line)))
+  return sameCode(got, want) ? box.child(div().p(CODE_PAD).child(stillEditor(got.state, rows * line, line)))
     : box.p(CODE_PAD).text_size(ui(CODE_TEXT)).font_family(codeFont()).text_color(t.muted).child(text);
 }
 
@@ -152,7 +155,7 @@ export function hunkView(view, t, id, rows, language) {
     const [wash, color, sign] = look[r.kind] ?? [null, t.dim, ""];
     return div().id(`${id}-mark-${i}`).h(line).flex().items_center().justify_center().text_color(color).when(Boolean(wash), (el) => el.bg(wash)).child(sign);
   }));
-  const body = sameCode(got, want) ? Editor.new(got.state).w_full().h(rows.length * line)
+  const body = sameCode(got, want) ? stillEditor(got.state, rows.length * line, line)
     : div().flex().flex_col().text_color(t.muted).children(code.map((l) => div().h(line).whitespace_nowrap().child(l)));
   return codeBox(view, t, id).h(Math.min(rows.length, CODE_ROWS) * line + 2 * CODE_PAD)
     .child(div().flex().py(CODE_PAD).text_size(ui(CODE_TEXT)).font_family(codeFont())
