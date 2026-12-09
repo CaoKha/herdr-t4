@@ -19,7 +19,7 @@ import { KEY, LIVE_MS, closedKey } from "./store.js";
 import { rememberNotice, undoNotice } from "./notice.js";
 import { pinList, pin, unpin, putBack } from "./pins.js";
 import { openMenu } from "./menu.js";
-import { panelState, togglePanel, toggleWide, syncPanel, restorePanel, reviewRepo, layoutNode } from "./panel.js";
+import { panelState, togglePanel, syncPanel, restorePanel, reviewRepo, layoutNode } from "./panel.js";
 import { rememberTerminal } from "./terminal-context.js";
 import { stripAt, stripWheel, stripFades } from "./scroll-strip.js";
 import { button as drawButton, radiusOf, tint as ghostTint, GROUP_GAP, keepPress } from "./button.js";
@@ -126,13 +126,6 @@ export default class Tabs extends View {
         // Any other of the panel's surfaces by its slot's name (`files`, `pulls`, `issues`, a page mod's own).
         else if (panelState().pages.includes(command)) togglePanel(command);
         else if (command === "panel") togglePanel();
-        else if (command === "details") {
-          if (this.navigation.atHome) continue;
-          if (!panelState().wide) { run("t3-actions.details"); continue; }
-          // Maximized, the panel hides the bar that answers, and a hidden copy hears no command: it comes back first.
-          toggleWide();
-          cx.timer.after(50, () => run("t3-actions.details"));
-        }
         // An agent's menu (t3-menu) and an Agents row's pin.
         else if (command.startsWith("unpin:")) this.unpin(command.slice("unpin:".length), cx);
         else if (command.startsWith("pin:")) pin(command.slice("pin:".length));
@@ -259,9 +252,9 @@ export default class Tabs extends View {
       drawButton(t, id, { icon, label, size: "sm", surface: "chrome", hot: this.hot === id })
         .on_hover(glow(this, id)).on_mouse_down("left", keepPress).on_click(action)
         .when(Boolean(glyph), el => el.child(glyph)), radiusOf("sm")), { action: key, below: true });
-    // The work header's end: Lists' terminal + before Details (t3-actions' block), so it never moves Details; after Details the panel's
-    // toggle while no panel head owns it, then the window's buttons. tabs-end-inset keeps the toggle where the open panel's head puts
-    // it (t3-tokens "Rules" P3, R1). At Home neither: its row folds (fitRow); ⌥⌘B still opens the panel there.
+    // The work header's end: Lists' terminal +, then the panel's toggle while no panel head owns it, then the window's buttons.
+    // tabs-end-inset keeps the toggle where the open panel's head puts it (t3-tokens "Rules" P3, R1). At Home neither: its row
+    // folds (fitRow); ⌥⌘B still opens the panel there.
     const windowButtons = () => h_flex().flex_none().ml(8).items_center()
       .child(button("minimize", w.platform === "windows" ? "mods/t3-tabs/icons/win-min.svg" : undefined, "Minimize", () => run("window.minimize"), undefined, w.platform === "windows" ? undefined : "−"))
       .child(button("maximize", w.platform === "windows" ? `mods/t3-tabs/icons/${w.maximized ? "win-restore" : "win-max"}.svg` : undefined, w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), undefined, w.platform === "windows" ? undefined : "□"))
@@ -269,7 +262,7 @@ export default class Tabs extends View {
     if (part === "end") {
       const newTabShown = !this.navigation.atHome;
       return focusRoot(this, h_flex().size_full().items_center().justify_end().bg(t.chrome)
-        .child(h_flex().id("tabs-end").flex_none().items_center().when(newTabShown, el => el.pr(GROUP_GAP)).on_size_change((size) => fitBlock(this, size))
+        .child(h_flex().id("tabs-end").flex_none().items_center().on_size_change((size) => fitBlock(this, size))
           // One size with the panel toggle beside it ("Rules" R2).
           .when(newTabShown, el => el.child(this.newTabMenu(t)))));
     }

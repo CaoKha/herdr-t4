@@ -428,20 +428,6 @@ async function checkCleanupDispatch() {
   assert.equal(f.calls[0]?.[0], "tab.close", "the keys block dispatches the confirmation too");
 }
 
-// The Details key opens it at once. A maximized panel hides the bar that answers, so only then is it un-maximized and waited for.
-async function checkDetailsKey() {
-  const f = fixture();
-  let wide = false;
-  const send = keysBlock(f, { panelState: () => ({ wide, pages: [] }), toggleWide: () => { f.calls.push(["wide"]); } });
-  await send("details");
-  assert.deepEqual([plain(f.calls.splice(0)), f.timers.length], [[["t3-actions.details", {}]], 0], "nothing to wait for: it opens with the press");
-  wide = true;
-  await send("details");
-  assert.deepEqual(plain(f.calls), [["wide"]], "maximized: the work column comes back first");
-  f.timers.pop().fn();
-  assert.deepEqual(plain(f.calls), [["wide"], ["t3-actions.details", {}]]);
-}
-
 async function check() {
   // One observation reads each of Herdr's lists once (a read copies the whole list), and with no agent unread it searches
   // the terminals for none of them.
@@ -1357,11 +1343,11 @@ async function checkPruningAndLinearScans() {
 }
 
 (async () => {
-  const additions = { bookmarks: checkBookmarks, cleanup: checkCleanup, dispatch: checkCleanupDispatch, details: checkDetailsKey, missingFolder: checkNewTabMissingFolder, pruningAndLinear: checkPruningAndLinearScans };
+  const additions = { bookmarks: checkBookmarks, cleanup: checkCleanup, dispatch: checkCleanupDispatch, missingFolder: checkNewTabMissingFolder, pruningAndLinear: checkPruningAndLinearScans };
   if (process.argv[2]) { await additions[process.argv[2]](); return; }
   for (const verify of Object.values(additions)) await verify();
   await check();
   twice = true;
   await check();
-  console.log("ok: navigation, project bookmarks, cleanup and the keys block's Details command; the navigation history checks also tracked twice a frame.");
+  console.log("ok: navigation, project bookmarks, and cleanup; the navigation history checks also tracked twice a frame.");
 })().catch(e => { console.error(e); process.exit(1); });

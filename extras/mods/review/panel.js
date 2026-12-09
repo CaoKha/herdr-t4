@@ -52,8 +52,8 @@ export function windowEndPx(open, space = activeSpaceId()) {
   return open ? 0 : (panelSlots().length && !atHome ? GROUP_GAP + 28 : 0) + (window()?.buttons ? 8 + 3 * 28 : 0);
 }
 
-// The panel shown or put away, the window part sized for it in the same go: the frame that shows the change has Details and
-// the toggle where they end up. t3-tabs' fit() would size it only from that frame's measure, a frame late.
+// The panel shown or put away, the window part sized for it in the same go: the frame that shows the change has the toggle
+// where it ends up. t3-tabs' fit() would size it only from that frame's measure, a frame late.
 function showPanel(open, space) {
   run(open ? "layout.show" : "layout.hide", { id: "panel" });
   sizeWindowEnd(open, space, true);
@@ -76,28 +76,27 @@ function save(want) {
   setShared(KEY.panels, { ...all, [id]: { tabs: was.tabs ?? [], active: was.active ?? null, open: Boolean(was.open), wide: Boolean(was.wide), ...want } });
 }
 
-// A step's result shown: stored, its slot selected, the panel open. Opening the panel puts Details away (T3).
-function showSurfaces(next, keepDetails = false) {
+// A step's result shown: stored, its slot selected, the panel open.
+function showSurfaces(next) {
   save({ tabs: next.tabs, active: next.active, open: true });
   run("layout.select", { stack: "panel-body", child: slot(next.active) });
   showPanel(true);
-  if (!keepDetails) run("t3-actions.dismiss-details", {});
 }
 
 /** A tab picked (its tab, a key): it shows and is revealed again. */
-export function activateSurface(id, keepDetails = false) {
+export function activateSurface(id) {
   const s = panelState();
   if (!s.tabs.some(t => t.id === id)) return false;
-  showSurfaces(surfaceActivate(s, id), keepDetails);
+  showSurfaces(surfaceActivate(s, id));
   return true;
 }
 
 /** "files" or a page surface (any other slot of panel-body) added, or picked if it's there. In Herdr's own layout, its page shown. */
-export function showPage(page, keepDetails = false) {
+export function showPage(page) {
   const s = panelState();
   if (!s.pages.includes(page) || page === "panel-empty") return false;
   if (!s.owns) { run("layout.select", { stack: "panel-body", child: page }); showPanel(true); return true; }
-  showSurfaces(surfaceAdd(s, page, newBorn()), keepDetails);
+  showSurfaces(surfaceAdd(s, page, newBorn()));
   return true;
 }
 
@@ -166,7 +165,6 @@ export function togglePanel(page) {
   else {
     run("layout.select", { stack: "panel-body", child: "panel-empty" });
     showPanel(true);
-    run("t3-actions.dismiss-details", {});
     save({ open: true, wide: false });
   }
 }
@@ -199,10 +197,10 @@ export function reviewRequest(space, root, page, { base = undefined, analyze = f
 }
 
 /** Shows a source space's selected Review range, then sends it to the tab just shown. The caller owns repository validation
- * and any popup it needs to close afterwards (`keepDetails` defers Details' dismissal to the caller). */
-export function openReview({ space, root, page, base = undefined, analyze = false }, keepDetails = false) {
+ * and any popup it needs to close afterwards. */
+export function openReview({ space, root, page, base = undefined, analyze = false }) {
   if (!space || space !== activeSpaceId()) return "stale";
-  if (!showPage("review", keepDetails)) return "unavailable";
+  if (!showPage("review")) return "unavailable";
   reviewRequest(space, root, page, { base, analyze });
   return "opened";
 }

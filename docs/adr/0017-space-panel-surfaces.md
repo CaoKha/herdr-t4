@@ -1,6 +1,6 @@
 # The space panel is made of closable tabs
 
-Supersedes the fixed Files/Review pages of [0011](0011-one-space-panel.md); revises the reading state lifecycle of [0015](0015-panel-pages-stay-independent.md). The directory breadcrumb is revised by [0018](0018-files-follow-t3-surfaces.md) to match T3: a directory tab opens from beside the file. The details popup is in [0019](0019-details-popup.md).
+Supersedes the fixed Files/Review pages of [0011](0011-one-space-panel.md); revises the reading state lifecycle of [0015](0015-panel-pages-stay-independent.md). The directory breadcrumb is revised by [0018](0018-files-follow-t3-surfaces.md) to match T3: a directory tab opens from beside the file.
 
 Following the surface interaction of T3 Code `09a54f01`, each space keeps a tab list, the active tab, open state and maximize state; the width is still one for the whole window.
 

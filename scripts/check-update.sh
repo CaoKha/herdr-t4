@@ -114,7 +114,7 @@ is '[.. | objects | .focus? | objects | .color][0]' "$layout" accent
 review_blocks='[.. | objects | select(.content?.mod? == "pulls-review")]'
 # The ordinary Review bar keeps its count-rendering mode and block props.
 is "$review_blocks" "$layout" "$(printf '%s\n' "$review" | jq -cS '[.]')"
-is '[.. | objects | select(.id? == "tabs-row") | .children[].id] | join(",")' "$layout" tabs,my-review,tabs-end,actions,window-end,tabs-end-inset
+is '[.. | objects | select(.id? == "tabs-row") | .children[].id] | join(",")' "$layout" tabs,my-review,tabs-end,window-end,tabs-end-inset
 is .global.a "$app/keys.json" b
 is '.["layout:herdr-t3"]["cmd-p"]' "$app/keys.json" mod.open:t3-picker
 is '.["layout:herdr-t3"]["cmd-x"]' "$app/keys.json" mine

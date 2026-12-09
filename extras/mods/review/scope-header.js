@@ -1,6 +1,6 @@
 // The Review page's header: the scope button naming what it compares, a commit's short sha with ‹ › through its diff's
 // commits, `head → base` with T3's base picker, and the scope menu with its Commits submenu drawn inside the page (popovers,
-// not popups). What the menu reads, its rows and its picks are review-scope.js's, as Details shares them.
+// not popups). What the menu reads, its rows and its picks are review-scope.js's.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { shared, setShared, spaces } from "herdr";

@@ -40,8 +40,8 @@ export function onStop(view) {
   return null;
 }
 
-// The keyboard onto stop `id`, ringed: Tab's work done by keys in an overlay (Details' arrows), or enter's. Not in render.
-export function focusStop(view, id) {
+// The keyboard onto stop `id`, ringed, for enter. Not in render.
+function focusStop(view, id) {
   view.fs.keyboard = true;
   handleOf(view.fs, id)?.focus();
 }

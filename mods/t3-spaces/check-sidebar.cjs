@@ -1310,19 +1310,19 @@ for (const width of [208, 256]) {
   fire(find(end.render(cx), "tabs-end"), "on_size_change", { width: 34 }, cx);
   fire(find(end.render(cx), "tabs-end"), "on_size_change", { width: 34 }, cx);
   assert.deepEqual(f.calls.splice(0), [["layout.resize", { id: "tabs-end", px: 34 }]], "once per change");
-  // Zoomed 1.1, a 28 button is 30.8 px, which the window snaps to 31: its block is still 28, not 29, so it touches Details ("Rules" P3).
+  // Zoomed 1.1, a 28 button is 30.8 px, which the window snaps to 31: its block is still 28, not 29, so it keeps its place beside the toggle ("Rules" P3).
   const wasSettings = f.scopes.get("t3-tabs").settings;
   f.scopes.get("t3-tabs").settings = () => ({ ...wasSettings(), zoom: 1.1 });
   fire(find(end.render(cx), "tabs-end"), "on_size_change", { width: 31 }, cx);
   assert.deepEqual(f.calls.splice(0), [["layout.resize", { id: "tabs-end", px: 28 }]], "a zoomed width rounds to its own px");
   f.scopes.get("t3-tabs").settings = wasSettings;
-  // What the end draws before Details, and after it the closed panel's toggle then the window's buttons: the tips over its buttons.
+  // What the end draws, and after it the closed panel's toggle then the window's buttons: the tips over its buttons.
   const win = f.load("t3-tabs", { part: "window", block: "window-end" });
   f.scopes.get("t3-tabs").window = () => ({ platform: "windows", buttons: true });
   const keysOf = (view, id) => { const keys = []; const walk = (n) => { if (!n || typeof n !== "object") return; if (n.key?.startsWith?.("tip-") && !n.key.startsWith("tip-over-")) keys.push(n.key); (n.items ?? []).forEach(walk); }; walk(find(view.render(cx), id)); return keys; };
   const endKeys = () => keysOf(end, "tabs-end");
   assert.deepEqual(endKeys(), ["tip-tab-new"]);
-  assert.deepEqual(keysOf(win, "window-end"), ["tip-minimize", "tip-maximize", "tip-close-window"], "the window's buttons stay last, after Details");
+  assert.deepEqual(keysOf(win, "window-end"), ["tip-minimize", "tip-maximize", "tip-close-window"], "the window's buttons stay last");
   // The layout owns the only toggle, even with the Review extension installed (ADR 0017).
   f.slots.panel = { id: "panel", hidden: true, children: [{ id: "panel-body", active: "files", children: [{ id: "files" }] }] };
   const toggleLast = ["tip-panel-toggle", "tip-minimize", "tip-maximize", "tip-close-window"];

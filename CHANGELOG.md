@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-09
+
+- Details is gone: the tab bar has no square-menu button and `cmd-shift-b` (`ctrl-alt-shift-b` on Linux) opens nothing, so the tab bar ends with `+` and the panel toggle, 4 apart. Open in stays in Files' header and Review's ranges in Review's own toolbar. Actions went with it, so this layout has none; the ones you saved are kept. After an update, `cmd-shift-b` is listed as a key kept in your `keys.json`: delete it there to free the key.
+
 ## 2026-12-08
 
 - A pull request's review thread on several lines shows all of them, as GitHub does, instead of the last six, and a suggestion in it shows as GitHub's Suggested change: the lines it's on in red, its own in green.

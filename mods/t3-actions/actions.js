@@ -1,24 +1,23 @@
-// Actions, as T3 Code's run button: the bar's control "▶ Dev | ▾" and Details' Actions row, their menus, and running one.
+// Actions, as T3 Code's run button: the bar's control "▶ Dev | ▾", its menu, and running one.
 // The editor and the confirm dialog are main.js's.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { theme, run, openOverlay, closeOverlay, props, shared, setShared, home, focused, panes, spaces } from "herdr";
 import { tip, glow } from "./tip.js";
 import { nameText, measuredTooltip } from "./measured-text.js";
-import { stopsInit, stop, focusRoot, onStop } from "./focus.js";
+import { stopsInit, stop, focusRoot, onStop, within } from "./focus.js";
 import { menuKeys, scrollList, litProp, propsLit } from "./list.js";
 import { MENU_ROW, MENU_W, menuRow } from "./menu-row.js";
-import { KEY } from "./store.js";
-import { button, radiusOf, split, cardRow, tint, keepPress } from "./button.js";
+import { KEY, closedKey } from "./store.js";
+import { button, radiusOf, split, tint, keepPress } from "./button.js";
 import { opener, popupOpen, hang } from "./trigger.js";
-import { closeChain, hasOpen } from "./popup-menu.js";
-import { sourceOkay, openLayer, rowMenu, focusSource, splitHot, dismissDetails, openedDetails, CHEVRON, MENU_CLOSED } from "./details-popup.js";
 import { ui } from "./layout-settings.js";
 
 export const MOD = "t3-actions";
 export const ICONS = ["play", "test", "lint", "configure", "build", "debug"];
 export const icon = (name) => svg(`mods/${MOD}/icons/action-${ICONS.includes(name) ? name : "play"}.svg`);
 
+export const MENU_CLOSED = closedKey(MOD, "menu");
 export const lit = (view, id, color = theme().dim) => (view.hot === id ? theme().foreground : color);
 
 // { list: [{ id, name, command, icon, place, cwd }], last: id }
@@ -29,29 +28,23 @@ const primary = ({ list, last }) => list.find(a => a.id === last) ?? list[0];
 const MENU_MAX = 420;
 const menuRest = () => 8 + ui(MENU_ROW);
 const actionsHeight = (count) => Math.min(MENU_MAX, menuRest() + count * ui(MENU_ROW));
-export const editor = (id) => { const p = props() ?? {}; return openOverlay({ mod: MOD, kind: "dialog", frame: "none", width: 512, props: { actions: "edit", id, source: p.source, details: p.actions === "details" ? p.overlay : p.details } }); };
+export const editor = (id) => openOverlay({ mod: MOD, kind: "dialog", frame: "none", width: 512, props: { actions: "edit", id } });
+// The half of the split under the pointer or the keyboard (T3's group-focus-within), for split()'s `hot`.
+const splitHot = (view, main, more) => view.hot === main || within(view, [main]) ? "main" : view.hot === more || within(view, [more]) ? "more" : null;
 
 // Hung 4 under the control, right edges together (its outline 1 past ▾, and 1 under it), as T3's (align end) and the layout's
 // other menus from a right-side button: `b` is ▾'s bounds from the press or the demo's synthetic bounds.
 export function openBarMenu(b) {
   return openOverlay({ mod: MOD, kind: "popup", ...hang(b, MENU_W, { gap: 5, nudge: 1 }), width: MENU_W,
-    height: actionsHeight(state().list.length), props: { actions: "menu", source: props()?.source, details: null, ...litProp(!b) } });
+    height: actionsHeight(state().list.length), props: { actions: "menu", ...litProp(!b) } });
 }
 
 function runAction(a) {
-  const p = props(), source = p?.source;
-  if (!sourceOkay(source)) { closeChain(); return; }
-  focusSource(source);
   setShared(KEY.actions, { ...state(), last: a.id });
   // A mod pane (a review beside its agent) has no folder: use a terminal's in the same tab, else the space's.
   const f = focused();
   const folder = a.cwd?.startsWith("~") ? home() + a.cwd.slice(1)
-    : a.cwd || source?.folder || f?.cwd || panes().find(p => p.tab === f?.tab && p.cwd)?.cwd || spaces().find(s => s.active)?.folder;
-  // A tab action switches the active tab, so close Details beforehand to avoid its source watch firing a false warning.
-  if (source && (a.place ?? "tab") === "tab") {
-    if (p?.actions === "details" && (!p.overlay || openedDetails() === p.overlay)) dismissDetails();
-    else closeChain();
-  }
+    : a.cwd || f?.cwd || panes().find(p => p.tab === f?.tab && p.cwd)?.cwd || spaces().find(s => s.active)?.folder;
   // shortcut: sh -c skips your shell's aliases and functions and needs sh (not plain Windows); `zsh -ic` in the command gets them.
   run("terminal.open", { argv: ["sh", "-c", a.command], name: a.name, place: a.place ?? "tab", ...(folder ? { folder } : {}) });
 }
@@ -69,7 +62,7 @@ export function barControl(view, t) {
     // The dialog covers it, before the pointer can report leaving it.
     .role("button").accessibility_label("Add action").on_click((_e, cx) => { view.hot = null; editor(null); cx.notify(); })
     .child(svg("mods/t3-actions/icons/plus.svg").size(14)).when(!compact, el => el.child("Add action")), 8), { shown: !compact, below: true });
-  return split(t, { id: "actions", mainId: "action-run", moreId: "action-more", chevron: "mods/t3-actions/icons/chevron-down.svg", size: "xs", surface: "chrome",
+  return split(t, { id: "actions", mainId: "action-run", moreId: "action-more", chevron: "mods/t3-actions/icons/chevron-down.svg", surface: "chrome",
     wide: !compact, hot: splitHot(view, "action-run", "action-more"), on: menuOn, label: `Run ${main.name}`, moreLabel: "Actions" },
     run => measuredTooltip(view, t, "action-run", `Run ${main.name}`, stop(view, t, "action-run", run.text_color(lit(view, "action-run")).on_hover(glow(view, "action-run"))
       .on_click(() => runAction(main))
@@ -77,19 +70,6 @@ export function barControl(view, t) {
     more => stop(view, t, "action-more", opener(view, { id: "action-more", closed: MENU_CLOSED, onOpen: openBarMenu })(
       more.on_hover(glow(view, "action-more"))), 8))
     .text_size(ui(12)).text_color(t.dim).on_mouse_down("left", keepPress);
-}
-
-/** Details' Actions row: a split, ▶ the action and ⌄ its menu, hung under the row. */
-export function detailsControl(view, t) {
-  const s = state(), main = primary(s), menuOn = hasOpen(props().overlay, "menu");
-  if (!main) return stop(view, t, "action-add", cardRow(t, "action-add").w_full().role("button").accessibility_label("Add action").cursor_pointer()
-    .on_click(() => editor(null)).child(svg("mods/t3-actions/icons/plus.svg").size(16).flex_none().text_color(t.dim)).child("Add action"), 8);
-  return split(t, { id: "details-actions-row", mainId: "action-run", moreId: "action-more", chevron: CHEVRON, size: "row",
-    hot: splitHot(view, "action-run", "action-more"), on: menuOn, label: `Run ${main.name}`, moreLabel: "Actions" },
-    // Its whole name in a tooltip only when it's cut (measured-text.js), on the half, whose hover it is.
-    run => measuredTooltip(view, t, "action-run", main.name, stop(view, t, "action-run", run.on_hover(glow(view, "action-run")).on_click(() => runAction(main))
-      .child(icon(main.icon).size(16).flex_none().text_color(t.dim)).child(nameText(view, "action-run", main.name, { size: 13, weight: "medium" }).flex_1().whitespace_nowrap()), 8), { below: true }),
-    more => stop(view, t, "action-more", rowMenu(view, "action-more", actionsHeight(s.list.length), (place, keys) => openLayer("menu", place, {}, keys))(more.on_hover(glow(view, "action-more"))), 8));
 }
 
 // The menu takes the keyboard, as the shipped menu does. As T3's, nothing is lit until a key or the pointer gets there.
@@ -100,7 +80,7 @@ export function initMenu(view, cx) {
   stopsInit(view, cx, "modal");
 }
 
-/** The Actions menu, from the bar's ⌄ or Details' row, as T3's ProjectScriptsControl: its actions, each with its Edit, shown only
+/** The Actions menu, from the bar's ⌄, as T3's ProjectScriptsControl: its actions, each with its Edit, shown only
  *  while its row is lit or Edit has the keyboard, then Add action, no rule between. */
 export function actionsMenu(view) {
   const t = theme(), { list } = state(), done = () => closeOverlay(props().overlay);

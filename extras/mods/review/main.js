@@ -13,7 +13,7 @@ import { PANE, LU, popupClosed } from "./review-menu.js";
 import { subOpened } from "./submenu.js";
 import { colors, loadReview, loadRows, pollReview, applyReview, analyzeReview, toggleFull, recolorFulls } from "./review-load.js";
 import { loadSettings, models, submitModel, pageRows, locale, settingsPanel, settingsSub, openPage } from "./settings.js";
-import { scopeOf, diffCommits, scopeList, pickListed, openScope, chosenBase, changesPage, releaseScope } from "./review-scope.js";
+import { diffCommits, scopeList, pickListed, openScope, chosenBase, changesPage, releaseScope } from "./review-scope.js";
 import { openLit } from "./list.js";
 import { openScopePage, scopeMenu, scopeSub, baseList, openBase, pickBase, baseMenu } from "./scope-header.js";
 import { fileTree, navHead, openTo, showGroup } from "./files.js";
@@ -294,9 +294,8 @@ export default class ReviewPanel extends View {
   }
 
   // What this space's review shows: for the Review bar to light its count, and to show it again after a restart.
-  // `label`: its scope button's words (a commit's subject once read), so Details names the same range.
-  // `born`: the tab it was shown in (panel.js), so a closed tab's range isn't taken for a new one's, here or in Details.
-  publish() { if (this.page) this.keep(REVIEW_SHOWN, { root: this.root, page: this.page, base: this.base, label: scopeOf(this).label, ...(this.surfaceBorn != null && { born: this.surfaceBorn }) }); }
+  // `born`: the tab it was shown in (panel.js), so a closed tab's range isn't taken for a new one's.
+  publish() { if (this.page) this.keep(REVIEW_SHOWN, { root: this.root, page: this.page, base: this.base, ...(this.surfaceBorn != null && { born: this.surfaceBorn }) }); }
 
   diffCommits() { return diffCommits(this); }
 

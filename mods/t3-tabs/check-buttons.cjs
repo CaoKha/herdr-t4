@@ -79,22 +79,19 @@ panelOpen = false;
   assert.deepEqual(drawn({ part: "window" }), { layout: 0, panel: 1, home: 1 }, "the panel's toggle and the window's buttons");
 }
 
-// On a Mac only the closed panel's toggle, then the layout's 12, follow Details: the tab bar's + never pushes it ("Rules" R1).
+// On a Mac the tab bar's +, then the closed panel's toggle 4 on, then the layout's 12 ("Rules" P3, R1).
 {
   const row = JSON.parse(fs.readFileSync(path.join(__dirname, "../../layouts/herdr-t3.json"), "utf8"));
   const walk = n => n?.id === "tabs-row" ? n : (n?.children ?? []).map(walk).find(Boolean);
-  const blocks = walk(row).children, at = blocks.findIndex(b => b.id === "actions");
   const drawn = ["tab-new", "panel-toggle", "minimize", "maximize", "close-window"];
   const wasWindow = env.window;
   for (const open of [false, true]) {
     env.window = () => ({ platform: "macos", buttons: false }); panelOpen = open;
-    const view = load(__dirname), ids = list => list.flatMap(b => b.content ? (part = b.content.props, drawn.filter(id => find(view.render(), id))) : []);
-    const before = ids(blocks.slice(0, at)), after = ids(blocks.slice(at + 1)), state = `panel ${open ? "open" : "closed"}`;
-    assert.deepEqual(after, open ? [] : ["panel-toggle"], `only the closed panel's toggle follows Details (${state})`);
-    // 4 from Details to the closed panel's toggle, and from the + to Details (P3).
+    const view = load(__dirname), state = `panel ${open ? "open" : "closed"}`;
+    const ids = walk(row).children.flatMap(b => b.content ? (part = b.content.props, drawn.filter(id => find(view.render(), id))) : []);
+    assert.deepEqual(ids, open ? ["tab-new"] : ["tab-new", "panel-toggle"], `the +, then the closed panel's toggle (${state})`);
     const lead = (part = { part: "window" }, find(view.render(), "window-end").style.pl ?? 0), trail = (part = { part: "end" }, find(view.render(), "tabs-end").style.pr ?? 0);
-    assert.deepEqual([lead, trail], [open ? 0 : 4, 4], `4 beside Details (${state})`);
-    assert.deepEqual(before, ["tab-new"], `the + comes before Details (${state})`);
+    assert.deepEqual([lead, trail], [open ? 0 : 4, 0], `4 between the + and the toggle (${state})`);
   }
   env.window = wasWindow; panelOpen = false; part = { part: "window" };
 }
@@ -107,7 +104,7 @@ panelOpen = false;
   assert.equal(closed, 12, "the closed panel's toggle, 12 from the window edge");
   assert.equal(node(root, "panel-head").size.px, node(root, "tabs-row").size.px, "the panel head and the tab bar share a centre line");
 }
-// panel.js sizes the window part as it shows or hides the panel (so that frame has Details where it ends up): the width it
+// panel.js sizes the window part as it shows or hides the panel (so that frame has the toggle where it ends up): the width it
 // gives is the width this part draws, each platform, panel open or closed.
 {
   const scope = vm.createContext({ layout: () => ({ id: "root", children: [{ id: "panel-body", children: [{ id: "files" }] }] }), window: () => env.window(), GROUP_GAP: 4,

@@ -1,7 +1,6 @@
 {
   "layout:herdr-t3": {
     "cmd-b": "t3-tabs.toggle-sidebar",
-    "cmd-shift-b": "t3-tabs.details",
     "cmd-shift-e": "t3-tabs.files",
     "cmd-shift-g": "t3-tabs.review",
     "cmd-shift-u": "t3-tabs.pulls",

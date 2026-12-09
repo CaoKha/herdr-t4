@@ -27,7 +27,7 @@ What the [RECIPE](../../../RECIPE.md) leaves out of the sidebar's frame: exact g
 
 ## Usage limits
 
-From T3 `chat/ThreadDetailsUsage.tsx` (its rows) in a card as [Details](details.md#card)': 280 wide, 1px `border`, radius 16, `popover`, no shadow.
+From T3 `chat/ThreadDetailsUsage.tsx` (its rows) in a card as T3's thread details: 280 wide, 1px `border`, radius 16, `popover`, no shadow.
 
 - A native popup with no frame, 4 above the button, left edges together. A popup can't grow upward, so it is as tall as the fullest card (Claude Code and Codex of two windows, Pi of a plan name and three) and the card sits at its bottom.
 - A section per signed-in program, 8 above and below, a 1px `border` between: a 24 heading (Herdr's program icon at 14, the name in 12 medium `dim`), then each window, 10 in: label (56, `dim`), T3's 3px bar (groove `dim` at 25%, fill the share left, at least 6, `foreground` at 80%), `N% left` (60, right-aligned, medium), and below the bar `Resets in 3d 8h` (T3's `formatDuration`) in `dim`, blank once the reset has passed.

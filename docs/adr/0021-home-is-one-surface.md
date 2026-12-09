@@ -14,7 +14,7 @@ Costs:
 - This key exists once for the whole machine, only the wallpaper instance the top row reads can write it, and a split Home doesn't draw the top row's slice.
 - The two pieces of the picture are drawn by two mods, so where GPUI rounds differently the seam can be off by 1px; the composition can differ by about 8px from the framed one.
 - Dragging or zooming the composition writes once per frame, and `setShared` makes every mod redraw.
-- Herdr closes mods in branches not showing. In full-surface Home, the rest of the tab bar, Actions and the pane bar in `work-away` aren't loaded, so their commands don't work in Home; on leaving Home they init again, and measured widths are measured from scratch ([tab-bar](../internals/specs/tab-bar.md)).
+- Herdr closes mods in branches not showing. In full-surface Home, the rest of the tab bar and the pane bar in `work-away` aren't loaded, so their commands don't work in Home; on leaving Home they init again, and measured widths are measured from scratch ([tab-bar](../internals/specs/tab-bar.md)).
 - The branch switch and the top row's slice of the picture are both one frame late: both are written during rendering, and the layout and other mods catch up only on the next frame; the demo's background window only produces frames when capturing, so two captures in a row are needed.
 - On Windows and Linux `home-row` draws its own window buttons; the demo runs only on macOS, so this is unverified.
 

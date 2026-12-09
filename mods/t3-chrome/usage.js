@@ -9,7 +9,7 @@ import { alpha } from "./color.js";
 import { ui, zoom } from "./layout-settings.js";
 
 export const USAGE_CLOSED = closedKey("t3-chrome", "usage");
-// The Details card's width (docs/internals/specs/details.md), as T3 shows these rows in its thread details.
+// T3's thread details card width (threadDetailsPanelStyles), where T3 shows these rows.
 const CARD_W = 280;
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const PROGRAMS = [

@@ -24,7 +24,7 @@ function load(installed, previous) {
   const count = calls.length;
   assert.deepEqual(Array.from(vm.runInContext("knownTargets()", context)), ["Finder", ...expected], "persistent views can read completed metadata without a new native task or probe");
   await context.installedTargets();
-  assert.equal(calls.length, count, "Files and Details reuse one asynchronous discovery per run");
+  assert.equal(calls.length, count, "every Open in reuses one asynchronous discovery per run");
   const path = '/tmp/a "quoted"; $(no-command)\nfile';
   assert.equal(await context.openTarget("VSCodium", path), "VSCodium");
   assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ["open", ["-a", "VSCodium", "--", path]], "launch uses literal argv, never a shell");
