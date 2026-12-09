@@ -1,6 +1,6 @@
 # Tab bar
 
-Geometry, constants and edge rules of the 40px tab row (`t3-tabs`, plus the `actions` and `window-end` blocks), tab navigation and close safety. The [RECIPE](../../../RECIPE.md) says what the bar shows; shared sizes are in [t3-tokens](../t3-tokens.md).
+Geometry, constants and edge rules of the 40px tab row (`t3-tabs`, plus the `tabs-end` and `window-end` blocks), tab navigation and close safety. The [RECIPE](../../../RECIPE.md) says what the bar shows; shared sizes are in [t3-tokens](../t3-tokens.md).
 
 ## Tabs
 
@@ -42,14 +42,14 @@ Geometry, constants and edge rules of the 40px tab row (`t3-tabs`, plus the `act
 
 ## Top-right group
 
-Shaped as T3 `chat/PanelLayoutControls.tsx`: 28×28 ghost `sm` buttons, 16px `square-menu` and `panel-right`, 4 apart (t3-tokens P3, T3's `gap-1`).
+Shaped as T3 `chat/PanelLayoutControls.tsx`: 28×28 ghost `sm` buttons, 16px `plus` and `panel-right`, 4 apart (t3-tokens P3, T3's `gap-1`).
 
 - `+` is a trigger (t3-tokens P6) opening `t3-menu`'s `new-tab` popup under it, 220 wide, end-aligned: Terminal, a rule, then the agents Herdr's `knownAgents` reports installed on the space's machine. What each machine last answered is kept for the run (`known-agents.js`, the JS context the mods share) so the popup opens at its height; t3-tabs asks this machine at start and the menu asks again on each open. Before any answer it says it's checking. Its key stays `t3-tabs.new`, a terminal at once.
-- Order: `+` (`tabs-end`), Details (the `actions` block), then the closed panel's `panel-right` (`window-end`, the `window` part of `t3-tabs`). `+` sits before Details and never moves it; the panel toggle always holds the corner, except at Home, which has neither. Each side carries its 4: `tabs-end` ends with it while `+` shows, `window-end` starts with it while the toggle shows (`panel.js` `windowEndPx` counts it), so the toggle ends 12 from the window edge open or closed and `titlebar.js` `detailsAnchor` computes Details' right edge from `windowEndPx` and the inset, never from a measure a frame behind; only the open panel's width is measured. Windows/Linux window buttons come last, 8 apart from the group.
-- The group's right edge comes from the layout's `tabs-end-inset` (12, owned by no mod), aligned with the pane header's last control (t3-tokens R1). On a Mac with the panel closed, the toggle is 12 from the window edge and Details 44; with the panel open, Details is 12 from the work column's edge, and the panel and window buttons move to the panel head, onto the same screen points: the panel head's padding puts its last button 12 from the window edge too (`check-buttons.cjs` and t3-chrome's `check-surfaces.cjs` hold both at 12).
-- The three blocks size themselves with `layout.resize`; leftovers under half a pixel after zoom aren't rounded up, or adjacent blocks gain a 1px gap.
-- That resize follows a frame's measure, so it lands a frame late. Whatever shows or hides the panel (`panel.js` `showPanel`) resizes `window-end` in the same go to what it will draw (`windowEndPx`), so the frame that shows the change already has Details where it ends up. `check-buttons.cjs` holds `windowEndPx` to the drawn width; `check-panel.cjs` checks every open and close sizes it.
-- On the 40px bar they take the `chrome` surface's fills (t3-tokens "Buttons"), as the brand bar and panel head do. Details is a `trigger()`; tooltips sit below.
+- Order: `+` (`tabs-end`), then the closed panel's `panel-right` (`window-end`, the `window` part of `t3-tabs`). The panel toggle holds the corner while the panel is closed, `+` while it's open; Home has neither. The 4 between them is `window-end`'s, drawn while the toggle shows (`panel.js` `windowEndPx` counts it), so the corner button ends 12 from the edge either way. Windows/Linux window buttons come last, 8 apart from the group.
+- The group's right edge comes from the layout's `tabs-end-inset` (12, owned by no mod), aligned with the pane header's last control (t3-tokens R1). On a Mac with the panel closed, the toggle is 12 from the window edge and `+` 44; with the panel open, `+` is 12 from the work column's edge, and the panel and window buttons move to the panel head, onto the same screen points: the panel head's padding puts its last button 12 from the window edge too (`check-buttons.cjs` and t3-chrome's `check-surfaces.cjs` hold both at 12).
+- The two blocks size themselves with `layout.resize`; leftovers under half a pixel after zoom aren't rounded up, or adjacent blocks gain a 1px gap.
+- That resize follows a frame's measure, so it lands a frame late. Whatever shows or hides the panel (`panel.js` `showPanel`) resizes `window-end` in the same go to what it will draw (`windowEndPx`), so the frame that shows the change already has the toggle where it ends up. `check-buttons.cjs` holds `windowEndPx` to the drawn width; `check-panel.cjs` checks every open and close sizes it.
+- On the 40px bar they take the `chrome` surface's fills (t3-tokens "Buttons"), as the brand bar and panel head do. Tooltips sit below.
 
 ## Tab interactions
 
@@ -69,7 +69,7 @@ Shaped as T3 `chat/PanelLayoutControls.tsx`: 28×28 ghost `sm` buttons, 16px `sq
   | Home, Terminal or split | `work-away` | `home-main` (no pane header) | 8; 40 with a hidden sidebar or window buttons |
   | Elsewhere | `work-away` | `main` | 40 |
 
-   Herdr closes the mods in the branch not shown and starts them again when it shows: at a whole Home the bar's other parts (`tabs`, `tabs-end`, `window-end`, `bar-measure`), Actions and the pane bar are closed, so their commands answer "need the mod loaded" there, and leaving Home starts them with their measures empty. `bar-measure`'s `close()` writes `compact` false; Actions, its only reader, is closed with it and reads it again once `bar-measure` has measured.
+   Herdr closes the mods in the branch not shown and starts them again when it shows: at a whole Home the bar's other parts (`tabs`, `tabs-end`, `window-end`, `bar-measure`) and the pane bar are closed, so their commands answer "need the mod loaded" there, and leaving Home starts them with their measures empty. `bar-measure`'s `close()` writes `compact` false; a Review bar, its reader, reads it again once `bar-measure` has measured.
 
    Spaces clicks and keys, Go to, agent jumps and new tabs in an existing space share this arrival step. The first frame with the destination's content uses that frame and its [saved panel](space-panel.md#column). Hiding or showing the sidebar is the same step: `t3-tabs.toggle-sidebar` (`cmd-b` and both sidebar buttons) sends the row's height with `layout.toggle`, since a render after the toggle lands a frame late. Herdr's own `layout.toggle:sidebar` still works, a frame late.
 
@@ -92,7 +92,7 @@ Shaped as T3 `chat/PanelLayoutControls.tsx`: 28×28 ghost `sm` buttons, 16px `sq
 
 The floating `tabs-keys` copy handles these even with the sidebar hidden or the panel maximized; the keyed ones are in the RECIPE's key table.
 
-- `t3-tabs.{panel,review,files,pulls,issues,home,settings,new,next,prev,undo,details,cleanup,toggle-sidebar}`, `t3-tabs.new:<space>`
+- `t3-tabs.{panel,review,files,pulls,issues,home,settings,new,next,prev,undo,cleanup,toggle-sidebar}`, `t3-tabs.new:<space>`
 - `t3-tabs.close-tab:<id>`, `t3-tabs.close-pane:<id>`, `t3-tabs.cleanup-now:<serial>`
 - `t3-tabs.pin:<address>`, `unpin:<address>` (Unpin offers Undo).
 - `t3-tabs.space:<n>`, `space-next`, `space-prev`, `tab:<n>`, `tab-next`, `tab-prev`

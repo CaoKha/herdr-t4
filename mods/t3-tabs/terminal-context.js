@@ -19,7 +19,7 @@ export function terminalFor(space = spaces().find(s => s.active)?.id, tab = spac
 
 /**
  * The folder a tab works in, as T3's diff panel follows its thread's: its last focused terminal's cwd as it is now, else
- * another of its terminals', else the space's folder. Review reads the repository there; Details names it.
+ * another of its terminals', else the space's folder. Review reads the repository there.
  */
 export function workFolder(space = spaces().find(s => s.active)?.id, tab = spaces().find(s => s.id === space)?.tabs.find(t => t.active)?.id, all = panes()) {
   const was = terminalFor(space, tab, all);

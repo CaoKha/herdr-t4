@@ -747,7 +747,7 @@ export default class Files extends View {
   }
 
   // T3's OpenInPicker in its header, outlined: the app's icon opens the file or folder there; ⌄ picks the app (menus.js,
-  // open-in.js's list, Details' too), its menu's right edge with the pair's.
+  // open-in.js's list), its menu's right edge with the pair's.
   openControl(st, t) {
     const names = knownTargets() ?? this.targets, target = names.includes(shared(KEY.openTarget)) ? shared(KEY.openTarget) : "Finder", available = !st.on && window()?.platform === "macos";
     const id = "t3-files-open-in", moreId = "t3-files-open-more";
@@ -755,7 +755,7 @@ export default class Files extends View {
     const hot = this.hot === id || within(this, [id]) ? "main" : this.hot === moreId || within(this, [moreId]) ? "more" : null;
     // The keyboard walks only an enabled half.
     const kept = (key, el) => available ? stop(this, t, key, el, 8) : el;
-    return split(t, { id: "t3-files-open-group", mainId: id, moreId, chevron: `${MOD}/icons/chevron-down.svg`, size: "xs", surface: "chrome", hot, on: popupOpen(this, moreId, MENU_CLOSED), disabled: !available, label: `Open in ${target}`, moreLabel: "Choose application" },
+    return split(t, { id: "t3-files-open-group", mainId: id, moreId, chevron: `${MOD}/icons/chevron-down.svg`, surface: "chrome", hot, on: popupOpen(this, moreId, MENU_CLOSED), disabled: !available, label: `Open in ${target}`, moreLabel: "Choose application" },
       main => tip(this, t, id, available ? `Open in ${target}` : "Local applications cannot open a remote file", kept(id, main.child(this.targetIcon(target, t, 14)).on_hover(hover(id))
         .when(available, el => el.on_mouse_down("left", keepPress).on_click((_e, cx) => { cx.stop_propagation(); launch(this.source(st), st.file ?? st.folder, target, rootOkay); })))),
       more => kept(moreId, more.on_hover(hover(moreId)).when(available, opener(this, { id: moreId, closed: MENU_CLOSED, onOpen: (b, cx) => {

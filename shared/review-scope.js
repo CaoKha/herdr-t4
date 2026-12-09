@@ -1,6 +1,6 @@
-// What the review compares, as T3's DiffPanel header names it, and the scope menu the Review page's header and Details' Quick
-// Review both open. A view drawing the menu supplies `pick(page, { analyze, base, stays }, cx)`, asking for that range its own
-// way (panel.js reviewRequest), and `openCommits(cx, lit)`, opening Commits where that view puts it.
+// What the review compares, as T3's DiffPanel header names it, and the scope menu the Review page's header opens. A view
+// drawing the menu supplies `pick(page, { analyze, base, stays }, cx)`, asking for that range its own way (panel.js
+// reviewRequest), and `openCommits(cx, lit)`, opening Commits where that view puts it.
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { shared } from "herdr";
@@ -57,7 +57,7 @@ export function releaseScope(view) {
 }
 
 // The last read of each repository against each base, for this mod's run only (docs/internals/storage.md): a menu opened anew
-// (Details' is a new popup each time) draws it at once while it reads afresh. shortcut: never evicted, a few small reads per
+// draws it at once while it reads afresh. shortcut: never evicted, a few small reads per
 // repository and base visited; bound it if a run visits hundreds.
 const scopeCache = new Map();
 
@@ -83,7 +83,7 @@ export function readScope(view, cx) {
     const read = { scopeGit: r, picks, refs, scopeRoot: root, scopeBase: base };
     if (r) scopeCache.set(key, read);
     Object.assign(view, read, { scopeRead: null, scopeCached: false, scopeSlow: false });
-    // A pick made on the last read goes now, if the fresh one still offers that row (docs/internals/specs/details.md).
+    // A pick made on the last read goes now, if the fresh one still offers that row (docs/internals/specs/review.md).
     const waiting = view.scopeWaiting && scopeRows(view).find(row => row.id === view.scopeWaiting);
     view.scopeWaiting = null;
     if (waiting) pickScopeRow(view, waiting, cx);

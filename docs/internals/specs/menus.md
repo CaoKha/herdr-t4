@@ -28,19 +28,18 @@ Context menus (`t3-menu`, opened through `shared/menu.js`), submenus (`shared/su
 ### Not done
 
 - Agents group headers: they only fold.
-- Actions' `▶`: T3's has none either; editing goes through the `⌄` menu's gear.
 - The tab bar's empty space, Home, the brand bar, footer buttons, lists inside popups.
 - A Copy submenu (T3's Path / Branch / Thread ID), multi-select menus.
 
 ## Submenus
 
-T3's `MenuSub`. Used by Files' Open with, Details' Commits and Review's Commits and settings.
+T3's `MenuSub`. Used by Files' Open with and Review's Commits and settings.
 
 - **Hover intent**: resting 100ms on a trigger row opens its submenu; with one open, moving to another row also waits 100ms before switching.
 - **Safe triangle**: from the pointer where it left the trigger row to the submenu's near top and bottom corners. Moving inside it neither switches nor closes; the pointer gets 300ms to cross an intervening row.
 - **Placement**: [t3-tokens R4](../t3-tokens.md): `subPlace(row bounds, width, …, viewport width)` puts the submenu against the trigger row's right edge with its first row level with it; if only the left fits, it flips left; if neither fits, it takes the roomier side, narrowed to it. It never covers the trigger row. Herdr clamps an overlay that leaves the window instead of flipping it, so the flip and the narrowing are computed.
 - **Keyboard**: → or Enter on the trigger opens it with the first item lit (or its search field focused); ← or Esc closes only the submenu, back to the trigger, and the parent takes the keyboard back as the submenu closes (`popup-menu.js` `menuClosed`; Herdr refuses `focus()` while a view draws, so never in render); a pick closes the whole chain.
-- **Carriers**: in Files and Details each level is its own native `openOverlay` popup, placed under or beside its row, as Herdr's `win98` menus do. Which menu hangs under which is kept in this run's `globalThis.t3Popups` ([storage](../storage.md)), so closing a parent closes its children. A transparent canvas holding several levels is ruled out: its empty parts still block input. The Review page draws its menus inside the pane: `subPlace` works within the panel's width, and the parent's outside-press handler lets presses in its submenu through.
+- **Carriers**: in Files each level is its own native `openOverlay` popup, placed under or beside its row, as Herdr's `win98` menus do. Which menu hangs under which is kept in this run's `globalThis.t3Popups` ([storage](../storage.md)), so closing a parent closes its children. A transparent canvas holding several levels is ruled out: its empty parts still block input. The Review page draws its menus inside the pane: `subPlace` works within the panel's width, and the parent's outside-press handler lets presses in its submenu through.
 - The trigger row keeps its highlight while its submenu is open (`menuRow`'s `open`).
 
 ## Popup lists and keys

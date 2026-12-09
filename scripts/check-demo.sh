@@ -56,6 +56,13 @@ check_review_bar() {
     return 1
   fi
   echo 'demo layout and Review scenes enable the ordinary Review count bar'
+  # The Actions scene's menu is a t3-actions bar's command: the demo has to load one, as the layout places none.
+  if ! jq -e '[.. | objects | select(.id? == "work") | .children[] | select(.content?.mod? == "t3-actions" and .content.props == null)] | length == 1' \
+    "$scratch/actions/app/layouts/herdr-t3.json" >/dev/null; then
+    echo 'FAIL the demo layout loads no t3-actions bar to open the Actions scene menu' >&2
+    return 1
+  fi
+  echo 'demo layout loads a t3-actions bar for the Actions scene'
 }
 
 check_daemon() {

@@ -38,7 +38,6 @@
     "ctrl-shift-tab": "t3-tabs.tab-prev",
     "ctrl-alt-[": "t3-tabs.tab-prev",
     "ctrl-alt-b": "t3-tabs.toggle-sidebar",
-    "ctrl-alt-shift-b": "t3-tabs.details",
     "ctrl-alt-shift-e": "t3-tabs.files",
     "ctrl-alt-shift-g": "t3-tabs.review",
     "ctrl-alt-shift-u": "t3-tabs.pulls",

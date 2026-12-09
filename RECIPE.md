@@ -1,6 +1,6 @@
 # Herdr T3
 
-A calm, T3 Code-like window for Herdr App that saves your attention as agents multiply. The sidebar lists Spaces over Agents, across your other machines: working agents recede, the ones that need you stand out, and names and status marks are the same everywhere. Slim tabs, framed panes and an Actions run button surround the work. Files and the optional pulls.review page share a right-hand space panel.
+A calm, T3 Code-like window for Herdr App that saves your attention as agents multiply. The sidebar lists Spaces over Agents, across your other machines: working agents recede, the ones that need you stand out, and names and status marks are the same everywhere. Slim tabs and framed panes surround the work. Files and the optional pulls.review page share a right-hand space panel.
 
 ![Herdr T3](preview.png)
 
@@ -42,11 +42,7 @@ Agents are 36px rows with a program icon, time in state (`<1m`, `5m`, `3h`, `2d`
 
 The bar shows every tab of the space: 24px tabs, radius 6, 12px text, the active one on `foreground` 7% (hovered 4%), each with an icon that `×` covers on hover (as the panel head's tabs, one shared tab), the name and an end state slot that stays; middle-click closes as `×` does; crowded tabs shrink, then scroll.
 
-A tab under Herdr's native zoom becomes a dashed group, one segment per pane. After the tabs sits one group of 28px buttons 4 apart: the new-tab `+` (Terminal or an installed agent), Details (`square-menu`), and the closed panel's `panel-right` in the corner; on Windows and Linux, window buttons follow 8 apart. With the panel open, the panel and window buttons move to its head; the toggle stays on the same screen point, and the frame that opens or closes the panel already has Details where it ends up. Spec: [tab bar](docs/internals/specs/tab-bar.md).
-
-### Details
-
-Details (`cmd-shift-b`) is a native popup under its button, 280 wide, up to 420 high, radius 16. It lists the locked computer name (folder path as tooltip); Open in, a split row for Finder or an installed T3 editor; the global Actions; and Review, a split row ending in the range a live Review tab shows, whose chevron offers Review's ranges. Right-clicking the card picks which rows show. It works from the keyboard: opened by keys, its first control is ringed; ↑/↓ move between rows (not the computer's), ←/→ between a split's halves, and Escape closes it, back to its terminal. Spec: [details](docs/internals/specs/details.md).
+A tab under Herdr's native zoom becomes a dashed group, one segment per pane. After the tabs sits one group of 28px buttons 4 apart: the new-tab `+` (Terminal or an installed agent) and the closed panel's `panel-right` in the corner; on Windows and Linux, window buttons follow 8 apart. With the panel open, the panel and window buttons move to its head and `+` takes the corner; the toggle stays on the same screen point, and the frame that opens or closes the panel already has it where it ends up. Spec: [tab bar](docs/internals/specs/tab-bar.md).
 
 ### Panes and sub-agents
 
@@ -60,7 +56,7 @@ One right panel follows the space across its tabs; each space keeps its own surf
 
 Drag a file or folder row into a terminal to paste its path without Enter. Herdr handles quoting, copying local files to remote terminals and rejecting unsupported drops; ordinary clicks and the Insert menu entry remain.
 
-Files shows the space's folder on its machine, read-only: a full-width tree, or with a file open the content on the left and the tree in a resizable column on the right. It stays anchored to the space's project folder while terminals work in subfolders, follows the space's live terminal folder when the space started in local `~` or moved outside its saved folder (staying anchored to the new folder in its subfolders), and resets open file tabs, search and menus when the root changes. The file header has breadcrumbs (`›` opens one folder menu that moves through folders in place, Back on top, as T3's), the Open in split, and Preview/Code, Wrap and Tree toggles, their icons 14px as T3's file toolbar. Open in is T3's header split: 24 high, one `input` outline round the icon and the chevron with a full-height rule between them, no fill at rest, each half filling on its own when hovered; Actions' `▶ | ⌄` in a bar is the same control (`shared/button.js` `split()` `xs`), while Details' split rows stay borderless, as T3's panel. The content is on the theme's `background`, the header and the tree's column on the panel's `chrome`, a faint rule where they meet, as T3's code beside its file tree. The tree has no chevrons: open and closed folder icons, Pierre file icons in theme colours, ignored entries dim. Search filters the same tree. Content is a Markdown preview, the native read-only `Editor`, or an image. Herdr colours code on the UI thread and a new editor starts at the top, so a file is coloured as it opens; in a larger file, text rewritten while it shows goes in plain and is coloured once it holds still, never once scrolled while plain; past a size limit it stays plain under an amber notice with **Highlight anyway**. Spec: [files](docs/internals/specs/files.md).
+Files shows the space's folder on its machine, read-only: a full-width tree, or with a file open the content on the left and the tree in a resizable column on the right. It stays anchored to the space's project folder while terminals work in subfolders, follows the space's live terminal folder when the space started in local `~` or moved outside its saved folder (staying anchored to the new folder in its subfolders), and resets open file tabs, search and menus when the root changes. The file header has breadcrumbs (`›` opens one folder menu that moves through folders in place, Back on top, as T3's), the Open in split, and Preview/Code, Wrap and Tree toggles, their icons 14px as T3's file toolbar. Open in is T3's header split (`shared/button.js` `split()`): 24 high, one `input` outline round the icon and the chevron with a full-height rule between them, no fill at rest, each half filling on its own when hovered. The content is on the theme's `background`, the header and the tree's column on the panel's `chrome`, a faint rule where they meet, as T3's code beside its file tree. The tree has no chevrons: open and closed folder icons, Pierre file icons in theme colours, ignored entries dim. Search filters the same tree. Content is a Markdown preview, the native read-only `Editor`, or an image. Herdr colours code on the UI thread and a new editor starts at the top, so a file is coloured as it opens; in a larger file, text rewritten while it shows goes in plain and is coloured once it holds still, never once scrolled while plain; past a size limit it stays plain under an amber notice with **Highlight anyway**. Spec: [files](docs/internals/specs/files.md).
 
 ### Optional Review
 
@@ -68,7 +64,7 @@ Review is for the [pulls.review fork](https://github.com/JinJieBeWater/pulls.rev
 
 ### Popups, dialogs and Home
 
-New and Go to are top-centred popups, 576px wide with a 16px radius and a footer of keycaps. New and Go to use 48px two-line rows. Menus, tooltips and buttons follow [t3-tokens](docs/internals/t3-tokens.md). The Actions editor and confirmations are 512px, radius 16; a confirmation's action is red text on a raised button, after Cancel. Layout Settings follows Herdr's own Settings dialog (880×620). Spec: [dialogs](docs/internals/specs/dialogs.md).
+New and Go to are top-centred popups, 576px wide with a 16px radius and a footer of keycaps. New and Go to use 48px two-line rows. Menus, tooltips and buttons follow [t3-tokens](docs/internals/t3-tokens.md). Confirmations are 512px, radius 16; a confirmation's action is red text on a raised button, after Cancel. Layout Settings follows Herdr's own Settings dialog (880×620). Spec: [dialogs](docs/internals/specs/dialogs.md).
 
 Home's default page: centred Next agent, Go to and New tab buttons with keycaps, no names or counts. A Home of one mod (that page, the wallpaper) is the whole right side up to the window's top, in Home's own colour with no frame: a 40px Home row over it holds, with the sidebar hidden, the toggle, the Home button and the Undo notice on a `chrome` pill, and draws its part of the wallpaper's picture so the two read as one ([ADR 0021](docs/adr/0021-home-is-one-surface.md)). A Terminal or split Home is one framed pane without a header, under a tab row with no panel toggle that folds from 40 to 8px unless it must hold window buttons or the hidden sidebar's controls. Spec: [home](docs/internals/specs/home.md).
 
@@ -109,13 +105,11 @@ Menu rules: [menus spec](docs/internals/specs/menus.md).
 
 Clicking a space switches to it; dragging reorders it within its machine (`space.move`), a checkout with its expanded worktrees. With a checkout closed, two or more worktrees gather under a dim synthetic checkout that opens it on click. Clicking a top-level agent runs `agent.focus`; a sub-agent row peeks.
 
-### Go to, New, Clean up and Actions
+### Go to, New and Clean up
 
 Go to (`cmd-p`) lists every pane, recent first, opening on the previous pane so `cmd-p`, Enter toggles back; Enter focuses across spaces, `ctrl-d` closes safely. New lists live spaces first (current first within the list) and then the Projects from `t3.projects` that aren't open. The always-on `t3-tabs` records Projects, and New shows one when its machine and folder have no live space. Pick a live space to open a tab at its current location. Pick a Project to reopen its folder on the original machine with `space.new`, keeping its explicit name. The platform modifier plus `1…9` picks rows. The footer creates a space, asking which machine when there are several. See [New](docs/internals/specs/dialogs.md#new) and [storage](docs/internals/storage.md).
 
 **Clean up** (`t3-tabs.cleanup`) opens a dialog that is also the confirmation. Non-agent shells at their prompts outside the current tab fold into one block giving their count and the spaces they empty, opened to list names by space; **Close** ends them, rechecking each and closing spaces emptied this way. Each program left behind, a non-agent terminal still running in a space with no top-level agent that you're not in, is a card with its space, machine and foreground process: clicking goes there; its `Stop`, a word rather than an `×` because it doesn't ask, or `ctrl-d` on it, stops it at once. A program in a working space is in use and isn't listed. Counts and the spaces that close follow what's still live. The footer says what's skipped: the tab you're on, and programs in the space you're in. With neither, show a toast. See [Clean up](docs/internals/specs/dialogs.md#clean-up) and the [cleanup command](docs/internals/specs/tab-bar.md#t3-tabs-commands).
-
-Actions are global. `▶` reruns the last action, its menu runs another and makes it primary, and a gear edits. An action has a Name, a Command, an optional Folder and icon, and Run in (Tab, Right or Down: a new tab or a split) via `terminal.open { argv: ["sh", "-c", command], name, place, folder? }`; the shell stays after it ends. Without a Folder it runs in the focused terminal's cwd, else the space folder.
 
 ### Home and Settings
 
@@ -140,7 +134,6 @@ Every control is a Tab stop clicked by Enter or Space, with a 2px inset `accent`
 
 | Key (`keys.json`, layout context) | Command / behavior |
 | --- | --- |
-| `cmd-shift-b` | `t3-tabs.details`, toggle details; sidebar uses its button |
 | `cmd-alt-b` | `t3-tabs.panel`, hide/restore the space panel |
 | `cmd-b` | `t3-tabs.toggle-sidebar` |
 | `cmd-shift-g` / `cmd-shift-e` | `t3-tabs.review` / `t3-tabs.files`, toggle Review / Files |
@@ -179,7 +172,6 @@ root: row, background=canvas, terminal_menu=t3-menu
 │  │  │  ├─ tabs-row: row [40], nonresizable
 │  │  │  │  ├─ tabs: t3-tabs [weight1]
 │  │  │  │  ├─ tabs-end: t3-tabs {part:"end",block:"tabs-end"} [self-sized]
-│  │  │  │  ├─ actions: t3-actions {block:"actions",details:true} [self-sized]
 │  │  │  │  ├─ window-end: t3-tabs {part:"window",block:"window-end"} [self-sized]
 │  │  │  │  └─ tabs-end-inset: row [12]
 │  │  │  ├─ work-body: row, padding[0,8], gap8
@@ -223,7 +215,7 @@ Terminal facts are labels (`herdr.seen`, given back after an unwanted view), cro
 
 - Hidden mods neither draw nor hear commands and start on first display. Keep always-on commands in the floating `tabs-keys`; the Agents list's order keeps working while hidden. Hold pending intent through model and remote-label lag, and report failed writes.
 - Home's strict identity protects ordinary spaces: release Home's agent space in place, never move or delete its process. Native external closes can flash a neighbour; restart loses close history; native Home splits can't be blocked; zoom groups can't drag.
-- Keep the confirmations: close and Clean up stop terminals and clear history, Remove worktree deletes, wallpaper Delete removes source and cache. Actions run arbitrary `sh -c`. Write the traffic lights with an expected-content write of that one field; `layout.set` discards remembered layout state.
+- Keep the confirmations: close and Clean up stop terminals and clear history, Remove worktree deletes, wallpaper Delete removes source and cache. Write the traffic lights with an expected-content write of that one field; `layout.set` discards remembered layout state.
 - A wrong icon path draws nothing and raises nothing; check runtime-built paths in the demo window. Opaque surfaces stand in for blur, scale and letter-spacing the host lacks; transparent popups still block input. Recover missing pointer leave and release; closing a popup must neither reopen it nor close the tab beneath.
 - Before changing render or timers, focus or hover, measurement or scrolling, Review text or wallpaper conversion, read [layout implementation](docs/internals/layout-implementation.md).
 - Keep this brief at most 60,000 UTF-8 bytes (Gallery skips larger recipes). Change it when what a rebuild produces changes; values and edge rules belong in the specs and t3-tokens.
@@ -240,10 +232,9 @@ Record transitions at the default sidebar width. On returning from Home or switc
 4. Status marks agree between Agents rows, tabs, zoom segments and the sub-agent list; a done dot goes once seen and comes back after an unwanted view by Herdr's pick.
 5. Closing active and background tabs, last and split panes lands where described, keeps unread neighbours and asks before stopping a program; close keys over an overlay never close the tab beneath.
 6. Starting an agent in Home's shell leaves an ordinary space with the agent and a clean next Home, space numbers stable. Go to: previous pane and name matches first, remote metadata and keyboard access while the terminal retains its Tab key. New: pick a live space to open a tab at its current location. Close a space's last terminal, find its Project below the live spaces, and reopen it on the same machine in the same folder. Once opened, it appears with the live spaces as a single entry. Worktree folds keep grouping and numbering.
-7. Actions add, edit, delete and run in each place and folder: required fields, confirmation, last-run choice, shell kept.
-8. Space panel and Files: every open, replace, duplicate, close, bulk, hide, maximize and eviction rule; local and remote; menus and clipboard; disabled, missing, long and many files; panel versus terminal keys. Details: empty and full Actions, locked machine row, choosing versus running, the keyboard walk, layered Escape, source change, cold and warm opening times.
-9. Review ranges, bases, remotes, commits, groups, reviewed state, `j`/`k`, Analyze, Unicode, binary, empty and error: tree and diff in one order, no unasked analysis, safe wrapping, opaque sticky headers, correct checkbox alpha.
-10. Clean up: with two idle shells in scope, a program in a space with no agent, and a program in a space with an agent, open Clean up from the footer button and both shortcut bindings. The Idle shells block reads 2 and opens to their names; only the first program is a card under Left behind, naming its process. Stop it with `Stop`: it goes, the dialog stays, and its space now shows under `closes` if nothing else is left there. Close the rest, then check that the current tab stays and the space that loses its last pane closes. Run it again with nothing in scope: no dialog, a toast.
-11. Wallpaper: pictures load from disk at start; `+` menu and drops; the framing card grows upward with a fixed footer; four modes, paper on light themes, EXIF; any picture framed without conversion; zoom about the pointer with the slider in step; Apply, Cancel, retry, two Homes, late work and Delete, with no source edits or resurrection; framing survives restart, cache, theme and resize; light/dark switches picture and background in one frame; odd file names work.
+7. Space panel and Files: every open, replace, duplicate, close, bulk, hide, maximize and eviction rule; local and remote; menus and clipboard; disabled, missing, long and many files; panel versus terminal keys.
+8. Review ranges, bases, remotes, commits, groups, reviewed state, `j`/`k`, Analyze, Unicode, binary, empty and error: tree and diff in one order, no unasked analysis, safe wrapping, opaque sticky headers, correct checkbox alpha.
+9. Clean up: with two idle shells in scope, a program in a space with no agent, and a program in a space with an agent, open Clean up from the footer button and both shortcut bindings. The Idle shells block reads 2 and opens to their names; only the first program is a card under Left behind, naming its process. Stop it with `Stop`: it goes, the dialog stays, and its space now shows under `closes` if nothing else is left there. Close the rest, then check that the current tab stays and the space that loses its last pane closes. Run it again with nothing in scope: no dialog, a toast.
+10. Wallpaper: pictures load from disk at start; `+` menu and drops; the framing card grows upward with a fixed footer; four modes, paper on light themes, EXIF; any picture framed without conversion; zoom about the pointer with the slider in step; Apply, Cancel, retry, two Homes, late work and Delete, with no source edits or resurrection; framing survives restart, cache, theme and resize; light/dark switches picture and background in one frame; odd file names work.
 
 Passing checks don't replace seeing and using it. Report real clicks and keys you couldn't try as unverified, and remove only the demo resources you created.

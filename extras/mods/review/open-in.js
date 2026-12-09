@@ -1,4 +1,4 @@
-// This run's LaunchServices probe is shared across Files and Details; never launch after the captured source changes.
+// This run's LaunchServices probe is shared across Files and Review; never launch after the captured source changes.
 // The app menu both open is drawn here too (targetsMenu), each in a popup of its own mod.
 import { image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
@@ -60,7 +60,7 @@ export function awaitTargets(cx) {
   if (!knownTargets() && globalThis.t3OpenInTargets) cx.spawn(async (cx) => { await installedTargets(); cx.notify(); });
 }
 
-/** Open in's menu, Files' and Details': only picks the app (`choose(name, cx)`); the button beside it opens. No names: `reason`.
+/** Open in's menu: only picks the app (`choose(name, cx)`); the button beside it opens. No names: `reason`.
  *  `names` are what its button knew as it opened; once the probe has found more (awaitTargets), those. `mod` the folder whose
  *  icons/ hold the apps'. `view.keys` takes the keyboard, `view.at` is the lit row. */
 export function targetsMenu(view, mod, names, reason, choose) {

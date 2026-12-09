@@ -1,4 +1,4 @@
-// node shared/check-review-scope.cjs: the scope menu's reads, rows, picks and keys, as the Review page and Details share them.
+// node shared/check-review-scope.cjs: the scope menu's reads, rows, picks and keys, as the Review page draws them.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -91,7 +91,7 @@ const flush = async () => { for(let i=0;i<50;i++) await Promise.resolve(); };
   api.commitsKey(k,{key:'left'},cx,goBack); assert.equal(back,1);
   k.scopeSearch.set_value('fix'); api.commitsKey(k,{key:'left'},cx,goBack); assert.equal(back,1);
   api.commitsKey(k,{keystroke:'escape'},cx,goBack); assert.equal(back,2);
-  // A new menu on a repository and base read before (Details opens a new popup each time) draws that read at once and reads
+  // A new menu on a repository and base read before draws that read at once and reads
   // afresh behind it; the fresh read replaces it. The keys work on it meanwhile.
   slow = true;
   const again = view(); api.openScope(again,cx); await flush();

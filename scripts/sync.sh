@@ -31,15 +31,15 @@ share layout-settings mods/t3-actions mods/t3-agents mods/t3-chrome mods/t3-file
 share store mods/t3-agents mods/t3-tabs mods/t3-pane mods/t3-chrome mods/t3-spaces mods/t3-actions mods/t3-home mods/t3-new-menu mods/t3-picker mods/t3-menu mods/t3-files extras/mods/pulls-review extras/mods/review extras/mods/asciicn-wallpaper mods/t3-pulls mods/t3-issues
 share pins mods/t3-agents mods/t3-tabs mods/t3-menu
 share menu mods/t3-agents mods/t3-spaces mods/t3-tabs mods/t3-pane
-share panel mods/t3-chrome mods/t3-tabs mods/t3-actions mods/t3-files extras/mods/pulls-review extras/mods/review mods/t3-pulls mods/t3-issues
-share terminal-context mods/t3-tabs mods/t3-actions mods/t3-files mods/t3-chrome extras/mods/pulls-review extras/mods/review mods/t3-pulls mods/t3-issues
-share surfaces mods/t3-chrome mods/t3-tabs mods/t3-actions mods/t3-files extras/mods/pulls-review extras/mods/review mods/t3-pulls mods/t3-issues
+share panel mods/t3-chrome mods/t3-tabs mods/t3-files extras/mods/pulls-review extras/mods/review mods/t3-pulls mods/t3-issues
+share terminal-context mods/t3-tabs mods/t3-files mods/t3-chrome extras/mods/pulls-review extras/mods/review mods/t3-pulls mods/t3-issues
+share surfaces mods/t3-chrome mods/t3-tabs mods/t3-files extras/mods/pulls-review extras/mods/review mods/t3-pulls mods/t3-issues
 share scroll-strip mods/t3-tabs mods/t3-chrome
-share submenu mods/t3-files mods/t3-actions extras/mods/review
+share submenu mods/t3-files extras/mods/review
 share git mods/t3-agents mods/t3-picker mods/t3-spaces mods/t3-new-menu mods/t3-tabs mods/t3-actions mods/t3-chrome mods/t3-files mods/t3-menu mods/t3-pulls mods/t3-issues extras/mods/pulls-review extras/mods/review
-share review-git mods/t3-actions extras/mods/pulls-review extras/mods/review
-share review-menu mods/t3-actions extras/mods/review
-share review-scope mods/t3-actions extras/mods/review
+share review-git extras/mods/pulls-review extras/mods/review
+share review-menu extras/mods/review
+share review-scope extras/mods/review
 share pierre-icons mods/t3-files mods/t3-chrome extras/mods/review
 share pierre-icons-data mods/t3-files mods/t3-chrome extras/mods/review
 share file-tree mods/t3-files extras/mods/review
@@ -47,13 +47,12 @@ share file-listing mods/t3-files extras/mods/review
 share menus mods/t3-files extras/mods/review
 share nav-column mods/t3-files extras/mods/review mods/t3-pulls mods/t3-issues
 share menu-row mods/t3-pane mods/t3-files mods/t3-actions mods/t3-chrome mods/t3-menu mods/t3-tabs extras/mods/review extras/mods/asciicn-wallpaper extras/mods/pulls-review mods/t3-issues mods/t3-pulls
-share open-in mods/t3-files mods/t3-actions extras/mods/review
+share open-in mods/t3-files extras/mods/review
 share panel-states mods/t3-files extras/mods/review mods/t3-pulls mods/t3-issues
 share color mods/t3-menu mods/t3-actions mods/t3-agents mods/t3-spaces mods/t3-tabs mods/t3-pane mods/t3-chrome mods/t3-files mods/t3-home mods/t3-new-menu mods/t3-picker extras/mods/pulls-review extras/mods/review extras/mods/asciicn-wallpaper mods/t3-pulls mods/t3-issues
 share button mods/t3-menu mods/t3-actions mods/t3-agents mods/t3-spaces mods/t3-tabs mods/t3-pane mods/t3-chrome mods/t3-files mods/t3-new-menu extras/mods/pulls-review extras/mods/review extras/mods/asciicn-wallpaper mods/t3-pulls mods/t3-issues
 share trigger mods/t3-actions mods/t3-chrome mods/t3-pane mods/t3-tabs mods/t3-spaces mods/t3-agents mods/t3-files extras/mods/review extras/mods/asciicn-wallpaper extras/mods/pulls-review mods/t3-pulls mods/t3-issues
-share popup-menu mods/t3-files mods/t3-actions extras/mods/review
-share titlebar mods/t3-chrome mods/t3-actions
+share popup-menu mods/t3-files extras/mods/review
 share palette mods/t3-home mods/t3-chrome mods/t3-new-menu mods/t3-picker mods/t3-pulls mods/t3-issues
 share images mods/t3-pulls mods/t3-issues
 share pictures mods/t3-pulls mods/t3-issues
@@ -61,7 +60,7 @@ share code mods/t3-files mods/t3-pulls mods/t3-issues
 share github mods/t3-pulls mods/t3-issues
 share installed mods/t3-pulls mods/t3-issues extras/mods/review
 share inline-menu mods/t3-pulls mods/t3-issues
-share ago mods/t3-actions extras/mods/review mods/t3-pulls mods/t3-issues
+share ago extras/mods/review mods/t3-pulls mods/t3-issues
 share shelf mods/t3-actions mods/t3-pulls mods/t3-issues
 share segmented mods/t3-pulls mods/t3-issues
 share field mods/t3-files mods/t3-pulls mods/t3-issues
@@ -79,12 +78,10 @@ for d in mods/t3-files extras/mods/review; do rsync -a --delete "$src/shared/ico
 # submenu chevron, project.js's plain folder, status-mark.js's working circle, panel-states.js's loader. The last two also go
 # to the mods that draw them themselves. Herdr's own are drawn at 2, not the layout's 1.75 (check.sh).
 share_icon() { f=$1; shift; for d; do mkdir -p "$src/$d/icons"; cp "$src/shared/icons/ui/$f.svg" "$src/$d/icons/"; done; }
-share_icon chevron-right mods/t3-files mods/t3-actions extras/mods/review
+share_icon chevron-right mods/t3-files extras/mods/review
 share_icon folder mods/t3-agents mods/t3-picker mods/t3-spaces mods/t3-new-menu mods/t3-tabs mods/t3-menu
 share_icon circle-dashed mods/t3-pane mods/t3-agents mods/t3-tabs mods/t3-picker mods/t3-chrome extras/mods/pulls-review extras/mods/review mods/t3-pulls mods/t3-issues
 share_icon loader-circle mods/t3-files extras/mods/review extras/mods/asciicn-wallpaper mods/t3-pulls mods/t3-issues
-# Open in's app artwork, the ones Details uses, copied into Files' own folder.
-for icon in finder vscode vscodium cursor zed app-window; do cp "$src/mods/t3-actions/icons/$icon.svg" "$src/mods/t3-files/icons/$icon.svg"; done
 # Review's shared path menu draws the same artwork from its own folder, including the standalone extra.
 for icon in finder vscode vscodium cursor zed app-window external-link folder-open copy at-sign check arrow-left refresh-cw; do cp "$src/mods/t3-files/icons/$icon.svg" "$src/extras/mods/review/icons/$icon.svg"; done
 

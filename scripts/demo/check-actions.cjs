@@ -32,7 +32,7 @@ async function check() {
   const fromClick = plain(overlays.pop());
 
   let deliver;
-  start("t3-actions", { details: true }, { nextCommand: () => new Promise(resolve => { deliver = resolve; }) });
+  start("t3-actions", {}, { nextCommand: () => new Promise(resolve => { deliver = resolve; }) });
   const commands = ["actions-last:retro", `actions-menu:${JSON.stringify(bounds)}`];
   start("demo-stage", {}, {
     nextCommand: () => commands.length ? Promise.resolve(commands.shift()) : new Promise(() => {}),
@@ -42,7 +42,7 @@ async function check() {
   });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(state["t3-actions.actions"]?.last, "retro", "the stagehand sets the product's selected Action");
-  assert.equal(overlays.length, 1, "one popup, not the Details chain");
+  assert.equal(overlays.length, 1, "one popup");
   assert.deepEqual(plain(overlays[0]), fromClick, "the demo and the bar chevron open the same popup at the same bounds");
   const menu = start("t3-actions", { ...overlays[0].props, overlay: "demo-actions" }).render();
   assert.ok(strings(find(menu, "action-retro")).includes("Retro"), "the product Actions menu renders Retro from the demo seed");

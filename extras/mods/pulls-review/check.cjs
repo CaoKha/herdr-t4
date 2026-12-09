@@ -638,8 +638,8 @@ const launch = (scope, input) => scope.launch({ source: scope.reviewLocation(), 
 
     active = "a"; count(); await runJob();
     const countRequest = state.review, born = state["t3.panels"].a.tabs.find(t => t.id === "review").born;
-    assert.deepEqual([writes().slice(-3), countRequest.space, countRequest.root, countRequest.page, countRequest.analyze, countRequest.born],
-      [["layout.show", "t3-actions.dismiss-details", "review"], "a", "/repo", "/worktree", true, born]);
+    assert.deepEqual([writes().slice(-2), countRequest.space, countRequest.root, countRequest.page, countRequest.analyze, countRequest.born],
+      [["layout.show", "review"], "a", "/repo", "/worktree", true, born]);
     seen.length = 0;
     logo(); release(); await read;
     pick(menu()); await runJob();

@@ -10,11 +10,11 @@
 - **Issues** (`cmd-shift-i`): a panel page with Branch (the issue the branch or its pull request names, as `ENG-123`) and Mine (yours, searchable), from Linear with an API key from the Keychain or `LINEAR_API_KEY`. Change an issue's state, reply to a comment and leave one. Without a key it can show the repository's GitHub issues instead, read only.
 - **Code and pictures** in pull requests and issues: fenced code coloured for its language, `diff` blocks coloured as GitHub does, a review thread's code coloured for its file's language with its added and removed lines marked, pictures shown in place, and Markdown tables of screenshots laid out as tables.
 - **Send to agent** in Review: pick diff lines (click a line number, shift-click another), add a note and press Send to agent (`cmd-enter`). The tab's agent gets the file, the lines and your note pasted into its input, never sent.
-- **Review on other machines**: the panel's Review, Details' Review row, Pull requests' Review and the Review bar work on a space reached over ssh, through the `jin.review` installed there.
+- **Review on other machines**: the panel's Review, Pull requests' Review and the Review bar work on a space reached over ssh, through the `jin.review` installed there.
 - **New tab menu**: the tab bar's `+` opens a terminal or any agent installed where the space is (Claude Code, Codex, Pi…). `cmd-t` is still a terminal at once.
 - **Usage limits**: the gauge in the sidebar's footer shows what's left of Claude Code's, Codex's and Pi's plan limits — Pi's being OpenCode Go's session, weekly and monthly ones — and when each resets, as T3 Code does.
 - **Text size** in the layout's settings: panels, lists, menus, tabs and code views at 12 to 18 px. Terminals keep their own size.
-- **Linux keys**: the layout's keys are on `ctrl-alt` instead of `cmd`, which is the desktop's Super key there (`ctrl-alt-shift-b` for Details, `ctrl-alt-p` for Go to…). See [Keys](docs/user/guide.md#keys).
+- **Linux keys**: the layout's keys are on `ctrl-alt` instead of `cmd`, which is the desktop's Super key there (`ctrl-alt-b` for the sidebar, `ctrl-alt-p` for Go to…). See [Keys](docs/user/guide.md#keys).
 - **20 more themes** in `extras/themes/`: Catppuccin Frappé and Macchiato, Tokyo Night (Night, Storm, Day), Dracula, Nord, Gruvbox, Rosé Pine (main, Moon, Dawn), Solarized, Kanagawa Wave, Everforest, GitHub and One Dark.
 
 ## Different from Herdr T3
@@ -22,7 +22,8 @@
 - **The sidebar is Lists only**: Spaces over Agents. There's no Inbox, so no cards, Settle, Snooze, Mark unread, Inbox search or Filter by space. An agent's menu is Pin or Unpin, Rename, Copy address, Send back and Close pane.
 - **Clean up** has Idle shells and Left behind only.
 - **The tab bar** always shows the space's tabs; there's no breadcrumb about the agent in view.
-- `cmd-shift-l` (switch sidebar) and `cmd-shift-s` (Settle) are not bound.
+- **No Details, no Actions**: the tab bar ends with `+` and the panel toggle. Open in is in Files' header, Review's ranges in Review's toolbar.
+- `cmd-shift-l` (switch sidebar), `cmd-shift-s` (Settle) and `cmd-shift-b` (Details) are not bound.
 
 Everything, in detail: [the guide](docs/user/guide.md) and [the extras](docs/user/extras.md).
 

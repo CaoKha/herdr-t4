@@ -27,7 +27,7 @@ export const radiusOf = (size = "xs") => SIZES[size].radius;
 
 // A share of the text color, so light and dark themes get the same weight: on chrome T3's accent and pressed toggle, on a card
 // or popover the file tree rows'. A tab takes `raised`, as T3's tab close.
-/** A ghost's fill on `surface`, hovered or `on`; null on a row. For what isn't a button but lights as one (a tab, a details row). */
+/** A ghost's fill on `surface`, hovered or `on`; null on a row. For what isn't a button but lights as one (a tab). */
 export const tint = (t, surface, on) => surface === "row" ? null : surface === "tab" ? t.raised
   : alpha(t.foreground, surface === "chrome" ? (on ? "12" : "0a") : (on ? "1f" : "12"));
 
@@ -74,43 +74,28 @@ export function ghostButton(view, t, id, { icon, label, act, press, on = false, 
     .when(!disabled, (el) => el.on_hover(glow(view, id)).on_click((_e, cx) => { cx.stop_propagation(); act(cx); }));
 }
 
-/** A details row that isn't a split, as T3's threadDetailsPanelStyles: `on` while its menu is open; `locked` never lights. */
-export function cardRow(t, id, { locked = false, on = false } = {}) {
-  return h_flex().id(id).h(ui(32)).min_w(0).gap(10).px(10).items_center().rounded(8).text_size(ui(13)).font_medium().text_color(t.foreground)
-    .when(on, (el) => el.bg(tint(t, "card", true)))
-    .when(!locked && !on, (el) => el.hover((st) => st.bg(tint(t, "card", false))));
-}
-
-// `xs` as T3's header Group of outline buttons, each half 1 less inside as the group draws the outline; `row` as a details row.
-const SPLIT = { xs: { h: 24, main: 24, more: 23 }, row: { h: 32, more: 32 } };
+// As T3's header Group of outline buttons, each half 1 less inside as the group draws the outline.
+const SPLIT = { h: 24, main: 24, more: 23 };
 
 /**
- * T3's split control (OpenInPicker) as T3 draws it where it is: `xs` in a bar, one outline round both halves and the hovered half
- * filling alone; `row` in a details card, one fill under both while either is hovered or its menu open, the rule only then.
+ * T3's split control (OpenInPicker) as T3 draws it in a bar: one outline round both halves and the hovered half filling alone.
  * `main` and `more` add each half's children and behaviour; the caller tracks `hot`, as svg takes no hover style.
- * `disabled` fades the whole control; `locked` turns off only the main half, whose menu still says why.
- * @param {any} t @param {{ id: string, mainId: string, moreId: string, chevron: string, size?: keyof typeof SPLIT, surface?: "chrome" | "card",
- *   wide?: boolean, hot?: "main" | "more" | null, on?: boolean, disabled?: boolean, locked?: boolean, label?: string, moreLabel?: string }} o
+ * `disabled` fades the whole control.
+ * @param {any} t @param {{ id: string, mainId: string, moreId: string, chevron: string, surface?: "chrome" | "card",
+ *   wide?: boolean, hot?: "main" | "more" | null, on?: boolean, disabled?: boolean, label?: string, moreLabel?: string }} o
  * @param {(el: any) => any} main @param {(el: any) => any} more
  */
-export function split(t, { id, mainId, moreId, chevron, size = "xs", surface = "card", wide = false, hot = null, on = false, disabled = false, locked = false, label, moreLabel }, main, more) {
-  const s = SPLIT[size], row = size === "row", tall = row || wide ? ui(s.h) : s.h, lit = !disabled && (on || hot === "more" || (hot === "main" && !locked));
-  // The halves' height and corners inside the outline.
-  const h = row ? tall : tall - 2, r = row ? 8 : 7;
-  // A details row's hovered half adds its fill on the group's, as T3's primary/secondary.
-  const half = (hid, off, name, key) => h_flex().id(hid).h(h).items_center().role("button").accessibility_label(name)
-    .when(off && !disabled, (el) => el.opacity(DISABLED)).when(!off, (el) => el.cursor_pointer())
-    .when(!off && (hot === key || (!row && on && key === "more")), (el) => el.bg(row ? tint(t, "card", false) : tint(t, surface, on && key === "more")));
-  return h_flex().id(id).h(tall).min_w(0).items_center().rounded(8).cursor_default()
-    .when(row, (g) => g.w_full().when(lit, (l) => l.bg(tint(t, surface, on))))
-    .when(!row, (g) => g.flex_none().border_1().border_color(t.input))
+export function split(t, { id, mainId, moreId, chevron, surface = "card", wide = false, hot = null, on = false, disabled = false, label, moreLabel }, main, more) {
+  const tall = wide ? ui(SPLIT.h) : SPLIT.h, h = tall - 2;
+  const half = (hid, name, key) => h_flex().id(hid).h(h).items_center().role("button").accessibility_label(name)
+    .when(!disabled, (el) => el.cursor_pointer())
+    .when(!disabled && (hot === key || (on && key === "more")), (el) => el.bg(tint(t, surface, on && key === "more")));
+  return h_flex().id(id).h(tall).min_w(0).items_center().rounded(8).cursor_default().flex_none().border_1().border_color(t.input)
     .when(disabled, (g) => g.opacity(DISABLED))
-    // In a row the main half takes what the chevron leaves, even wrapped (in tip()'s Popup) by the caller.
-    .child(main(half(mainId, disabled || locked, label, "main").rounded_l(r)
-      .when(row, (el) => el.flex_1().min_w(0).px(10).gap(10).text_size(ui(13)).font_medium().text_color(t.foreground))
-      .when(!row && wide, (el) => el.flex_none().pl(5).pr(7).gap(4))
-      .when(!row && !wide, (el) => el.w(s.main).flex_none().justify_center())).when(row, (m) => m.flex_1().min_w(0)))
-    .child(div().id(`${id}-rule`).w(1).h(row ? 16 : h).flex_none().when(!row || lit, (el) => el.bg(row ? t.border : t.input)))
-    .child(more(half(moreId, disabled, moreLabel, "more").w(s.more).flex_none().justify_center().rounded_r(r)
+    .child(main(half(mainId, label, "main").rounded_l(7)
+      .when(wide, (el) => el.flex_none().pl(5).pr(7).gap(4))
+      .when(!wide, (el) => el.w(SPLIT.main).flex_none().justify_center())))
+    .child(div().id(`${id}-rule`).w(1).h(h).flex_none().bg(t.input))
+    .child(more(half(moreId, moreLabel, "more").w(SPLIT.more).flex_none().justify_center().rounded_r(7)
       .child(svg(chevron).size(16).flex_none().text_color(on || hot === "more" ? t.foreground : t.dim))));
 }

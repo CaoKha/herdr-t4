@@ -4,7 +4,6 @@ import { checking, theme, run, props, updates, layout, shared, setShared, spaces
 import { tip, glow, undoLabel } from "./tip.js";
 import { stopsInit, stopsEnd, stop, focusRoot } from "./focus.js";
 import { trigger, hang } from "./trigger.js";
-import { notePanelWidth } from "./titlebar.js";
 import { menuKeys, litProp, propsLit } from "./list.js";
 import { menuRow, menuHint, MENU_W, menuHeight } from "./menu-row.js";
 import { toggleLeft, sidebarRail } from "./sidebar.js";
@@ -271,8 +270,7 @@ export default class WorkspaceChrome extends View {
     this.addX = sizes.slice(0, -1).reduce((sum, w) => sum + w + 4, 0);
     const ends = stripEnds(strip), over = (strip.over ?? 0) > 0;
     return focusRoot(this, h_flex().id("panel-head").size_full().bg(t.chrome).gap(8).items_center()
-      // What the panel takes from the work column: the head, its padding and the root's divider.
-      .on_size_change((size, cx) => { const root = layout(); notePanelWidth(size.width + (2 * headPad(root) + (root?.divider?.width ?? 0)) * z); if (this.headW !== size.width / z) { this.headW = size.width / z; cx.notify(); } })
+      .on_size_change((size, cx) => { if (this.headW !== size.width / z) { this.headW = size.width / z; cx.notify(); } })
       .child(div().id("surface-scroll").relative().flex_1().min_w(0).h_full().overflow_hidden()
         .on_size_change((size, cx) => { const w = size.width / zoom(); if (this.surfaceRoom !== w) { this.surfaceRoom = w; cx.notify(); } })
         .on_scroll_wheel((e, cx) => { stripWheel(strip, e); cx.notify(); })

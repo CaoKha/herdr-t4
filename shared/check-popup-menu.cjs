@@ -15,22 +15,21 @@ const context = vm.createContext({ ui: (n) => n,
 });
 const strip = (f) => fs.readFileSync(path.join(__dirname, f), "utf8").replace(/^import [^;]*;\r?\n/gm, "").replace(/^export (function|const) /gm, "$1 ");
 vm.runInContext("const MENU_ROW = 28;\n" + strip("list.js") + strip("submenu.js") + strip("popup-menu.js")
-  + "\nObject.assign(globalThis, { openPopup, isOpen, hasOpen, menuClosed, closeTops, closeChain, openBeside, closeSub, subGone });", context);
+  + "\nObject.assign(globalThis, { openPopup, isOpen, menuClosed, closeTops, closeChain, openBeside, closeSub, subGone });", context);
 const m = context;
 // As Herdr's: a handle refuses focus() while its view draws.
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const focusable = () => { const h = { n: 0, focus() { if (drawing) throw new Error("FocusHandle.focus() cannot run during render or layout"); h.n++; } }; return h; };
 
 // A top menu, a submenu off it, one off that: closing the top closes the rest, deepest last as each one's close runs.
-const top = m.openPopup({ mod: "a", width: 220 }, null, "menu");
+const top = m.openPopup({ mod: "a", width: 220 });
 p = { overlay: top };
 const view = { s: {}, sub: null, rowsAt: [{ x: 100, y: 200, width: 212, height: 28 }], keys: focusable() };
 const sub = m.openBeside(view, 0, "k", { top: 4, width: 212 }, { mod: "a", width: 220, height: 100, props: { x: 1 } });
 assert.deepEqual(JSON.parse(JSON.stringify(m.spec)), { kind: "popup", mod: "a", width: 220, height: 100, at: { x: 312, y: 195 }, props: { x: 1, parents: [top] } }, "beside its row, naming what it hangs off");
-assert.ok(m.hasOpen(top, null) && m.isOpen(sub));
+assert.ok(m.isOpen(sub));
 p = { overlay: sub, parents: [top] };
-const deep = m.openPopup({ mod: "a" }, sub, "deeper");
-assert.ok(m.hasOpen(sub, "deeper") && !m.hasOpen(top, "deeper"), "a kind counts only off its own parent");
+const deep = m.openPopup({ mod: "a" }, sub);
 closed = [];
 m.closeOverlay(top);
 assert.deepEqual(closed, [top, sub, deep]);
@@ -72,10 +71,10 @@ assert.equal(m.closeTops("a"), false, "none left");
 
 // Opened by keys, a popup menu lights its first row: openPopup and openBeside say so in its props (list.js propsLit).
 p = { overlay: other };
-m.openPopup({ mod: "b", props: { x: 1 } }, null, null, true); assert.equal(m.spec.props.lit, 0);
+m.openPopup({ mod: "b", props: { x: 1 } }, null, true); assert.equal(m.spec.props.lit, 0);
 m.openPopup({ mod: "b", props: { x: 1 } }); assert.equal("lit" in m.spec.props, false, "by the pointer, nothing lit");
 const v6 = { s: {}, sub: null, rowsAt: [], keys: focusable() };
-m.openBeside(v6, 0, "k", { top: 4, width: 212 }, { mod: "b", width: 220, height: 50 }, null, true); assert.equal(m.spec.props.lit, 0);
+m.openBeside(v6, 0, "k", { top: 4, width: 212 }, { mod: "b", width: 220, height: 50 }, true); assert.equal(m.spec.props.lit, 0);
 m.openBeside(v6, 0, "k", { top: 4, width: 212 }, { mod: "b", width: 220, height: 50 }); assert.equal("lit" in m.spec.props, false);
 
 // Short of room either side (the row near the window's right, the window narrow): the roomier side, narrowed to it, never

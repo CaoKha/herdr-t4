@@ -68,7 +68,7 @@ The clean-up dialog opened by the trash icon in the sidebar footer and by `cmd-s
 _Avoid_: Close idle, Clear, Running, Background (old names); recycle bin, Trash (closed terminals can't be restored)
 
 **Action**:
-A command in the Actions row of the details, run in a new tab or split.
+A saved command that the standalone `t3-actions` bar's `▶` runs in a new tab or split. The herdr-t3 layout has no Actions.
 _Avoid_: task, script
 
 **Review**:

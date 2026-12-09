@@ -61,9 +61,6 @@ async function check(checking) {
     vm.runInContext('projectIcon({ id: "s", folder: "/repo" }, [], false)', project);
     const review = load("extras/mods/review/main.js");
     new review.Mod().start({ id: "s" }, cx);
-    const details = load("mods/t3-actions/workspace-details.js");
-    details.props = () => ({ source: { root: "/repo" } });
-    vm.runInContext("initDetails({}, cx)", Object.assign(details, { cx }));
     const menus = load("mods/t3-files/menus.js");
     menus.props = () => ({ source: { root: "/repo" } });
     vm.runInContext('readFolder({ dir: "" }, cx)', Object.assign(menus, { cx }));
@@ -71,9 +68,6 @@ async function check(checking) {
     spaceMenu.props = () => ({ tab: "space", target: { id: "s" } });
     spaceMenu.spaces = () => [{ id: "s", folder: "/repo" }];
     new spaceMenu.Mod().init({}, cx);
-    const ranges = load("mods/t3-actions/review-details.js");
-    ranges.props = () => ({ source: { space: "s" } });
-    vm.runInContext("initRangeMenu({}, cx)", Object.assign(ranges, { cx }));
     const bar = load("extras/mods/pulls-review/bar.js");
     bar.spaces = () => [{ active: true, folder: "/repo" }];
     bar.cx = { ...cx, timer: { every(_ms, fn) { fn(cx); } } };

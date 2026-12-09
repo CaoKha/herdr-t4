@@ -15,6 +15,9 @@ The optional Review page (`extras/mods/review`, for the pulls.review fork): tool
 - A separator, then the searchable Commits submenu (list at most 320).
 - Branch ranges show `head → base`, `vs base` under 640px; a commit shows its short SHA with `‹ ›`.
 - `review.scope[:commits]` opens it by command.
+- Counts, commits and refs are read afresh on every opening, outside render; a late read applies only if its token, root, space and base haven't changed.
+- It draws at once, never a "Reading…" note: the last read of the same repository root and base (`review-scope.js`, kept for the mod's run, [storage](../storage.md)), its numbers replaced as the fresh read lands. With nothing read for that root and base: the rows' names, their counts' places blank and not greyed; past 150ms still reading, `…` there. ↑/↓, Home, End and typeahead work throughout.
+- A range picked before the fresh read lands waits for it, then goes only if that row is still pickable in the fresh read (a count, or the range shown); otherwise nothing happens and the menu stays with the fresh counts. Commits opens at once, on the last read's commits until the fresh ones land.
 
 ## Comparison target
 

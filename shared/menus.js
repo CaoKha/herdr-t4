@@ -24,7 +24,7 @@ export const MENU_CLOSED = closedKey("t3-files", "menu");
 
 /** Opens a top menu: `kind` (row, editors, folder, open-in, lines), openOverlay's `place` ({ at?, height }), `extra` its props;
  *  `keys`: opened by keys, its first row lit. */
-export const openMenu = (kind, place, extra, keys = false) => openPopup({ mod: extra.menuMod ?? "t3-files", width: MENU_W, ...place, props: { ...extra, files: kind } }, null, null, keys);
+export const openMenu = (kind, place, extra, keys = false) => openPopup({ mod: extra.menuMod ?? "t3-files", width: MENU_W, ...place, props: { ...extra, files: kind } }, null, keys);
 
 /** The space and tab a menu was opened on are still the ones shown, plus any caller check (Files' live root). */
 const sourceOkay = (s, check = null) => {
@@ -161,7 +161,7 @@ function items(view) {
 function openSub(view, i, lit) {
   const p = props(), it = items(view)[i];
   openBeside(view, i, it.id, { top: 4 + i * ui(MENU_ROW), width: MENU_W - 8 }, { mod: menuMod(), width: MENU_W, height: menuHeight(p.editors.length),
-    props: { menuMod: menuMod(), files: it.sub, source: p.source, path: p.path, editors: p.editors } }, null, lit);
+    props: { menuMod: menuMod(), files: it.sub, source: p.source, path: p.path, editors: p.editors } }, lit);
 }
 
 function choose(view, i, cx, lit = false) {

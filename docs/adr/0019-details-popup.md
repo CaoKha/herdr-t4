@@ -1,5 +1,7 @@
 # The details are a native popup under the main workspace button
 
+> Superseded by [0023](0023-no-details-popup.md): Details and its button are gone.
+
 This is a separate matter from the panel tabs of [0017](0017-space-panel-surfaces.md).
 
 The details are a native popup under the main workspace button, not a tab. Workspace holds the locked machine/directory, Open in and the global Actions, with the Review row below: its main half shows Review and its arrow opens the Review range menu; no branch switching, PR info or Git write actions. On opening it captures its source, and becomes invalid as soon as the space/terminal tab changes. The panel entry point is at the top right of the window; opening the panel closes the details; while maximized, entering the details first restores the work column.
@@ -14,4 +16,4 @@ When a menu opens, no row is highlighted in advance; while Review hasn't shown a
 
 The details can be used with the keyboard: when opened by keyboard the first control has the focus ring, ↑/↓ change rows, ←/→ switch between a split's two halves; a row menu opened by keyboard lights its first row, and after closing, the keyboard returns to its arrow; the computer name row isn't reached by arrow keys.
 
-Later, the range menu keeps the numbers last read for the same repository and base to show on opening, and still rereads on every opening. A range picked early only runs once the new result confirms it. The current behaviour is in the [Details spec](../internals/specs/details.md).
+Later, the range menu keeps the numbers last read for the same repository and base to show on opening, and still rereads on every opening. A range picked early only runs once the new result confirms it.

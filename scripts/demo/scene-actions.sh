@@ -23,6 +23,6 @@ focus "$t"
 r=$(demo herdr-app do terminal.open "$retro")
 first_turn "$(echo "$r" | jq -r .terminal)"; sleep 5
 
-# Synthetic chevron bounds, not a click on the default bar's Details button.
+# Synthetic chevron bounds: the herdr-t3 layout has no Actions control to click.
 demo herdr-app do 'demo-stage.actions-menu:{"x":1884,"y":9,"width":26,"height":26}' >/dev/null; sleep 1
 demo herdr-app shot "$D/actions.png"

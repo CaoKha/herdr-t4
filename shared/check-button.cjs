@@ -78,33 +78,25 @@ calls({ text: "Go", act: () => clicked++ }).find(([k]) => k === "on_click")[1](n
 assert.equal(clicked, 1);
 assert.deepEqual(arg(calls({ icon: "x.svg", label: "Wrap", on: true, disabled: true, surface: "card" }), "bg"), [], "a disabled toggle isn't pressed: no on fill");
 
-// split() `row`, T3's details panel (isPanel, ghost): one group, so its fill is the group's, with the seam; its chevron always shows.
-const flat = (c) => c.flatMap((call) => call[0] === "child" ? flat(call[1].calls) : [call]);
 const group = (o) => split(t, { id: "g", mainId: "m", moreId: "x", chevron: "c.svg", ...o }, (m) => m, (x) => x).calls;
-const pair = (o) => { const g = flat(group({ size: "row", ...o })); return { bg: new Set(arg(g, "bg")), svg: arg(g, "svg") }; };
-assert.equal(pair({}).bg.size, 0, "at rest: no fill, no seam");
-assert.deepEqual(pair({}).svg, ["c.svg"], "at rest the chevron still says there's a menu");
-assert.ok(pair({ hot: "main" }).bg.has("#ffffff12") && pair({ hot: "main" }).bg.has("BORDER"), "hovered: 7% under both halves, the seam shown");
-assert.ok(pair({ on: true }).bg.has("#ffffff1f"), "menu open: 12%");
-assert.equal(pair({ hot: "main", locked: true }).bg.size, 0, "a locked main half doesn't light the pair");
 
-// split() `xs`, T3's header (OpenInPicker, ProjectScriptsControl: a Group of xs outline buttons): one `input` outline round
+// split(), T3's header (OpenInPicker, ProjectScriptsControl: a Group of xs outline buttons): one `input` outline round
 // both halves and its full-height rule at rest, no fill; the half under the pointer fills alone, the chevron's 7% while its menu is open.
 {
   const half = (calls, id) => calls.find(([k, el]) => k === "child" && el.calls.some(([s, v]) => s === "id" && v === id))[1].calls;
-  const rest = group({ size: "xs", surface: "chrome" });
+  const rest = group({ surface: "chrome" });
   assert.deepEqual([arg(rest, "h")[0], arg(rest, "border_color")[0], arg(rest, "bg").length], [24, "INPUT", 0], "24 high, outlined in input, no fill at rest");
   assert.ok(rest.some(([k]) => k === "border_1"), "outlined");
   const rule = half(rest, "g-rule");
   assert.deepEqual([arg(rule, "bg")[0], arg(rule, "h")[0]], ["INPUT", 22], "the rule shows at rest, the outline's full inside height");
   assert.deepEqual([arg(half(rest, "m"), "w")[0], arg(half(rest, "x"), "w")[0]], [24, 23], "T3's 25 and 24 wide halves, the outline drawn by the group");
-  const hot = group({ size: "xs", surface: "chrome", hot: "main" });
+  const hot = group({ surface: "chrome", hot: "main" });
   assert.deepEqual([arg(hot, "bg"), arg(half(hot, "m"), "bg"), arg(half(hot, "x"), "bg")], [[], ["#ffffff0a"], []], "hovered: only that half fills, chrome's 4%");
-  const open = group({ size: "xs", surface: "chrome", on: true });
+  const open = group({ surface: "chrome", on: true });
   assert.deepEqual([arg(half(open, "m"), "bg"), arg(half(open, "x"), "bg")], [[], ["#ffffff12"]], "menu open: the chevron's half 7%");
-  const wide = half(group({ size: "xs", wide: true }), "m");
+  const wide = half(group({ wide: true }), "m");
   assert.deepEqual([arg(wide, "w"), arg(wide, "pl")[0], arg(wide, "pr")[0]], [[], 5, 7], "with words: T3's xs padding, its svg 2 into it");
-  const off = group({ size: "xs", disabled: true });
+  const off = group({ disabled: true });
   assert.deepEqual(arg(off, "opacity"), [DISABLED], "disabled: the whole control fades, outline too");
   assert.equal(arg(half(off, "m"), "opacity").length, 0, "not twice");
 }

@@ -1,5 +1,5 @@
 // Actions, as T3 Code's run button: commands you start with one click, kept in shared state. In a bar it draws "▶ Dev | ▾";
-// the menu, the editor and Details (cmd-shift-b) are this mod opened as overlays.
+// the menu and the editor are this mod opened as overlays.
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { theme, run, openOverlay, closeOverlay, props, setShared, spaces, nextCommand, shared } from "herdr";
@@ -7,12 +7,7 @@ import { glow } from "./tip.js";
 import { stopsInit, stopsEnd, stop, focusRoot, onStop } from "./focus.js";
 import { KEY } from "./store.js";
 import { button, radiusOf } from "./button.js";
-import { trigger } from "./trigger.js";
-import { toggleDetails, dismissDetails, layerClosed, openedDetails, MENU_CLOSED, DETAILS_CLOSED } from "./details-popup.js";
-import { initDetails, detailsView, openInMenu, directoryMenu, detailsItemsMenu } from "./workspace-details.js";
-import { initRangeMenu, rangeMenu, closeRangeMenu, initCommits, commitsMenu } from "./review-details.js";
-import { MOD, ICONS, icon, lit, state, barControl, openBarMenu, initMenu, actionsMenu } from "./actions.js";
-import { awaitTargets } from "./open-in.js";
+import { MOD, ICONS, icon, lit, state, barControl, openBarMenu, initMenu, actionsMenu, MENU_CLOSED } from "./actions.js";
 import { dialog, dialogTitle, dialogButton } from "./dialog.js";
 import { initCleanUp, cleanUpView } from "./clean-up.js";
 import { ui, fitBlock } from "./layout-settings.js";
@@ -128,14 +123,8 @@ export default class Actions extends View {
     const overlay = props()?.actions;
     if (overlay === "edit") initEditor(this, cx);
     if (overlay === "menu") initMenu(this, cx);
-    if (overlay === "open-in") { initMenu(this, cx); awaitTargets(cx); }
-    if (overlay === "directory-menu") initMenu(this, cx);
-    if (overlay === "details-items") initMenu(this, cx);
     if (overlay === "confirm") initConfirm(this, cx);
     if (overlay === "clean-up") initCleanUp(this, cx);
-    if (overlay === "details") { stopsInit(this, cx, "modal"); initDetails(this, cx); }
-    if (overlay === "review-scope") { stopsInit(this, cx, "modal"); initRangeMenu(this, cx); }
-    if (overlay === "review-commits") { stopsInit(this, cx, "modal"); initCommits(this); }
     if (!overlay) stopsInit(this, cx);
     // The bar's copy answers Delete's dialog and opens the demo's standalone menu at explicit chevron bounds.
     if (!overlay) cx.spawn(async (cx) => {
@@ -147,39 +136,26 @@ export default class Actions extends View {
           try { b = JSON.parse(command.slice(BAR_MENU.length)); } catch { continue; }
           if ([b?.x, b?.y, b?.width, b?.height].every(Number.isFinite) && b.width > 0 && b.height > 0) openBarMenu(b);
         }
-        else if (command === "details") { toggleDetails(); cx.notify(); }
-        else if (command === "dismiss-details") { dismissDetails(); cx.notify(); }
       }
     });
   }
 
   close() {
     stopsEnd(this);
-    if (props()?.actions === "review-scope") closeRangeMenu(this);
-    // Every menu, and every layer Details opens (the Review row's too): a press on its button that closed it mustn't reopen it.
-    if (/** @type {any} */ (this).keys || props()?.details) setShared(MENU_CLOSED, Date.now());
-    // Its own menus go with it; Details, its button shows it gone.
-    if (props()?.overlay) layerClosed(props().overlay);
+    // A press on its button that closed the menu mustn't reopen it.
+    if (/** @type {any} */ (this).keys) setShared(MENU_CLOSED, Date.now());
   }
 
   render(cx) {
     const overlay = props()?.actions;
     if (overlay === "menu") return actionsMenu(this);
-    if (overlay === "open-in") return openInMenu(this);
-    if (overlay === "directory-menu") return directoryMenu(this);
-    if (overlay === "details-items") return detailsItemsMenu(this);
     if (overlay === "edit") return editorView(this);
     if (overlay === "confirm") return confirmView(this);
     if (overlay === "clean-up") return cleanUpView(this, cx);
-    if (overlay === "details") return detailsView(this);
-    if (overlay === "review-scope") return rangeMenu(this);
-    if (overlay === "review-commits") return commitsMenu(this);
     const home = shared(KEY.home);
     return focusRoot(this, h_flex().size_full().items_center().justify_end()
       // Home has no project to run them in.
-      .when(!home || !spaces().some(s => s.active && s.id === home), el => el.child(h_flex().id("actions-fit").flex_none().pr(props()?.details ? 0 : 8).items_center().on_size_change((size) => fitBlock(this, size))
-        .when(!props()?.details, el => el.child(barControl(this, theme())))
-        .when(Boolean(props()?.details), el => el.child(trigger(this, theme(), "details-toggle", { icon: "mods/t3-actions/icons/square-menu.svg", label: "Details",
-          action: "t3-tabs.details", below: true, open: Boolean(openedDetails()), closed: DETAILS_CLOSED, onOpen: (b) => toggleDetails(b) }))))));
+      .when(!home || !spaces().some(s => s.active && s.id === home), el => el.child(h_flex().id("actions-fit").flex_none().pr(8).items_center().on_size_change((size) => fitBlock(this, size))
+        .child(barControl(this, theme())))));
   }
 }
