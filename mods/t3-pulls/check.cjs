@@ -188,7 +188,7 @@ function makePage({ spaces, panes = [], slots = ["files", "panel-empty", "pulls"
   const element = kit.elements({ args: "all" });
   class Clock extends Date { static now() { return w.now; } }
   const ctx = vm.createContext({ View: class {}, div: element, svg: element, image: (src) => element("image", src), h_flex: element, v_flex: element,
-    Input: { new: element }, TextView: { markdown: (id, text) => element("markdown", text) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
+    Input: { new: element }, TextView: { markdown: (id, text) => element("markdown", text), html: (id, text) => element().id(id).child(text) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
     InputState: { new: () => { let v = ""; return { on() {}, value: () => v, set_value(x) { v = x; }, focus() {} }; } },
     // A box the person types in with `type(text)`, as its change event would tell the page.
     TextareaState: { new: (o) => {

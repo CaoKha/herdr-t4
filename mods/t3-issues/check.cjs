@@ -145,7 +145,7 @@ function makePage({ spaces, branch = "feat/eng-12-x", key = "keychain", open = t
   const layout = () => ({ id: "root", children: [{ id: "work" }, { id: "panel", hidden: !w.open, children: [body] }] });
   const element = kit.elements({ args: "all" }), appDir = tempHome();
   const ctx = vm.createContext({ View: class {}, div: element, svg: element, image: (src) => element("image", src), h_flex: element, v_flex: element,
-    Input: { new: element }, TextView: { markdown: (id, text) => element("markdown", text) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
+    Input: { new: element }, TextView: { markdown: (id, text) => element("markdown", text), html: (id, text) => element().id(id).child(text) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
     Popover: { new: (id) => element("popover").id(id) },
     InputState: { new: () => { let v = ""; const s = { events: {}, on(n, f) { s.events[n] = f; }, value: () => v, set_value(x) { v = x; }, focus() {}, type(x) { v = x; s.events.change?.({}, cx); } }; w.searchBox = s; return s; } },
     TextareaState: { new: (o) => {

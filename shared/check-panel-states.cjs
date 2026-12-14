@@ -9,7 +9,7 @@ const element = kit.elements(), { find, fire, strings } = kit;
 const state = {};
 const context = vm.createContext({ ui: (n) => n, 
   div: () => element(), svg: (src) => element("svg", src), h_flex: () => element(), v_flex: () => element(),
-  Popup: { new: (id, child) => element("popup").id(id).child(child) },
+  Popup: { new: (id, child) => element("popup").id(id).child(child) }, TextView: { html: (id, text) => element().id(id).child(text) },
   shared: (k) => state[k], setShared: (k, v) => { state[k] = v; }, keys: () => [], window: () => ({}),
 });
 const src = (f) => kit.strip(fs.readFileSync(path.join(__dirname, f), "utf8"));
@@ -33,6 +33,12 @@ const cx = { notify() {}, stop_propagation() {} };
   assert.deepEqual(tried, ["retry"]);
   fire(find(bar(), "page-error-retry"), "on_hover", false, cx);
   assert.equal(view.hot, null, "and goes out with it");
+}
+
+// A message reads as it came, markup and line breaks included, in text the person can select.
+{
+  const bar = errorBar(t, "page-error", "gh: <org> & *SSO*\nretry", () => {}, {});
+  assert.deepEqual(strings(find(bar, "page-error-text")), ["gh: &lt;org&gt; &amp; *SSO*<br>retry"]);
 }
 
 // A bar drawn without a view (a page that tracks no hover) still acts.
