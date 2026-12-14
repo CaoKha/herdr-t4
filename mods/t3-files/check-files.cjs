@@ -69,7 +69,7 @@ function makePage({ page = "files", spaces = [space("s1", "/r", true)], panes = 
   const layout = { id: "root", children: [{ id: "work" }, { id: "panel", children: [body] }] };
   const ctx = vm.createContext({ checking: () => false,
     View: class {}, div: element, svg: element, image: (src) => element("image", src), h_flex: element, v_flex: element,
-    Input: { new: element }, Editor: { new: (state) => element("editor", state) }, TextView: { markdown: element }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
+    Input: { new: element }, Editor: { new: (state) => element("editor", state) }, TextView: { markdown: element, html: (id, text) => element().id(id).child(text) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
     InputState: { new: () => { let v = ""; const events = w.inputEvents = {}; return { on(name, f) { events[name] = f; }, value: () => v,
       set_value(x) { assert.ok(!w.drawing, "InputState.set_value must run outside the draw"); v = x; }, focus() { events.focus?.({}, cx); } }; } },
     EditorState: { new: (o) => { const e = { wrap: o.soft_wrap, text: o.value, language: o.language, font_family: o.font_family, syntax: o.syntax, released: false, release() { this.released = true; return true; } }; w.made.push(e); return e; } },
