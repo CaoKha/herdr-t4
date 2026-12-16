@@ -278,6 +278,7 @@ async function linearPage() {
   assert.ok(find(root, "t3-issues-refresh") && find(root, "t3-issues-state") && find(root, "t3-issues-more"), "one header row: Refresh, the state, ⋯");
   assert.equal(find(root, "t3-issues-actions"), null, "no row of its own above the title");
   same(strings(find(root, "t3-issues-title")), ["Issue 9", "ENG-9"], "the identifier right after the title");
+  same(find(root, "t3-issues-title-text")?.style.selectable, [true], "the title can be selected and copied");
   const press = (id) => { const n = find(root, id); n.handlers["on_mouse_down:left"]({ bounds: { x: 0, y: 0, width: 24, height: 24 } }, p.cx); n.handlers.on_click({}, p.cx); };
   press("t3-issues-state");
   root = (await p.draw()).root;

@@ -6,7 +6,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { checking, spaces, exec, theme, nextCommand } from "herdr";
 import { panelState, closeSurface, openReview, REVIEW_PROBLEMS } from "./panel.js";
 import { tint, GROUP_GAP } from "./button.js";
-import { loadingState, emptyState, errorBar, noticeBar } from "./panel-states.js";
+import { loadingState, emptyState, errorBar, noticeBar, copyable } from "./panel-states.js";
 import { stopsInit, enter, stop } from "./focus.js";
 import { keycap } from "./palette.js";
 import { listPRs, prDetail, writePR, OPEN_PAGE } from "./gh.js";
@@ -352,7 +352,7 @@ export default class Pulls extends View {
       .child(v_flex().id(`t3-pulls-detail-${n}`).flex_1().min_h(0).overflow_y_scrollbar().px(12).pb(16)
         .child(h_flex().id("t3-pulls-title").pt(4).gap(8).items_center().text_size(ui(14))
           .child(stateIcon(this, t, s, 16))
-          .child(div().min_w(0).truncate().font_medium().child(pr.title))
+          .child(div().min_w(0).child(copyable("t3-pulls-title-text", pr.title, t.foreground, ui(14)).font_medium()))
           .child(div().flex_none().text_color(t.dim).child(`#${n}`)))
         .child(h_flex().pt(4).min_w(0).gap(4).items_center().text_size(ui(12)).text_color(t.dim)
           .child(div().flex_none().child(`${pr.author?.login ?? "ghost"} ·`))

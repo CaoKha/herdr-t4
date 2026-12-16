@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16
+
+- A pull request's or an issue's title, at the top of its page in Pull requests or Issues, can be selected with the mouse and copied.
+
 ## 2026-12-14
 
 - An error or notice in Pull requests, Issues, Files or Review, such as a message from `gh` or `git`, can be selected with the mouse and copied, in its red bar and in the hint under a page's empty state.

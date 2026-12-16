@@ -8,8 +8,8 @@ import { stop } from "./focus.js";
 import { alpha } from "./color.js";
 import { ui } from "./layout-settings.js";
 
-/** `text` the person can select and copy, shown as it came: a message from gh or git may hold `<`, `&` or line breaks. */
-function copyable(id, text, color, size) {
+/** `text` the person can select and copy, shown as it came: a message from gh or git, or a title, may hold `<`, `&` or line breaks. */
+export function copyable(id, text, color, size) {
   const html = String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
   return TextView.html(id, html).selectable(true).scrollable(false).text_color(color).text_size(size);
 }
