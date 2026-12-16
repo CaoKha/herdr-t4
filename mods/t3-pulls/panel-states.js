@@ -1,5 +1,5 @@
 // What the Files and Review pages show while there's nothing else to (docs/adr/0013): loading, empty and failed, one way
-// on both. Each paints no background: the panel's shows through.
+// on both, and `copyable`, text the person can select. Each paints no background: the panel's shows through.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import { button as drawButton, radiusOf, keepPress } from "./button.js";
@@ -8,8 +8,8 @@ import { stop } from "./focus.js";
 import { alpha } from "./color.js";
 import { ui } from "./layout-settings.js";
 
-/** `text` the person can select and copy, shown as it came: a message from gh or git may hold `<`, `&` or line breaks. */
-function copyable(id, text, color, size) {
+/** `text` the person can select and copy, shown as it came: a message from gh or git, or a title, may hold `<`, `&` or line breaks. */
+export function copyable(id, text, color, size) {
   const html = String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
   return TextView.html(id, html).selectable(true).scrollable(false).text_color(color).text_size(size);
 }

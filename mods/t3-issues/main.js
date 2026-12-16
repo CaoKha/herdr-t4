@@ -7,7 +7,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { checking, spaces, theme, nextCommand, run } from "herdr";
 import { panelState, closeSurface, showPage } from "./panel.js";
 import { tint } from "./button.js";
-import { loadingState, emptyState, errorBar, noticeBar } from "./panel-states.js";
+import { loadingState, emptyState, errorBar, noticeBar, copyable } from "./panel-states.js";
 import { stopsInit, enter, stop } from "./focus.js";
 import { keycap } from "./palette.js";
 import { alpha } from "./color.js";
@@ -377,7 +377,7 @@ export default class Issues extends View {
       .child(v_flex().id(`t3-issues-detail-${issue.id}`).flex_1().min_h(0).overflow_y_scrollbar().px(12).pb(16)
         .child(h_flex().id("t3-issues-title").pt(4).gap(8).items_center().text_size(ui(14))
           .child(stateIcon(this, t, issue.state, 16))
-          .child(div().min_w(0).truncate().font_medium().child(issue.title))
+          .child(div().min_w(0).child(copyable("t3-issues-title-text", issue.title, t.foreground, ui(14)).font_medium()))
           .child(div().flex_none().text_color(t.dim).child(issue.ref)))
         .child(h_flex().id("t3-issues-facts").pt(4).gap(4).flex_wrap().text_size(ui(12)).text_color(t.dim)
           .children(facts.flatMap((f, i) => i ? [div().flex_none().child("·"), div().flex_none().child(f)] : [div().flex_none().child(f)])))

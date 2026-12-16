@@ -254,6 +254,7 @@ async function reads() {
   assert.ok(find(root, "t3-pulls-detail"), "a branch's only PR shows its detail at once");
   assert.equal(find(root, "t3-pulls-back"), null, "with no list behind it to go back to");
   same(strings(find(root, "t3-pulls-title")), ["PR 7", "#7"], "the number right after the title");
+  same(find(root, "t3-pulls-title-text")?.style.selectable, [true], "the title can be selected and copied");
   assert.ok(find(root, "t3-pulls-tab-branch"), "the switch stays: no list to go back to");
   same(strings(find(root, "t3-pulls-stack")).filter((s) => /^#/.test(s)), ["#8", "#7"], "the stack: #8 is based on #7's head");
   assert.ok(strings(find(root, "t3-pulls-reviewers")).includes("bo"));
