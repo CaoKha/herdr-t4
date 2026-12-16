@@ -1,5 +1,5 @@
 // What the Files and Review pages show while there's nothing else to (docs/adr/0013): loading, empty and failed, one way
-// on both. Each paints no background: the panel's shows through.
+// on both, and `copyable`, text the person can select. Each paints no background: the panel's shows through.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import { button as drawButton, radiusOf, keepPress } from "./button.js";

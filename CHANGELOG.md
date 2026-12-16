@@ -2,7 +2,7 @@
 
 ## 2026-12-16
 
-- A pull request's or an issue's title, at the top of its page in Pull requests or Issues, can be selected with the mouse and copied.
+- A pull request's or an issue's title, at the top of its page in Pull requests or Issues, can be selected with the mouse and copied. A long title wraps onto more lines instead of ending in `…`.
 
 ## 2026-12-14
 
