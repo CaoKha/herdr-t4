@@ -334,6 +334,19 @@ async function linearPage() {
   p.w.writeFails = false;
   keyKept(p, (await p.draw()).root);
 
+  // An issue picked while a write is sent: its read, dropped as it may predate the write, comes once the write ends.
+  p.w.details["id-4"] = () => linFull(4, { pageInfo: { hasNextPage: false }, nodes: [] });
+  p.w.hold = (cmd, args) => cmd === "fetch" && args[0].includes("issueUpdate");
+  p.view.write(p.st(), issue(), { kind: "state", target: STATES[0] }, p.cx);
+  p.view.pick(p.st(), lin(4), p.cx); await p.settle();
+  assert.ok(!p.st().details.has("id-4"), "read during the write: dropped");
+  p.w.hold = null; p.w.held.shift()(); await p.settle();
+  assert.ok(p.st().details.get("id-4")?.issue, "the write done: the issue shown is read");
+  const reads9 = () => p.w.fetches.filter((f) => f.body.query.includes("issue(id: $id)") && f.body.variables.id === "id-9").length, before9 = reads9();
+  root = (await p.draw()).root;
+  find(root, "t3-issues-back").handlers.on_click({}, p.cx); await p.settle();
+  same([reads9(), Boolean(p.st().details.get("id-9")?.issue)], [before9 + 1, true], "Back to the written issue: read again");
+
   // Mine, then a search: the last keystroke's only, once typing pauses; the query in flight isn't asked again.
   p.view.setTab(p.st(), "mine", p.cx);
   root = (await p.draw()).root;

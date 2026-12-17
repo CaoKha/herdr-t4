@@ -201,7 +201,7 @@ function makePage({ spaces, panes = [], slots = ["files", "panel-empty", "pulls"
     // A field the person types in with `type(text)` and presses Enter in with `submit()`, as its events would tell the page.
     InputState: { new: (o = {}) => {
       let v = "";
-      const s = { placeholder: o.placeholder, events: {}, focused: 0, on(name, f) { s.events[name] = f; }, value: () => v, set_value(x) { v = x; }, focus() { s.focused++; },
+      const s = { placeholder: o.placeholder, events: {}, focused: 0, on(name, f) { s.events[name] = f; }, value: () => v, set_value(x) { v = x; }, focus() { s.focused++; Promise.resolve().then(() => s.events.focus?.({}, cx)); },
         type(x) { v = x; s.events.change?.({}, cx); }, submit() { s.events.submit?.({}, cx); }, blur() { s.events.blur?.({}, cx); } };
       w.inputs.push(s);
       return s;
@@ -616,6 +616,32 @@ async function conversation() {
   assert.ok(ghWrites(p.w).at(-1).args.some((a) => a.includes("unresolveReviewThread")));
   p.w.writeFails = false;
 
+  // A PR picked while a write is sent: its read, dropped as it may predate the write, comes once the write ends, done or refused.
+  for (const fails of [false, true]) {
+    p.view.pick(p.st(), 7, p.cx); await p.settle();
+    p.w.writeFails = fails;
+    p.w.hold = (cmd, args) => cmd === "gh" && args[1]?.startsWith("repos/");
+    p.view.write(p.st(), p.st().details.get(7).pr, { kind: "comment", body: "x" }, p.cx);
+    p.st().details.delete(5);
+    p.view.pick(p.st(), 5, p.cx); await p.settle();
+    assert.ok(!p.st().details.has(5), "read during the write: dropped");
+    p.w.hold = null; p.w.held.shift()(); await p.settle();
+    assert.ok(p.st().details.get(5)?.pr, `the write ${fails ? "refused" : "done"}: the PR shown is read`);
+  }
+  p.w.writeFails = false;
+  // The written PR, not shown when its write is done: read again when it shows, Back to the branch's only PR included.
+  p.view.setTab(p.st(), "branch", p.cx); await p.settle();
+  const reads7 = () => p.w.ran.filter((r) => r.cmd === "gh" && r.args.includes("number=7") && r.args.some((a) => a.includes("latestOpinionatedReviews"))).length;
+  p.w.hold = (cmd, args) => cmd === "gh" && args[1]?.startsWith("repos/");
+  p.view.write(p.st(), p.st().details.get(7).pr, { kind: "comment", body: "y" }, p.cx);
+  p.view.pick(p.st(), 5, p.cx); await p.settle();
+  p.w.hold = null; p.w.held.shift()(); await p.settle();
+  const before7 = reads7();
+  root = (await p.draw()).root;
+  find(root, "t3-pulls-back").handlers.on_click({}, p.cx); await p.settle();
+  same([p.view.shownNumber(p.st()), reads7(), Boolean(p.st().details.get(7)?.pr)], [7, before7 + 1, true], "Back: #7 read again");
+  p.view.pick(p.st(), 7, p.cx); await p.settle();
+
   // On another machine too: gh runs here.
   p.w.spaces.push(space("s2", "/q", false, "vps"));
   p.activate("s2");
@@ -653,14 +679,16 @@ async function reviewers() {
   same(rowsOf(root).slice(1), ["bo", "Requested", "Add reviewer"]);
   assert.ok(find(root, "t3-pulls-reviewer-bo-remove"), "a request can be taken back");
 
-  // Add: the field opens with who can be asked; a pick asks them at once.
-  find(root, "t3-pulls-reviewer-add").handlers.on_click({}, p.cx); await p.settle();
+  // Add: the field opens with who can be asked, drawn before it has the keyboard (Herdr tells that later); a pick asks them at once.
+  find(root, "t3-pulls-reviewer-add").handlers.on_click({}, p.cx);
+  root = (await p.draw()).root;
+  assert.ok(find(root, "t3-pulls-reviewer-field"), "open before the field's focus lands");
   root = (await p.draw()).root;
   const field = p.w.inputs.find((i) => i.placeholder === "Add a reviewer");
   assert.ok(field.focused, "the keyboard in the field");
   same(["cy", "dee"].map((l) => Boolean(find(root, `t3-pulls-reviewer-pick-${l}`))), [true, true]);
   assert.ok(!find(root, "t3-pulls-reviewer-pick-ann") && !find(root, "t3-pulls-reviewer-pick-bo"), "not the author, nor one already asked");
-  // The keyboard leaving the field closes it, unless it went to one the field offers (Tab).
+  // The keyboard leaving the field closes it, unless it went to one the field offers (Tab); Tab on past them closes it too.
   p.sh["t3.focus"] = p.view.fs.me;
   p.view.fs.handles.set("t3-pulls-reviewer-pick-dee", { focus() {}, is_focused: () => true });
   field.blur();
@@ -668,7 +696,11 @@ async function reviewers() {
   root = (await p.draw()).root;
   assert.ok(find(root, "t3-pulls-reviewer-field"), "on one offered: still open");
   p.view.fs.handles.delete("t3-pulls-reviewer-pick-dee");
+  root = (await p.draw()).root;
+  assert.ok(find(root, "t3-pulls-reviewer-add") && !find(root, "t3-pulls-reviewer-field"), "past them: closed");
   p.sh["t3.focus"] = null;
+  find(root, "t3-pulls-reviewer-add").handlers.on_click({}, p.cx); await p.settle();
+  root = (await p.draw()).root;
   field.blur();
   await p.draw();
   root = (await p.draw()).root;

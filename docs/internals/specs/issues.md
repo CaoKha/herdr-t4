@@ -39,7 +39,7 @@ The space panel's Issues page (`t3-issues`, the `issues` slot of `panel-body`, a
 ## Writes (Linear only)
 
 - State: `issueUpdate(id, { stateId })`, shown at once on the detail and every list row of that issue, put back if Linear refuses. Comment: `commentCreate({ issueId, body })`; reply: with `parentId`, the thread's first comment. Typed text only in the request's JSON variables.
-- Pull requests' rules: one write at a time per space, every write control disabled meanwhile, never retried, a failure in the red bar (text sent: it may have gone through, refresh first) with the draft kept, a successful one reads the detail again, and a detail read that ends during a write is dropped.
+- Pull requests' rules: one write at a time per space, every write control disabled meanwhile, never retried, a failure in the red bar (text sent: it may have gone through, refresh first) with the draft kept, a detail read that ends during a write is dropped, and when the write ends the detail shown then is read again (the written issue after a done write, any other issue picked meanwhile either way); a done write's issue no longer shown is forgotten and read when it shows again, Back included.
 
 ## Reading
 
