@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-17
+
+- In Pull requests, a pull request's **Reviewers** can be changed: **Add reviewer** lists who can be asked (or type a login, or a team of the repository's owner as `org/team`), the × on a requested reviewer takes the request back at once, with Undo, and ↻ on one who already reviewed asks them again, as GitHub's re-request. Only on an open pull request your `gh` login can change.
+
 ## 2026-12-16
 
 - A pull request's or an issue's title, at the top of its page in Pull requests or Issues, can be selected with the mouse and copied. A long title wraps onto more lines instead of ending in `…`.

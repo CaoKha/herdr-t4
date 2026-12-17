@@ -21,7 +21,7 @@ export async function listPRs({ repo, branch }) {
 }
 
 const DETAIL = `query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-  ${CARD} body bodyHTML headRefOid baseRefOid mergeable mergeStateStatus reviewDecision
+  ${CARD} body bodyHTML headRefOid baseRefOid mergeable mergeStateStatus reviewDecision viewerCanUpdate
   latestOpinionatedReviews(first: 50) { nodes { state author { login } } }
   commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { nodes { __typename
     ... on CheckRun { name status conclusion detailsUrl } ... on StatusContext { context state targetUrl } } } } } } } } } }`;
@@ -88,12 +88,26 @@ const REPLY = "mutation($id: ID!, $body: String!) { addPullRequestReviewThreadRe
 const RESOLVE = "mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { thread { id isResolved } } }";
 const REOPEN = "mutation($id: ID!) { unresolveReviewThread(input: { threadId: $id }) { thread { id isResolved } } }";
 
+// Who can be asked to review: GitHub offers its assignable users; anyone past the first 100 can still be typed.
+const ASSIGNABLE = "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { assignableUsers(first: 100) { nodes { login } } } }";
+
+export async function reviewerCandidates(repo) {
+  return ((await gql(ASSIGNABLE, ownerName(repo)))?.repository?.assignableUsers?.nodes ?? []).map((n) => n?.login).filter(Boolean);
+}
+
 /**
- * The one write `w` asks for: a `reply` to a review thread, `resolve` or `reopen` it, or a new `comment` on PR `number`. What
- * the person typed only ever goes as a raw `-f` field, which gh never reads as a number, a boolean or `@file`. Never retried.
+ * The one write `w` asks for: a `reply` to a review thread, `resolve` or `reopen` it, a new `comment` on PR `number`, or a
+ * `reviewer` (a login, or a team's `org/slug`) asked to review (`request`) or no longer (`unrequest`). What the person typed
+ * only ever goes as a raw `-f` field, which gh never reads as a number, a boolean or `@file`. Never retried.
  */
 export async function writePR(repo, number, w) {
   if (w.kind === "comment") return gh(["api", `repos/${repo}/issues/${number}/comments`, "--method", "POST", "-f", `body=${w.body}`]);
+  if (w.kind === "request" || w.kind === "unrequest") {
+    const team = w.reviewer.includes("/") ? w.reviewer.split("/")[1] : null;
+    // DELETE requires `reviewers`, even empty: `reviewers[]` alone is gh's empty array.
+    const who = team ? ["-f", `team_reviewers[]=${team}`, ...(w.kind === "unrequest" ? ["-f", "reviewers[]"] : [])] : ["-f", `reviewers[]=${w.reviewer}`];
+    return gh(["api", `repos/${repo}/pulls/${number}/requested_reviewers`, "--method", w.kind === "request" ? "POST" : "DELETE", ...who]);
+  }
   if (w.kind === "reply") return gql(REPLY, { id: w.thread, body: w.body });
   return gql(w.kind === "resolve" ? RESOLVE : REOPEN, { id: w.thread });
 }
