@@ -43,14 +43,14 @@ export default class Pulls extends View {
     this.search.on("change", (_e, cx) => cx.notify());
     this.search.on("focus", (_e, cx) => { this.searchFocused = true; cx.notify(); });
     this.search.on("blur", (_e, cx) => { this.searchFocused = false; cx.notify(); });
-    // Add reviewer's field, open under one PR's Reviewers at a time: `adding` is `{ key, st, n }`, its key reviewKey's.
+    // Add reviewer's field, under one PR's Reviewers at a time: `adding` is `{ key, st, n, opening }`, its key reviewKey's,
+    // `opening` until the field first has the keyboard (reviewerOpen).
     this.reviewerSearch = InputState.new({ placeholder: "Add a reviewer" });
     this.reviewerSearch.on("change", (_e, cx) => cx.notify());
-    this.reviewerSearch.on("focus", (_e, cx) => { this.reviewerFocused = true; cx.notify(); });
-    // The keyboard leaving the field closes it, as GitHub's list closes on a press elsewhere; Tab onto one it offers keeps it.
-    this.reviewerSearch.on("blur", (_e, cx) => { this.reviewerFocused = false; cx.timer.after(0, (cx) => this.leaveReviewer(cx)); cx.notify(); });
+    this.reviewerSearch.on("focus", (_e, cx) => { this.reviewerFocused = true; if (this.adding) this.adding.opening = false; cx.notify(); });
+    this.reviewerSearch.on("blur", (_e, cx) => { this.reviewerFocused = false; cx.notify(); });
     this.reviewerSearch.on("submit", (_e, cx) => this.submitReviewer(cx));
-    /** @type {{ key: string, st: any, n: number } | null} */
+    /** @type {{ key: string, st: any, n: number, opening: boolean } | null} */
     this.adding = null;
     // Threads the person opened or shut, against threadShut's default; only this run's.
     /** @type {Map<string, boolean>} */
@@ -155,7 +155,7 @@ export default class Pulls extends View {
    * Sends one write for PR `pr` of `st`'s repository (gh.js writePR): `{ kind, thread?, body?, reviewer? }`, `thread` the review
    * thread object, `draft` the draft it empties. Resolve and Reopen show at once and are each other's undo; a review request
    * asked or taken back shows at once, taking it back offering Undo; a failure puts either back. Text sent clears its draft only
-   * once GitHub has it; a failure keeps it. Done, the detail is read again.
+   * once GitHub has it; a failure keeps it. Then the detail shown is read again.
    */
   write(st, pr, { kind, thread = null, body = undefined, reviewer = undefined }, cx, draft = null) {
     if (st.writing || !st.info) return;
@@ -182,7 +182,13 @@ export default class Pulls extends View {
         st.actionError = writeError(kind, problem ? `${problem.title}: run ${problem.command}.` : message);
       } finally {
         st.writing = null;
-        if (done && this.states.get(st.id) === st && st.info?.repo === repo) this.readDetail(st, n, cx);
+        // What shows now is read: a read of it during the write was dropped, and a done write changed its own. One detail read
+        // lands at a time, so a written PR no longer shown is forgotten, to be read when it shows again.
+        const now = this.shownNumber(st);
+        if (this.states.get(st.id) === st && st.info?.repo === repo) {
+          if (done && now !== n) st.details.delete(n);
+          if (now != null && (done || now !== n)) this.readDetail(st, now, cx);
+        }
         cx.notify();
       }
     });
@@ -269,7 +275,7 @@ export default class Pulls extends View {
     return h_flex().id("t3-pulls-bar").flex_1().min_w(0).h_full().gap(8).items_center()
       .child(st.picked != null
         ? control(this, t, "t3-pulls-back", "arrow-left", st.tab === "repo" ? "Back to the repository's pull requests" : "Back to the branch's pull requests",
-          (cx) => { st.picked = null; st.actionError = null; this.menu = null; cx.notify(); }, { size: "sm", iconSize: 14 })
+          (cx) => { this.menu = null; this.setTab(st, st.tab, cx); }, { size: "sm", iconSize: 14 })
         : segmented(this, t, [tab("branch", "Branch", st.branch?.length), tab("repo", "Repo", st.open ? st.openTotal : undefined)], { role: "tab" }))
       .child(searching ? this.searchField(t) : div().flex_1())
       .child(control(this, t, "t3-pulls-refresh", "refresh-cw", "Refresh pull requests", (cx) => refreshPage(this, cx)))
@@ -452,7 +458,7 @@ export default class Pulls extends View {
     if (!rows.length) rows.push(note(t, "No reviewers."));
     if (pr.reviewersError) rows.push(note(t, `Review requests couldn't be read: ${pr.reviewersError}`));
     if (!can) return rows;
-    if (this.adding?.key !== this.reviewKey(st, pr)) {
+    if (!this.reviewerOpen(st, pr)) {
       rows.push(line(this, t, "t3-pulls-reviewer-add", "Add reviewer", (cx) => this.openReviewer(st, pr, cx), [
         svg(icon("plus")).size(14).flex_none().text_color(t.dim), div().flex_1().min_w(0).text_color(t.dim).child("Add reviewer")]));
       return rows;
@@ -484,7 +490,7 @@ export default class Pulls extends View {
   }
 
   openReviewer(st, pr, cx) {
-    this.adding = { key: this.reviewKey(st, pr), st, n: pr.number };
+    this.adding = { key: this.reviewKey(st, pr), st, n: pr.number, opening: !this.reviewerFocused };
     this.reviewerSearch.set_value("");
     this.reviewerSearch.focus();
     const repo = st.info.repo;
@@ -498,11 +504,11 @@ export default class Pulls extends View {
     cx.notify();
   }
 
-  leaveReviewer(cx) {
-    if (!this.adding || this.reviewerFocused) return;
-    if (focusedStop(this)?.startsWith("t3-pulls-reviewer-pick-")) return;
-    this.adding = null;
-    cx.notify();
+  // Open while the field or one it offers has the keyboard, as GitHub's list closes on a press elsewhere: a press elsewhere, or
+  // Tab past the list, closes it (focus.js redraws as Tab moves).
+  reviewerOpen(st, pr) {
+    const a = this.adding;
+    return a?.key === this.reviewKey(st, pr) && (a.opening || this.reviewerFocused || Boolean(focusedStop(this)?.startsWith("t3-pulls-reviewer-pick-")));
   }
 
   addReviewer(st, pr, login, cx) {

@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- A pull request or issue opened while a change is still being sent (a comment, a reviewer, an issue's state) shows at once when the change is done, instead of "Loading…" for up to a minute.
+- In a pull request's Reviewers, Add reviewer's list also closes when Tab moves past its suggestions.
 - In Pull requests, a pull request's **Reviewers** can be changed: **Add reviewer** lists who can be asked (or type a login, or a team of the repository's owner as `org/team`), the × on a requested reviewer takes the request back at once, with Undo, and ↻ on one who already reviewed asks them again, as GitHub's re-request. Only on an open pull request your `gh` login can change.
 
 ## 2026-12-16

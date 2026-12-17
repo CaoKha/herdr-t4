@@ -213,7 +213,7 @@ export default class Issues extends View {
   /**
    * One write on `issue`, where its provider takes them: `{ kind: "state", target }` (a team state), or `{ kind: "comment" |
    * "reply", body, parent? }` (`parent` the thread's first comment) with `draft` the draft it empties. A state shows at once and
-   * goes back if refused; text clears its draft only once the provider has it. Never retried. Done, the detail is read again.
+   * goes back if refused; text clears its draft only once the provider has it. Never retried. Then the detail shown is read again.
    */
   write(st, issue, w, cx, draft = null) {
     const provider = st.provider;
@@ -236,7 +236,13 @@ export default class Issues extends View {
         st.actionError = writeError(w.kind, e?.message ?? String(e));
       } finally {
         st.writing = null;
-        if (done && this.states.get(st.id) === st && st.provider?.id === provider.id) this.readDetail(st, issue, cx);
+        // What shows now is read: a read of it during the write was dropped, and a done write changed its own. One detail read
+        // lands at a time, so a written issue no longer shown is forgotten, to be read when it shows again.
+        const now = this.shownIssue(st);
+        if (this.states.get(st.id) === st && st.provider?.id === provider.id) {
+          if (done && now?.id !== issue.id) st.details.delete(issue.id);
+          if (now && (done || now.id !== issue.id)) this.readDetail(st, now, cx);
+        }
         cx.notify();
       }
     });
@@ -266,7 +272,7 @@ export default class Issues extends View {
     return h_flex().id("t3-issues-bar").flex_1().min_w(0).h_full().gap(8).items_center()
       .child(st.picked
         ? control(this, t, "t3-issues-back", "arrow-left", st.tab === "mine" ? "Back to my issues" : "Back to the branch's issues",
-          (cx) => { st.picked = null; st.actionError = null; this.menu = null; cx.notify(); }, { size: "sm", iconSize: 14 })
+          (cx) => { this.menu = null; this.setTab(st, st.tab, cx); }, { size: "sm", iconSize: 14 })
         : segmented(this, t, [tab("branch", "Branch", st.branch?.length), tab("mine", "Mine", st.mine ? `${st.mine.items.length}${st.mine.more ? "+" : ""}` : undefined)], { role: "tab" }))
       .child(searching ? this.searchField(t) : div().flex_1())
       .when(Boolean(this.key), (el) => el.child(this.sourceMenu(t)))
