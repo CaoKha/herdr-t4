@@ -5,14 +5,14 @@ import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { checking, spaces, exec, theme, nextCommand } from "herdr";
 import { panelState, closeSurface, openReview, REVIEW_PROBLEMS } from "./panel.js";
-import { tint, GROUP_GAP } from "./button.js";
+import { tint, GROUP_GAP, keepPress } from "./button.js";
 import { loadingState, emptyState, errorBar, noticeBar, copyable } from "./panel-states.js";
-import { stopsInit, enter, stop } from "./focus.js";
+import { stopsInit, enter, stop, focusedStop } from "./focus.js";
 import { keycap } from "./palette.js";
-import { listPRs, prDetail, writePR, OPEN_PAGE } from "./gh.js";
-import { discoverRepo, ghProblem, githubParts } from "./github.js";
+import { listPRs, prDetail, writePR, reviewerCandidates, OPEN_PAGE } from "./gh.js";
+import { discoverRepo, ghProblem, githubParts, ownerName } from "./github.js";
 import { ownBranchPRs, stackedOn, prState, rollupKind, CHECK_LOOK, checksOf, reviewersOf, REVIEW_LOOK, verdict, tallies, TONE_COLOR, stackOf, matches,
-  fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace, threadRows, suggestionRows, threadShut, checksOpenByDefault, sectionSummary } from "./model.js";
+  fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace, threadRows, suggestionRows, threadShut, checksOpenByDefault, sectionSummary, withRequest, reviewerChoices } from "./model.js";
 import { initPictures } from "./pictures.js";
 import { codeFont, diffRowsOf, hunkView, languageOf } from "./code.js";
 import { inlineMenu } from "./inline-menu.js";
@@ -43,6 +43,15 @@ export default class Pulls extends View {
     this.search.on("change", (_e, cx) => cx.notify());
     this.search.on("focus", (_e, cx) => { this.searchFocused = true; cx.notify(); });
     this.search.on("blur", (_e, cx) => { this.searchFocused = false; cx.notify(); });
+    // Add reviewer's field, open under one PR's Reviewers at a time: `adding` is `{ key, st, n }`, its key reviewKey's.
+    this.reviewerSearch = InputState.new({ placeholder: "Add a reviewer" });
+    this.reviewerSearch.on("change", (_e, cx) => cx.notify());
+    this.reviewerSearch.on("focus", (_e, cx) => { this.reviewerFocused = true; cx.notify(); });
+    // The keyboard leaving the field closes it, as GitHub's list closes on a press elsewhere; Tab onto one it offers keeps it.
+    this.reviewerSearch.on("blur", (_e, cx) => { this.reviewerFocused = false; cx.timer.after(0, (cx) => this.leaveReviewer(cx)); cx.notify(); });
+    this.reviewerSearch.on("submit", (_e, cx) => this.submitReviewer(cx));
+    /** @type {{ key: string, st: any, n: number } | null} */
+    this.adding = null;
     // Threads the person opened or shut, against threadShut's default; only this run's.
     /** @type {Map<string, boolean>} */
     this.threadsOpen = new Map();
@@ -72,10 +81,12 @@ export default class Pulls extends View {
   }
 
   // What a space shows: what was read for its tab's folder on its machine, and what the person picked. `token` and `detailToken`
-  // count reads, so an answer to an older one never lands over a newer. `writing`: the write under way, one at a time.
+  // count reads, so an answer to an older one never lands over a newer. `writing`: the write under way, one at a time. `undo`:
+  // the review request just taken back, `{ repo, n, reviewer }`, offered until the next write. `candidates`: who can be asked to review, read once per repository.
   blank(sp, folder, tab = "branch") {
     return { id: sp.id, on: sp.machine ?? null, folder, tab, token: 0, detailToken: 0, reading: false, readAt: 0, info: null, problem: null,
-      gh: null, error: null, branch: null, below: [], open: null, openTotal: 0, picked: null, details: new Map(), busy: null, actionError: null, writing: null };
+      gh: null, error: null, branch: null, below: [], open: null, openTotal: 0, picked: null, details: new Map(), busy: null, actionError: null, writing: null,
+      undo: null, candidates: null };
   }
 
   read(st, cx) {
@@ -141,26 +152,32 @@ export default class Pulls extends View {
   }
 
   /**
-   * Sends one write for PR `pr` of `st`'s repository (gh.js writePR): `{ kind, thread?, body? }`, `thread` the review thread
-   * object, `draft` the draft it empties. Resolve and Reopen show at once and are each other's undo; a failure puts the thread
-   * back. Text sent clears its draft only once GitHub has it; a failure keeps it. Done, the detail is read again.
+   * Sends one write for PR `pr` of `st`'s repository (gh.js writePR): `{ kind, thread?, body?, reviewer? }`, `thread` the review
+   * thread object, `draft` the draft it empties. Resolve and Reopen show at once and are each other's undo; a review request
+   * asked or taken back shows at once, taking it back offering Undo; a failure puts either back. Text sent clears its draft only
+   * once GitHub has it; a failure keeps it. Done, the detail is read again.
    */
-  write(st, pr, { kind, thread = null, body = undefined }, cx, draft = null) {
+  write(st, pr, { kind, thread = null, body = undefined, reviewer = undefined }, cx, draft = null) {
     if (st.writing || !st.info) return;
-    const repo = st.info.repo, n = pr.number, flip = kind === "resolve" || kind === "reopen";
+    const repo = st.info.repo, n = pr.number, flip = kind === "resolve" || kind === "reopen", d = st.details.get(n);
+    const shown = reviewer && d?.pr ? withRequest(d.pr, kind, reviewer) : null;
     st.writing = { kind, thread: thread?.id ?? null };
     st.actionError = null;
+    st.undo = kind === "unrequest" ? { repo, n, reviewer } : null;
     // A thread resolved here stays open, its Reopen where Resolve was.
     if (flip) { thread.isResolved = kind === "resolve"; this.threadsOpen.set(thread.id, true); }
+    if (shown) st.details.set(n, { ...d, pr: shown });
     cx.notify();
     cx.spawn(async (cx) => {
       let done = false;
       try {
-        await writePR(repo, n, { kind, thread: thread?.id, body });
+        await writePR(repo, n, { kind, thread: thread?.id, body, reviewer });
         done = true;
         if (draft) sent(this, draft);
       } catch (e) {
         if (flip) thread.isResolved = kind !== "resolve";
+        if (shown && st.details.get(n)?.pr === shown) st.details.set(n, d);
+        if (st.undo?.repo === repo && st.undo.n === n && st.undo.reviewer === reviewer) st.undo = null;
         const message = e?.message ?? String(e), problem = ghProblem(message);
         st.actionError = writeError(kind, problem ? `${problem.title}: run ${problem.command}.` : message);
       } finally {
@@ -348,6 +365,7 @@ export default class Pulls extends View {
     };
     return v_flex().id("t3-pulls-detail").size_full().min_h(0)
       .when(Boolean(st.actionError), (el) => el.child(noticeBar(t, "t3-pulls-action-error", st.actionError, t.ansi1, "dismiss", "Dismiss", (cx) => { st.actionError = null; cx.notify(); }, this)))
+      .when(st.undo?.repo === st.info.repo && st.undo.n === n, (el) => el.child(this.undoLine(st, pr, t)))
       .when(Boolean(d?.error) && full, (el) => el.child(errorBar(t, "t3-pulls-detail-error", d.error, (cx) => this.readDetail(st, n, cx), this)))
       .child(v_flex().id(`t3-pulls-detail-${n}`).flex_1().min_h(0).overflow_y_scrollbar().px(12).pb(16)
         .child(h_flex().id("t3-pulls-title").pt(4).gap(8).items_center().text_size(ui(14))
@@ -364,7 +382,7 @@ export default class Pulls extends View {
         .child(full ? this.status(pr, t) : div().pt(8).text_size(ui(12)).text_color(t.dim).child(d?.error ? "" : "Loading…"))
         .when(Boolean(stack), (el) => el.child(part("stack", "Stack", () => this.stackRows(st, stack, n, t))))
         .when(full, (el) => el.child(part("checks", "Checks", () => this.checkRows(st, pr, t), { fallback: checksOpenByDefault(pr) }))
-          .child(part("reviewers", "Reviewers", () => this.reviewerRows(pr, t)))
+          .child(part("reviewers", "Reviewers", () => this.reviewerRows(st, pr, t)))
           .child(part("description", "Description", () => [(pr.body ?? "").trim()
             ? rich(this, t, `t3-pulls-body-${st.id}-${n}`, githubParts(pr, pr.body, pr.bodyHTML), (url, cx) => browse(st, url, cx)) : note(t, "No description.")]))
           .child(part("comments", "Comments", () => this.commentRows(st, pr, t, now, cx), { count: conversationEntries(pr).length }))));
@@ -417,16 +435,87 @@ export default class Pulls extends View {
       ...(shown ? done.map(([c, i]) => div().pl(16).child(row(c, i))) : [])];
   }
 
-  reviewerRows(pr, t) {
+  // Each reviewer's login and state; on an open PR the viewer can change, a request can be taken back, one who reviewed asked
+  // again (as GitHub's re-request), and Add reviewer asks more.
+  reviewerRows(st, pr, t) {
+    const can = pr.state === "OPEN" && Boolean(pr.viewerCanUpdate) && Boolean(pr.reviewRequests), busy = Boolean(st.writing);
     const rows = reviewersOf(pr).map((r) => {
-      const look = REVIEW_LOOK[r.state] ?? { label: r.state, color: "dim" };
-      return line(this, t, `t3-pulls-reviewer-${r.login}`, r.login, null, [
+      const look = REVIEW_LOOK[r.state] ?? { label: r.state, color: "dim" }, id = `t3-pulls-reviewer-${r.login}`;
+      return line(this, t, id, r.login, null, [
         div().flex_1().min_w(0).truncate().child(r.login),
-        div().flex_none().text_color(t[look.color]).child(look.label)]);
+        div().flex_none().text_color(t[look.color]).child(look.label),
+        ...(!can ? [] : r.state === "REQUESTED" ? [control(this, t, `${id}-remove`, "x", busy ? BUSY : `Remove ${r.login} from reviewers`,
+          (cx) => this.write(st, pr, { kind: "unrequest", reviewer: r.login }, cx), { size: "micro", disabled: busy })]
+          : [control(this, t, `${id}-again`, "refresh-cw", busy ? BUSY : `Re-request review from ${r.login}`,
+            (cx) => this.write(st, pr, { kind: "request", reviewer: r.login }, cx), { size: "micro", disabled: busy })])]);
     });
     if (!rows.length) rows.push(note(t, "No reviewers."));
     if (pr.reviewersError) rows.push(note(t, `Review requests couldn't be read: ${pr.reviewersError}`));
+    if (!can) return rows;
+    if (this.adding?.key !== this.reviewKey(st, pr)) {
+      rows.push(line(this, t, "t3-pulls-reviewer-add", "Add reviewer", (cx) => this.openReviewer(st, pr, cx), [
+        svg(icon("plus")).size(14).flex_none().text_color(t.dim), div().flex_1().min_w(0).text_color(t.dim).child("Add reviewer")]));
+      return rows;
+    }
+    const c = st.candidates, choices = reviewerChoices(pr, c?.logins ?? [], this.reviewerSearch.value(), ownerName(st.info.repo).owner);
+    rows.push(div().pt(4).child(compactField(this, t, "t3-pulls-reviewer-field", { focused: Boolean(this.reviewerFocused), focus: () => this.reviewerSearch.focus(),
+      escape: () => { this.adding = null; this.handle.focus(); },
+      child: Input.new(this.reviewerSearch).w_full().h_full().text_size(ui(12)).text_color(t.foreground).accessibility_label("Add a reviewer") })));
+    // A press here isn't a press elsewhere in the page, which would take the keyboard from the field and close it.
+    rows.push(...choices.map((login) => line(this, t, `t3-pulls-reviewer-pick-${login}`, `Add ${login} as reviewer`, busy ? null : (cx) => this.addReviewer(st, pr, login, cx), [
+      div().flex_1().min_w(0).truncate().child(login)]).on_mouse_down("left", keepPress)));
+    if (c?.error) rows.push(note(t, `Who can review couldn't be read: ${c.error}`));
+    else if (!c?.logins) rows.push(note(t, "Loading…"));
+    else if (!choices.length) rows.push(note(t, "No one else can be asked. Type a login or org/team."));
     return rows;
+  }
+
+  reviewKey(st, pr) { return `${st.id}:${st.info?.repo}#${pr.number}`; }
+
+  // The request just taken back and Undo, T3's inline link, which asks them again; it waits while a change is sent.
+  undoLine(st, pr, t) {
+    const busy = Boolean(st.writing), id = "t3-pulls-undo-undo", reviewer = st.undo.reviewer;
+    const link = div().id(id).flex_none().font_medium().text_color(t.foreground).child("Undo")
+      .when(busy, (el) => el.opacity(0.64))
+      .when(!busy, (el) => stop(this, t, id, el.cursor_pointer().hover((h) => h.underline()).role("button").accessibility_label(`Undo: ask ${reviewer} to review again`)
+        .on_click((_e, cx) => this.write(st, pr, { kind: "request", reviewer }, cx)), 4));
+    return h_flex().id("t3-pulls-undo").flex_none().px(12).py(6).gap(4).items_center().text_size(ui(11)).text_color(t.dim)
+      .child(div().min_w(0).truncate().child(`Removed ${reviewer} from reviewers.`)).child(link);
+  }
+
+  openReviewer(st, pr, cx) {
+    this.adding = { key: this.reviewKey(st, pr), st, n: pr.number };
+    this.reviewerSearch.set_value("");
+    this.reviewerSearch.focus();
+    const repo = st.info.repo;
+    if (st.candidates?.repo !== repo || st.candidates.error) {
+      const c = st.candidates = { repo, logins: null, error: null };
+      cx.spawn(async (cx) => {
+        try { c.logins = await reviewerCandidates(repo); } catch (e) { c.error = e?.message ?? String(e); }
+        cx.notify();
+      });
+    }
+    cx.notify();
+  }
+
+  leaveReviewer(cx) {
+    if (!this.adding || this.reviewerFocused) return;
+    if (focusedStop(this)?.startsWith("t3-pulls-reviewer-pick-")) return;
+    this.adding = null;
+    cx.notify();
+  }
+
+  addReviewer(st, pr, login, cx) {
+    this.adding = null;
+    this.handle.focus();
+    this.write(st, pr, { kind: "request", reviewer: login }, cx);
+  }
+
+  submitReviewer(cx) {
+    const { st, n } = this.adding ?? {}, pr = st?.details.get(n)?.pr;
+    if (!pr || this.adding.key !== this.reviewKey(st, pr) || st.writing) return;
+    const login = reviewerChoices(pr, st.candidates?.logins ?? [], this.reviewerSearch.value(), ownerName(st.info.repo).owner)[0];
+    if (login) this.addReviewer(st, pr, login, cx);
   }
 
   // Comments and review bodies, then review threads (model.js conversationEntries); then, always, a box for a new comment.

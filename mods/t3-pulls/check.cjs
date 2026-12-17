@@ -15,7 +15,7 @@ const m = (() => {
   const c = vm.createContext({});
   vm.runInContext(`${kit.strip(read("model.js"))}\nglobalThis.m = { ownBranchPRs, stackedOn, prState, checkKind, rollupKind, checksOf,
     reviewersOf, verdict, tallies, stackOf, matches, fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace,
-    threadRows, suggestionRows, threadShut, checksOpenByDefault, sectionSummary };`, c);
+    threadRows, suggestionRows, threadShut, checksOpenByDefault, sectionSummary, withRequest, reviewerChoices };`, c);
   return c.m;
 })();
 const os = require("node:os");
@@ -103,7 +103,9 @@ function makePage({ spaces, panes = [], slots = ["files", "panel-empty", "pulls"
     lists: { branch: [card(7, "feat", "main", { headRepository: { nameWithOwner: "me/app" } }), card(9, "feat", "main", { headRepository: { nameWithOwner: "stranger/app" } })],
       open: [card(7, "feat", "main"), card(8, "feat-2", "feat"), card(5, "other", "main")], total: 3 },
     detail: (n) => ({ ...card(n, n === 8 ? "feat-2" : "feat", n === 8 ? "feat" : "main"), body: "Fixes **this**.", headRefOid: `h${n}`, baseRefOid: "b0", mergeable: "MERGEABLE",
-      mergeStateStatus: "CLEAN", reviewDecision: null, latestOpinionatedReviews: { nodes: [] }, ...rollup([]) }),
+      mergeStateStatus: "CLEAN", reviewDecision: null, viewerCanUpdate: true, latestOpinionatedReviews: { nodes: [] }, ...rollup([]) }),
+    // Who GitHub has asked to review, and who can be asked; a review request written changes the first, as GitHub would.
+    requests: ["bo"], assignable: ["ann", "bo", "cy", "dee"], inputs: [],
     // What's been said on every PR, paged `pageSize` at a time and a thread's replies `replyPage` at a time, as GitHub would.
     talk: TALK(), pageSize: 100, replyPage: 100, boxes: [], editors: [], drawing: false };
   const sh = { "t3.panels": { s1: { tabs: [{ id: "pulls", born: 1 }], active: "pulls", open: true }, s2: { tabs: [{ id: "pulls", born: 2 }], active: "pulls", open: true } } };
@@ -131,8 +133,14 @@ function makePage({ spaces, panes = [], slots = ["files", "panel-empty", "pulls"
       const field = (k) => args.find((a) => a.startsWith(`${k}=`))?.slice(k.length + 1);
       const ok = (data) => ({ code: 0, stdout: JSON.stringify({ data }) });
       if (args[1]?.startsWith("repos/") || query.startsWith("query=mutation")) {
-        return w.writeFails ? { code: 1, stdout: "", stderr: "HTTP 502: Bad Gateway\n" } : { code: 0, stdout: "{}" };
+        if (w.writeFails) return { code: 1, stdout: "", stderr: "HTTP 502: Bad Gateway\n" };
+        if (args[1].endsWith("/requested_reviewers")) {
+          const who = args.filter((a) => /^(team_)?reviewers\[\]=./.test(a)).map((a) => a.startsWith("team_") ? `org/${a.split("=")[1]}` : a.split("=")[1]);
+          w.requests = args.includes("DELETE") ? w.requests.filter((r) => !who.includes(r)) : [...w.requests, ...who];
+        }
+        return { code: 0, stdout: "{}" };
       }
+      if (query.includes("assignableUsers")) return ok({ repository: { assignableUsers: { nodes: w.assignable.map((login) => ({ login })) } } });
       const page = (all, cursor, size) => {
         const from = Number(cursor ?? 0), next = from + size < all.length;
         return { pageInfo: { hasNextPage: next, endCursor: next ? String(from + size) : null }, nodes: all.slice(from, from + size) };
@@ -146,7 +154,8 @@ function makePage({ spaces, panes = [], slots = ["files", "panel-empty", "pulls"
         return ok({ repository: { pullRequest: pr } });
       }
       if (query.includes("open: pullRequests")) return { code: 0, stdout: JSON.stringify({ data: { repository: { ...(query.includes("branch:") ? { branch: { nodes: w.lists.branch } } : {}), open: { totalCount: w.lists.total, nodes: w.lists.open } } } }) };
-      if (query.includes("reviewRequests")) return { code: 0, stdout: JSON.stringify({ data: { repository: { pullRequest: { reviewRequests: { nodes: [{ requestedReviewer: { login: "bo" } }] } } } } }) };
+      if (query.includes("reviewRequests") && w.requestsFail) return { code: 1, stdout: "", stderr: "HTTP 403: Resource not accessible by integration\n" };
+      if (query.includes("reviewRequests")) return ok({ repository: { pullRequest: { reviewRequests: { nodes: w.requests.map((r) => ({ requestedReviewer: r.includes("/") ? { combinedSlug: r } : { login: r } })) } } } });
       return { code: 0, stdout: JSON.stringify({ data: { repository: { pullRequest: w.detail(number) } } }) };
     }
     return { code: 0, stdout: "" };
@@ -189,7 +198,14 @@ function makePage({ spaces, panes = [], slots = ["files", "panel-empty", "pulls"
   class Clock extends Date { static now() { return w.now; } }
   const ctx = vm.createContext({ View: class {}, div: element, svg: element, image: (src) => element("image", src), h_flex: element, v_flex: element,
     Input: { new: element }, TextView: { markdown: (id, text) => element("markdown", text), html: (id, text) => element().id(id).child(text) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
-    InputState: { new: () => { let v = ""; return { on() {}, value: () => v, set_value(x) { v = x; }, focus() {} }; } },
+    // A field the person types in with `type(text)` and presses Enter in with `submit()`, as its events would tell the page.
+    InputState: { new: (o = {}) => {
+      let v = "";
+      const s = { placeholder: o.placeholder, events: {}, focused: 0, on(name, f) { s.events[name] = f; }, value: () => v, set_value(x) { v = x; }, focus() { s.focused++; },
+        type(x) { v = x; s.events.change?.({}, cx); }, submit() { s.events.submit?.({}, cx); }, blur() { s.events.blur?.({}, cx); } };
+      w.inputs.push(s);
+      return s;
+    } },
     // A box the person types in with `type(text)`, as its change event would tell the page.
     TextareaState: { new: (o) => {
       let v = "";
@@ -612,6 +628,134 @@ async function conversation() {
   same([far.args.at(-1), far.on], ["body=From afar", null]);
 }
 
+const reviewerWrites = (w) => ghWrites(w).filter((r) => r.args[1].endsWith("/requested_reviewers")).map((r) => r.args.slice(2));
+const rowsOf = (root) => strings(find(root, "t3-pulls-reviewers"));
+
+async function reviewers() {
+  // The model: a request shown at once, taken back, and who can still be asked.
+  const pr = { author: { login: "ann" }, latestOpinionatedReviews: { nodes: [{ state: "APPROVED", author: { login: "cy" } }] }, reviewRequests: { nodes: [{ requestedReviewer: { login: "bo" } }] } };
+  same(m.reviewersOf(m.withRequest(pr, "request", "org/core")), [{ login: "cy", state: "APPROVED" }, { login: "bo", state: "REQUESTED" }, { login: "org/core", state: "REQUESTED" }], "a team too");
+  same(m.reviewersOf(m.withRequest(pr, "unrequest", "bo")), [{ login: "cy", state: "APPROVED" }]);
+  same(m.reviewersOf(pr).length, 1 + 1, "the PR read stays as it was");
+  const unread = { ...pr, reviewRequests: null };
+  assert.equal(m.withRequest(unread, "request", "dee"), unread, "requests not read: nothing to show them over");
+  same(m.reviewerChoices(pr, ["ann", "bo", "cy", "dee", "Deb"], "", "org"), ["cy", "dee", "Deb"], "not its author, nor one already asked; one who reviewed can be asked again");
+  same(m.reviewerChoices(pr, ["cy", "dee", "Deb"], "DE", "org"), ["dee", "Deb", "DE"], "by any part of the login, then the words as typed");
+  same(m.reviewerChoices(pr, ["dee"], "dee", "org"), ["dee"], "a login listed isn't offered twice");
+  same(m.reviewerChoices(pr, ["dee"], "ORG/web", "org"), ["ORG/web"], "a team of the repository's owner, typed");
+  same(m.reviewerChoices(pr, ["dee"], "other/web", "org"), [], "another org's team can't be asked: GitHub would take the owner's team of that name");
+  same(m.reviewerChoices(pr, ["dee"], "a b", "org"), [], "what can't be a login isn't offered");
+  same(m.reviewerChoices(pr, ["dee"], "bo", "org"), [], "nor one already asked, typed");
+
+  const p = makePage({ spaces: [space("s1", "/r", true)] });
+  await p.tick(); await p.draw();
+  let root = (await p.draw()).root;
+  same(rowsOf(root).slice(1), ["bo", "Requested", "Add reviewer"]);
+  assert.ok(find(root, "t3-pulls-reviewer-bo-remove"), "a request can be taken back");
+
+  // Add: the field opens with who can be asked; a pick asks them at once.
+  find(root, "t3-pulls-reviewer-add").handlers.on_click({}, p.cx); await p.settle();
+  root = (await p.draw()).root;
+  const field = p.w.inputs.find((i) => i.placeholder === "Add a reviewer");
+  assert.ok(field.focused, "the keyboard in the field");
+  same(["cy", "dee"].map((l) => Boolean(find(root, `t3-pulls-reviewer-pick-${l}`))), [true, true]);
+  assert.ok(!find(root, "t3-pulls-reviewer-pick-ann") && !find(root, "t3-pulls-reviewer-pick-bo"), "not the author, nor one already asked");
+  // The keyboard leaving the field closes it, unless it went to one the field offers (Tab).
+  p.sh["t3.focus"] = p.view.fs.me;
+  p.view.fs.handles.set("t3-pulls-reviewer-pick-dee", { focus() {}, is_focused: () => true });
+  field.blur();
+  await p.draw();
+  root = (await p.draw()).root;
+  assert.ok(find(root, "t3-pulls-reviewer-field"), "on one offered: still open");
+  p.view.fs.handles.delete("t3-pulls-reviewer-pick-dee");
+  p.sh["t3.focus"] = null;
+  field.blur();
+  await p.draw();
+  root = (await p.draw()).root;
+  assert.ok(find(root, "t3-pulls-reviewer-add") && !find(root, "t3-pulls-reviewer-field"), "the keyboard gone: closed");
+  find(root, "t3-pulls-reviewer-add").handlers.on_click({}, p.cx); await p.settle();
+  root = (await p.draw()).root;
+  p.w.hold = (cmd, args) => cmd === "gh" && args[1]?.endsWith("/requested_reviewers");
+  find(root, "t3-pulls-reviewer-pick-dee").handlers.on_click({}, p.cx);
+  root = (await p.draw()).root;
+  same(rowsOf(root).slice(1), ["bo", "Requested", "dee", "Requested", "Add reviewer"], "shown at once, the field closed");
+  assert.ok(disabled(find(root, "t3-pulls-reviewer-bo-remove")), "nothing else is sent meanwhile");
+  p.w.hold = null;
+  p.w.held.shift()(); await p.settle();
+  same(reviewerWrites(p.w).at(-1), ["--method", "POST", "-f", "reviewers[]=dee"]);
+  same(p.w.requests, ["bo", "dee"]);
+  assert.ok(detailReads(p.w) >= 2, "done: read again");
+
+  // Enter asks the first offered; a team typed goes as a team.
+  root = (await p.draw()).root;
+  find(root, "t3-pulls-reviewer-add").handlers.on_click({}, p.cx); await p.settle();
+  field.type("org/core");
+  field.submit(); await p.settle();
+  same(reviewerWrites(p.w).at(-1), ["--method", "POST", "-f", "team_reviewers[]=core"]);
+
+  // Remove: at once, with Undo, which asks them again; Undo waits while the removal is sent.
+  root = (await p.draw()).root;
+  p.w.hold = (cmd, args) => cmd === "gh" && args[1]?.endsWith("/requested_reviewers");
+  find(root, "t3-pulls-reviewer-dee-remove").handlers.on_click({}, p.cx);
+  root = (await p.draw()).root;
+  assert.ok(!rowsOf(root).includes("dee"), "gone at once");
+  assert.ok(strings(find(root, "t3-pulls-undo")).includes("Removed dee from reviewers."));
+  assert.ok(!find(root, "t3-pulls-undo-undo").handlers.on_click, "Undo waits for the removal");
+  p.w.hold = null;
+  p.w.held.shift()(); await p.settle();
+  same(reviewerWrites(p.w).at(-1), ["--method", "DELETE", "-f", "reviewers[]=dee"]);
+  // Undo belongs to its PR: not on another, still there back on this one.
+  p.view.pick(p.st(), 5, p.cx); await p.settle();
+  root = (await p.draw()).root;
+  assert.ok(!find(root, "t3-pulls-undo"), "not on #5");
+  p.view.pick(p.st(), 7, p.cx); await p.settle();
+  root = (await p.draw()).root;
+  find(root, "t3-pulls-undo-undo").handlers.on_click({}, p.cx); await p.settle();
+  root = (await p.draw()).root;
+  same([reviewerWrites(p.w).at(-1), p.w.requests.includes("dee"), Boolean(find(root, "t3-pulls-undo"))], [["--method", "POST", "-f", "reviewers[]=dee"], true, false], "Undo: asked again");
+  // A team's request taken back: DELETE wants its reviewers too, even none.
+  find(root, "t3-pulls-reviewer-org/core-remove").handlers.on_click({}, p.cx); await p.settle();
+  same(reviewerWrites(p.w).at(-1), ["--method", "DELETE", "-f", "team_reviewers[]=core", "-f", "reviewers[]"]);
+
+  // Refused: put back, GitHub's words in the red bar, no Undo.
+  p.w.writeFails = true;
+  root = (await p.draw()).root;
+  find(root, "t3-pulls-reviewer-bo-remove").handlers.on_click({}, p.cx); await p.settle();
+  root = (await p.draw()).root;
+  assert.ok(rowsOf(root).includes("bo") && !find(root, "t3-pulls-undo"), "put back, no Undo");
+  assert.ok(strings(find(root, "t3-pulls-action-error")).some((s) => s.includes("HTTP 502")));
+  p.w.writeFails = false;
+
+  // Re-request: one who reviewed is asked again, as GitHub's, and can then be taken back like any request.
+  {
+    const q = makePage({ spaces: [space("s1", "/r", true)] });
+    const detail = q.w.detail;
+    q.w.detail = (n) => ({ ...detail(n), latestOpinionatedReviews: { nodes: [{ state: "APPROVED", author: { login: "lee" } }] } });
+    await q.tick(); await q.draw();
+    let r = (await q.draw()).root;
+    assert.ok(find(r, "t3-pulls-reviewer-lee-again") && !find(r, "t3-pulls-reviewer-bo-again"), "only one who isn't asked already");
+    q.w.hold = (cmd, args) => cmd === "gh" && args[1]?.endsWith("/requested_reviewers");
+    find(r, "t3-pulls-reviewer-lee-again").handlers.on_click({}, q.cx);
+    r = (await q.draw()).root;
+    same(rowsOf(r).slice(1, 5), ["lee", "Requested", "bo", "Requested"], "asked again at once, over the approval");
+    assert.ok(disabled(find(r, "t3-pulls-reviewer-lee-remove")), "and can be taken back once it's sent");
+    q.w.hold = null;
+    q.w.held.shift()(); await q.settle();
+    same(reviewerWrites(q.w).at(-1), ["--method", "POST", "-f", "reviewers[]=lee"]);
+  }
+
+  // Only on an open PR GitHub lets the viewer change.
+  for (const change of [{ viewerCanUpdate: false }, { state: "MERGED" }, { requestsFail: true }]) {
+    const q = makePage({ spaces: [space("s1", "/r", true)] });
+    q.w.requestsFail = Boolean(change.requestsFail);
+    const detail = q.w.detail;
+    q.w.detail = (n) => ({ ...detail(n), latestOpinionatedReviews: { nodes: [{ state: "APPROVED", author: { login: "lee" } }] }, ...change });
+    await q.tick(); await q.draw();
+    const r = (await q.draw()).root;
+    assert.ok(!find(r, "t3-pulls-reviewer-add") && !find(r, "t3-pulls-reviewer-bo-remove") && !find(r, "t3-pulls-reviewer-lee-again"), JSON.stringify(change));
+  }
+}
+
 async function sectionsKept() {
   const store = new Map(), run = (name, status, conclusion) => ({ __typename: "CheckRun", name, status, conclusion, detailsUrl: `https://ci/${name}` });
   const p = makePage({ spaces: [space("s1", "/r", true)], store });
@@ -852,6 +996,7 @@ async function emptyStates() {
   await reviewHandoff();
   await ghFailures();
   await conversation();
+  await reviewers();
   await sectionsKept();
   await picturesOnPage();
   await pictureTablesOnPage();

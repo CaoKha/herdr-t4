@@ -32,13 +32,14 @@ function handleOf(s, id) {
   return h;
 }
 
-// The stop holding the keyboard, while the keyboard's walking.
-export function onStop(view) {
-  const s = view.fs;
-  if (!s?.keyboard) return null;
-  for (const [id, h] of s.handles) if (h.is_focused()) return id;
+// The stop holding the keyboard, in keyboard mode or not.
+export function focusedStop(view) {
+  for (const [id, h] of view.fs?.handles ?? []) if (h.is_focused()) return id;
   return null;
 }
+
+// The stop holding the keyboard, while the keyboard's walking.
+export const onStop = (view) => view.fs?.keyboard ? focusedStop(view) : null;
 
 // The keyboard onto stop `id`, ringed, for enter. Not in render.
 function focusStop(view, id) {

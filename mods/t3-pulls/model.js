@@ -71,6 +71,35 @@ export const reviewersOf = memo((pr) => {
   return [...rows].map(([login, state]) => ({ login, state }));
 });
 
+/**
+ * `pr` with `reviewer` (a login, or a team's `org/slug`) asked (`request`) or no longer asked (`unrequest`): a new object, so
+ * what's worked out from it is too. With its requests unread, `pr` itself: there's no list to change.
+ */
+export function withRequest(pr, kind, reviewer) {
+  if (!pr.reviewRequests) return pr;
+  const nodes = pr.reviewRequests.nodes.filter((n) => { const r = n?.requestedReviewer ?? {}; return (r.combinedSlug ?? r.login) !== reviewer; });
+  if (kind === "request") nodes.push({ requestedReviewer: reviewer.includes("/") ? { combinedSlug: reviewer } : { login: reviewer } });
+  return { ...pr, reviewRequests: { ...pr.reviewRequests, nodes } };
+}
+
+const LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/, TEAM = /^([A-Za-z0-9][A-Za-z0-9_-]*)\/[A-Za-z0-9_.-]+$/;
+const CHOICES = 8;
+
+/**
+ * Whom Add reviewer offers for `query`: of `logins` (those who can be asked), any whose login holds it, then the words as typed
+ * when they can be a login, or a team of `owner` (GitHub takes only a slug, and asks the owner's team of that name); never the
+ * PR's author or one asked already.
+ */
+export function reviewerChoices(pr, logins, query, owner) {
+  const typed = query.trim(), q = typed.toLowerCase(), author = pr.author?.login?.toLowerCase();
+  const asked = new Set(reviewersOf(pr).filter((r) => r.state === "REQUESTED").map((r) => r.login.toLowerCase()));
+  const open = (l) => l.toLowerCase() !== author && !asked.has(l.toLowerCase());
+  const found = logins.filter((l) => open(l) && l.toLowerCase().includes(q));
+  const valid = LOGIN.test(typed) || TEAM.exec(typed)?.[1].toLowerCase() === owner.toLowerCase();
+  if (valid && open(typed) && !found.some((l) => l.toLowerCase() === q)) found.push(typed);
+  return found.slice(0, CHOICES);
+}
+
 /** The reviewers a review is owed or given by, a plain comment aside; `approved` of them. */
 const askedReviewers = memo((pr) => {
   const asked = reviewersOf(pr).filter((r) => r.state !== "COMMENTED" && r.state !== "DISMISSED");
