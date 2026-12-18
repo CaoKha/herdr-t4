@@ -16,6 +16,12 @@ layout="$app/layouts/herdr-t4.json"
 fail=0
 # The cases below expect the cmd keys; the Linux one sets its own platform.
 export HERDR_T4_PLATFORM=Darwin
+# The chat's install needs hc, and npm for its host's packages: stand-ins, so it runs offline. Node is the real one.
+mkdir "$tmp/bin"
+printf '%s\n' '#!/bin/sh' 'echo "$PWD" >> "$NPM_LOG"; mkdir -p node_modules/ws' > "$tmp/bin/npm"
+printf '%s\n' '#!/bin/sh' 'exit 0' > "$tmp/bin/hc"
+chmod +x "$tmp/bin/npm" "$tmp/bin/hc"
+export PATH="$tmp/bin:$PATH" NPM_LOG="$tmp/npm.log"
 ok() { "$@" || { echo "FAIL check-update: $*"; exit 1; }; }
 is() {
   actual=$(jq -crS "$1" "$2")
@@ -93,6 +99,11 @@ EOF
 chmod +x "$tmp/no-stage-bin/mktemp" "$tmp/no-stage-bin/update"
 reject_preflight "$tmp/no-stage" 'cannot stage' 'an unstageable keys.json' "$tmp/no-stage-bin/update"
 
+# The chat's packages come from an installed build with the same lock, here this checkout's (check.sh installs them).
+mkdir -p "$app/data/herdr-t4/chat/donor"
+cp "$src/chat/package-lock.json" "$app/data/herdr-t4/chat/donor/"
+cp -R "$src/chat/node_modules" "$app/data/herdr-t4/chat/donor/"
+: > "$NPM_LOG"
 out=$(update)
 if [ "$(mode "$layout")" != 644 ] || [ "$(mode "$app/keys.json")" != 640 ]; then
   echo 'FAIL check-update: update changed layout or keys permissions'
@@ -137,21 +148,63 @@ unique='[.. | objects | .id? | strings] | length == (unique | length)'
 is "$pages" "$layout" files,panel-empty,pulls,issues,review
 is "$unique" "$layout" true
 
-# herdr-chat's commands block stays while new-chat is installed, once however often the update runs, and goes with it.
-chat="$tmp/chat-home"
-cp -R "$app/." "$chat"
-commands='{"id":"new-chat-commands","edge":"bottom","align":"start","content":{"mod":"new-chat","props":{"role":"commands"}}}'
-jq --argjson c "$commands" '.floating += [$c]' "$chat/layouts/herdr-t4.json" > "$tmp/chat-layout.json"
-cp "$tmp/chat-layout.json" "$chat/layouts/herdr-t4.json"
-mkdir -p "$chat/mods/new-chat"
-touch "$chat/mods/new-chat/main.js"
-HERDR_APP_HOME="$chat" "$src/scripts/update.sh" >/dev/null
-HERDR_APP_HOME="$chat" "$src/scripts/update.sh" >/dev/null
-is '[.floating[].id] | join(",")' "$chat/layouts/herdr-t4.json" tabs-keys,new-chat-commands
-is '.floating[1]' "$chat/layouts/herdr-t4.json" "$(printf '%s\n' "$commands" | jq -cS .)"
-rm -rf "$chat/mods/new-chat"
-HERDR_APP_HOME="$chat" "$src/scripts/update.sh" >/dev/null
-is '[.floating[].id] | join(",")' "$chat/layouts/herdr-t4.json" tabs-keys
+# The chat: its mods, its host as a build under data/herdr-t4/chat, a config.json naming it, and the new-chat block, once.
+cfg="$app/mods/chat/config.json"
+host=$(jq -r .host "$cfg")
+ok test -f "$app/mods/chat/main.js"
+ok test -f "$app/mods/new-chat/main.js"
+ok test ! -s "$NPM_LOG"
+ok test ! -e "$app/data/herdr-t4/chat/donor"
+ok test "$("$host" build | jq -r .build)" = "$(jq -r .build "$cfg")"
+is '[.host, .node, .hc, .build] | map(type) | unique' "$cfg" '["string"]'
+is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands
+# Again: the same build is kept, and an older one goes unless a running chat's host uses it.
+mkdir -p "$app/data/herdr-t4/chat/old1-1" "$app/data/herdr-t4/chat/old2-1" "$app/data/herdr-chat/chats"
+echo "{\"build\":\"old2\",\"pid\":$$}" > "$app/data/herdr-chat/chats/c-live.json"
+# An agent the shell running this doesn't find keeps the path recorded before, while that path is there.
+printf '%s\n' '#!/bin/sh' > "$tmp/elsewhere-zz"
+chmod +x "$tmp/elsewhere-zz"
+jq --arg p "$tmp/elsewhere-zz" '.devin = $p | .agy = "/nowhere/agy"' "$cfg" > "$tmp/cfg.json" && cp "$tmp/cfg.json" "$cfg"
+PATH="$tmp/bin:$(dirname "$(command -v node)"):/usr/bin:/bin" HERDR_APP_HOME="$app" "$src/scripts/update.sh" >/dev/null
+is .devin "$cfg" "$tmp/elsewhere-zz"
+is 'has("agy")' "$cfg" false
+ok test "$(jq -r .host "$cfg")" = "$host"
+ok test ! -e "$app/data/herdr-t4/chat/old1-1"
+ok test -d "$app/data/herdr-t4/chat/old2-1"
+is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands
+
+# A chat that can't be installed says why: without Node 24 the one installed before stays, and a home with none gets
+# no new-chat block; npm failing is the same, and the layout still installs.
+old_node="$tmp/old-node"
+mkdir -p "$old_node/bin"
+printf '%s\n' '#!/bin/sh' 'exit 1' > "$old_node/bin/node"
+chmod +x "$old_node/bin/node"
+cp -R "$app/." "$old_node/home"
+out=$(PATH="$old_node/bin:$PATH" HERDR_APP_HOME="$old_node/home" "$src/scripts/update.sh")
+is '[.floating[].id] | join(",")' "$old_node/home/layouts/herdr-t4.json" tabs-keys,new-chat-commands
+printf '%s\n' "$out" | grep -F 'kept at its installed version, it needs Node 24' >/dev/null || { echo "FAIL check-update: a kept chat wasn't reported: $out"; fail=1; }
+no_npm="$tmp/no-npm"
+mkdir -p "$no_npm/bin"
+printf '%s\n' '#!/bin/sh' 'exit 1' > "$no_npm/bin/npm"
+chmod +x "$no_npm/bin/npm"
+cp -R "$app/." "$no_npm/home"
+rm -rf "$no_npm/home/mods/chat" "$no_npm/home/mods/new-chat" "$no_npm/home/data/herdr-t4"
+ok test ! -e "$no_npm/home/data/herdr-t4"
+out=$(PATH="$no_npm/bin:$PATH" HERDR_APP_HOME="$no_npm/home" "$src/scripts/update.sh" 2>/dev/null)
+ok test ! -e "$no_npm/home/mods/new-chat"
+is '[.floating[].id] | join(",")' "$no_npm/home/layouts/herdr-t4.json" tabs-keys
+printf '%s\n' "$out" | grep -F 'not installed, npm ci failed' >/dev/null || { echo "FAIL check-update: npm failing wasn't reported: $out"; fail=1; }
+# herdr-chat's own install (its mods marked .herdr-chat) is left as it is, with the block its new-chat answers.
+theirs="$tmp/theirs"
+cp -R "$app/." "$theirs"
+rm -rf "$theirs/mods/chat" "$theirs/mods/new-chat"
+mkdir -p "$theirs/mods/chat" "$theirs/mods/new-chat"
+touch "$theirs/mods/chat/.herdr-chat" "$theirs/mods/new-chat/main.js"
+out=$(HERDR_APP_HOME="$theirs" "$src/scripts/update.sh")
+ok test ! -e "$theirs/mods/chat/main.js"
+ok test ! -s "$theirs/mods/new-chat/main.js"
+is '[.floating[].id] | join(",")' "$theirs/layouts/herdr-t4.json" tabs-keys,new-chat-commands
+printf '%s\n' "$out" | grep -F "herdr-chat's own install has it" >/dev/null || { echo "FAIL check-update: herdr-chat's install wasn't reported: $out"; fail=1; }
 
 # rsync --delete would remove the installed entry, so the copied source must have one too.
 bad_src="$tmp/bad-source"
@@ -159,6 +212,8 @@ bad_src_home="$tmp/bad-source-home"
 mkdir -p "$bad_src/scripts" "$bad_src_home"
 cp "$src/scripts/update.sh" "$bad_src/scripts/"
 cp -R "$src/layouts" "$src/mods" "$src/extras" "$bad_src/"
+mkdir "$bad_src/chat"
+cp -R "$src/chat/host" "$src/chat/bin" "$src/chat/herdr-app" "$src/chat/package.json" "$src/chat/package-lock.json" "$bad_src/chat/"
 cp "$src/keys.json" "$bad_src/"
 cp -R "$app/." "$bad_src_home"
 rm "$bad_src/mods/t4-tabs/main.js"
