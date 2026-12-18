@@ -1,7 +1,7 @@
 // The sub-agents note in each agent's own instruction file: Pi's AGENTS.md,
 // Claude Code's CLAUDE.md, Codex's AGENTS.md, omp's AGENTS.md. It tells an agent that runs in
 // Herdr to start its Pi, Claude Code, Codex, Antigravity, omp or Devin sub-agents with the hc
-// templates install.sh writes (pi-chat, claude-chat, codex-chat, agy-chat, omp-chat, devin-chat), so the
+// templates herdr-t4's scripts/update.sh writes (pi-chat, claude-chat, codex-chat, agy-chat, omp-chat, devin-chat), so the
 // person can open them as chats. (Antigravity and Devin get no note of their own: where they
 // read instructions from isn't settled, so only the other agents learn of agy-chat and devin-chat.)
 //

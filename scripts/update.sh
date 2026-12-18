@@ -121,12 +121,13 @@ prepare_replacement() {
   chmod "$mode" "$3"
 }
 
-# The chat (chat/): its mods, and its host, which runs its TypeScript on Node 24+. The host is copied per build under
+# The chat (chat/): its mods, and its host, which runs its TypeScript on Node 24.2+ (import.meta.main). The host is copied per build under
 # data/herdr-t4/chat: a running chat keeps loading the code it started with. herdr-chat's own install owns the same mods
 # (marked .herdr-chat): it is left as it is.
 chat_home="$app/data/herdr-t4/chat"
 chat=false
 chat_note=
+chat_lines=
 # A chat that can't be installed now keeps the copy an earlier update installed, if any.
 chat_skip() {
   if [ -f "$app/mods/new-chat/main.js" ]; then chat_note="chat: kept at its installed version, $1"; else chat_note="chat: not installed, $1"; fi
@@ -134,8 +135,8 @@ chat_skip() {
 if [ -f "$app/mods/chat/.herdr-chat" ] || [ -f "$app/mods/new-chat/.herdr-chat" ]; then
   chat_note="chat: herdr-chat's own install has it, left as it is"
 # The node itself, not a version manager's shim: a shim picks its version by the folder a chat starts in.
-elif ! node=$(command -v node) || ! node=$("$node" -e 'if (+process.versions.node.split(".")[0] < 24) process.exit(1); process.stdout.write(process.execPath)' 2>/dev/null); then
-  chat_skip "it needs Node 24 or newer on PATH"
+elif ! node=$(command -v node) || ! node=$("$node" -e 'const [a, b] = process.versions.node.split(".").map(Number); if (a < 24 || (a === 24 && b < 2)) process.exit(1); process.stdout.write(process.execPath)' 2>/dev/null); then
+  chat_skip "it needs Node 24.2 or newer on PATH"
 elif ! hc=$(command -v hc); then
   chat_skip "it needs herdr-core's hc on PATH"
 else
@@ -265,9 +266,11 @@ if [ "$chat" = true ]; then
   prev=${prev%/bin/herdr-chat-host}
   for d in "$chat_home"/*/; do
     n=$(basename "$d")
-    if [ "$n" = "$chat_dir" ] || [ "$n" = "${prev##*/}" ] || printf '%s\n' "$live" | grep -qxF "${n%%-*}"; then continue; fi
+    if [ -L "${d%/}" ] || [ "$n" = "$chat_dir" ] || [ "$n" = "${prev##*/}" ] || printf '%s\n' "$live" | grep -qxF "${n%%-*}"; then continue; fi
     mv "$d" "$chat_home/.gone.$n" && rm -rf "$chat_home/.gone.$n"
   done
+  # current: the build a new sub-agent starts on, named by the hc templates.
+  ln -sfn "$chat_dir" "$chat_home/current"
 fi
 for t in "$src"/extras/themes/*.json; do [ ! -f "$app/themes/$(basename "$t")" ] || cp "$t" "$app/themes/"; done
 
@@ -281,5 +284,48 @@ check_unchanged "$keys" "$staging/keys.old" 'The layout JSON was also updated. K
 mv "$keys_tmp" "$keys"
 keys_tmp=
 cp "$src/layouts/herdr-t4.svg" "$app/layouts/"
+
+# The chat's sub-agents, last, once the layout and keys are in: a file here belongs to the person, and failing to write it
+# leaves the rest installed and says so.
+chat_say() { chat_lines="${chat_lines}chat: $*
+"; }
+if [ "$chat" = true ]; then
+  # hc templates: `hc run … pi-chat "<task>"` starts a sub-agent the person can open as a chat. They are the person's, one
+  # set, so they name this home: its config.json and registry. A file of that name without the marker line is theirs.
+  tpl_dir="${XDG_CONFIG_HOME:-$HOME/.config}/herdr-core/templates"
+  for a in $(printf '%s' "$agents" | jq -r 'keys[]'); do
+    f="$tpl_dir/$a-chat.md"
+    if [ -f "$f" ] && ! grep -qx 'installed-by: herdr-chat' "$f"; then continue; fi
+    case $a in (pi) name=Pi ;; (claude) name="Claude Code" ;; (codex) name=Codex ;; (agy) name=Antigravity ;; (devin) name=Devin ;; (*) name=$a ;; esac
+    { mkdir -p "$tpl_dir" && cat > "$f"; } 2>/dev/null <<EOF || chat_say "couldn't write $f"
+---
+description: $name as a sub-agent the person can open as a chat in Herdr (its row in the agents list). Give it the task in hc run.
+command: env 'HERDR_APP_HOME=$app' '$chat_home/current/bin/herdr-chat-subagent' --provider $a
+installed-by: herdr-chat
+---
+You are a sub-agent: another agent started you with hc run and gave you the task below. Stay within it. The person may also write to you here.
+EOF
+  done
+  # The note telling each agent to start its sub-agents so, in its own instruction file (~/.claude/CLAUDE.md, …), with the
+  # record of what it added in data/herdr-chat.
+  mkdir -p "$app/data/herdr-chat"
+  if out=$("$node" "$src/chat/install/instructions.ts" install "$app" 2>&1); then
+    chat_lines="$chat_lines$(printf '%s\n' "$out" | grep -E 'added the sub-agents note|updated the sub-agents note' | sed 's/^herdr-chat: /chat: /')
+"
+  else
+    chat_say "the sub-agents notes weren't written: $out"
+  fi
+  # Pi's lock extension: a TUI doesn't write a session a chat has open, and labels its terminal with its session.
+  pi_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+  ext="$pi_dir/extensions/herdr-chat-lock.ts"
+  if printf '%s' "$agents" | jq -e 'has("pi")' >/dev/null && [ -d "$pi_dir" ] && ! cmp -s "$src/chat/extension/herdr-chat-lock.ts" "$ext"; then
+    if mkdir -p "$pi_dir/extensions" 2>/dev/null && cp "$src/chat/extension/herdr-chat-lock.ts" "$ext" 2>/dev/null; then
+      chat_say "installed $ext (restart running Pi TUIs to load it)"
+    else
+      chat_say "couldn't install $ext"
+    fi
+  fi
+fi
 if [ -n "$key_changes" ]; then printf '%s\n' "$key_changes"; fi
 if [ -n "$chat_note" ]; then printf '%s\n' "$chat_note"; fi
+printf '%s' "$chat_lines" | grep . || :

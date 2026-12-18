@@ -20,8 +20,16 @@ export HERDR_T4_PLATFORM=Darwin
 mkdir "$tmp/bin"
 printf '%s\n' '#!/bin/sh' 'echo "$PWD" >> "$NPM_LOG"; mkdir -p node_modules/ws' > "$tmp/bin/npm"
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$tmp/bin/hc"
-chmod +x "$tmp/bin/npm" "$tmp/bin/hc"
-export PATH="$tmp/bin:$PATH" NPM_LOG="$tmp/npm.log"
+printf '%s\n' '#!/bin/sh' > "$tmp/bin/pi"
+cp "$tmp/bin/pi" "$tmp/bin/claude"
+chmod +x "$tmp/bin/npm" "$tmp/bin/hc" "$tmp/bin/pi" "$tmp/bin/claude"
+# It also writes into the agents' own folders (~/.claude, ~/.pi/agent) and herdr-core's templates: a throwaway home here.
+# The node itself goes on PATH before HOME moves, since a version manager's shim reads HOME.
+export PATH="$tmp/bin:$(dirname "$(node -p process.execPath)"):$PATH" NPM_LOG="$tmp/npm.log"
+export HOME="$tmp/user" XDG_CONFIG_HOME="$tmp/user/.config"
+unset PI_CODING_AGENT_DIR PI_CONFIG_DIR CLAUDE_CONFIG_DIR CODEX_HOME
+mkdir -p "$HOME/.claude" "$HOME/.pi/agent" "$XDG_CONFIG_HOME/herdr-core/templates"
+echo mine > "$XDG_CONFIG_HOME/herdr-core/templates/claude-chat.md"
 ok() { "$@" || { echo "FAIL check-update: $*"; exit 1; }; }
 is() {
   actual=$(jq -crS "$1" "$2")
@@ -158,6 +166,17 @@ ok test ! -e "$app/data/herdr-t4/chat/donor"
 ok test "$("$host" build | jq -r .build)" = "$(jq -r .build "$cfg")"
 is '[.host, .node, .hc, .build] | map(type) | unique' "$cfg" '["string"]'
 is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands
+# Sub-agents: an hc template per agent on PATH naming the current build (one that isn't the chat's is left alone), the
+# note in each agent's instructions, once however often it runs, and Pi's lock extension.
+tpl="$XDG_CONFIG_HOME/herdr-core/templates"
+# (Templates are the person's, one set: the last home updated is the one they name.)
+ok grep -qxE "command: env 'HERDR_APP_HOME=.*' '.*/data/herdr-t4/chat/current/bin/herdr-chat-subagent' --provider pi" "$tpl/pi-chat.md"
+ok test "$(cat "$tpl/claude-chat.md")" = mine
+ok test "$(readlink "$app/data/herdr-t4/chat/current")" = "$(basename "$(dirname "$(dirname "$host")")")"
+ok cmp -s "$src/chat/extension/herdr-chat-lock.ts" "$HOME/.pi/agent/extensions/herdr-chat-lock.ts"
+ok grep -qF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md"
+ok test -f "$app/data/herdr-chat/install-instructions.json"
+printf '%s\n' "$out" | grep -F "weren't written" && { echo "FAIL check-update: the notes were reported unwritten"; fail=1; }
 # Again: the same build is kept, and an older one goes unless a running chat's host uses it.
 mkdir -p "$app/data/herdr-t4/chat/old1-1" "$app/data/herdr-t4/chat/old2-1" "$app/data/herdr-chat/chats"
 echo "{\"build\":\"old2\",\"pid\":$$}" > "$app/data/herdr-chat/chats/c-live.json"
@@ -172,6 +191,14 @@ ok test "$(jq -r .host "$cfg")" = "$host"
 ok test ! -e "$app/data/herdr-t4/chat/old1-1"
 ok test -d "$app/data/herdr-t4/chat/old2-1"
 is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands
+ok test "$(grep -c '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md")" = 1
+ok test -d "$app/data/herdr-t4/chat/current/host"
+
+# A template it can't write (read-only, a dotfiles manager's) is said, and the rest still installs.
+chmod 444 "$tpl/pi-chat.md"
+out=$(update) || { echo "FAIL check-update: a read-only template stopped the update"; fail=1; }
+chmod 644 "$tpl/pi-chat.md"
+printf '%s\n' "$out" | grep -F "couldn't write $tpl/pi-chat.md" >/dev/null || { echo "FAIL check-update: a read-only template wasn't reported: $out"; fail=1; }
 
 # A chat that can't be installed says why: without Node 24 the one installed before stays, and a home with none gets
 # no new-chat block; npm failing is the same, and the layout still installs.
