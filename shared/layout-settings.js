@@ -1,14 +1,14 @@
-// The layout's own settings (docs/adr/0009): one key in shared.json, written by t3-chrome's dialog and read where each acts,
+// The layout's own settings (docs/adr/0009): one key in shared.json, written by t4-chrome's dialog and read where each acts,
 // every time, so a change holds at once and an update never touches it.
 import { props, run, settings, shared } from "herdr";
 import { KEY } from "./store.js";
 
 export const SETTINGS = KEY.settings;
 // homeMod: the mod Home is, by its folder's name; null, a terminal. textSize: the text size in px; null, Herdr's interface size.
-const DEFAULTS = { homeMod: "t3-home", textSize: null };
-export const t3Settings = () => ({ ...DEFAULTS, ...shared(SETTINGS) });
+const DEFAULTS = { homeMod: "t4-home", textSize: null };
+export const t4Settings = () => ({ ...DEFAULTS, ...shared(SETTINGS) });
 
-// T3's sizes are written at 13px text. Settings' Text size, else Herdr's ui_font_size, scales them (docs/internals/t3-tokens.md
+// T3's sizes are written at 13px text. Settings' Text size, else Herdr's ui_font_size, scales them (docs/internals/t4-tokens.md
 // "Text size"); setShared redraws every mod, so a change shows at once.
 const BASE_TEXT = 13;
 export const textSize = () => Number(shared(SETTINGS)?.textSize) || Number(settings()?.ui_font_size) || BASE_TEXT;

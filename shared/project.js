@@ -59,7 +59,7 @@ function drawOf(ps) {
 }
 
 // `ps`: panes(), read once by the caller's draw (each read copies every pane). `follow`: drawn beside a mod that keeps looking
-// (t3-spaces), so it asks only where no one has answered yet.
+// (t4-spaces), so it asks only where no one has answered yet.
 export function projectMark(mod, s, size, t, ps, follow) {
   const icon = s && projectIcon(s, ps, follow);
   if (icon) return image(icon).size(size).flex_none().rounded(size / 4);
@@ -130,15 +130,15 @@ async function finishLook(on, root, hit) {
   if (r.code !== 0) return null;
   const bytes = Buffer.from(r.stdout.replace(/\s+/g, ""), "base64");
   // Named by its content: a changed icon is a new file, so nothing keeps showing the old one.
-  const name = `cache/t3-icons/${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}${ext}`;
+  const name = `cache/t4-icons/${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}${ext}`;
   if (!(await fs.exists(`${appHome()}/${name}`))) {
-    await fs.mkdir(`${appHome()}/cache/t3-icons`, { recursive: true });
+    await fs.mkdir(`${appHome()}/cache/t4-icons`, { recursive: true });
     await fs.writeFile(`${appHome()}/${name}`, bytes);
   }
   return name;
 }
 
-// Where a space is now, as t3-spaces has it: its first terminal's live folder, else where it was made.
+// Where a space is now, as t4-spaces has it: its first terminal's live folder, else where it was made.
 export function placeOf(s, ps) {
   if (!ps) return s.folder;
   const { first } = drawOf(ps);
@@ -156,7 +156,7 @@ export const newTab = (s, program = null) => {
 
 // Shared KEY.spaceIcons: [machine, folder] -> the copy's path or null, so every mod shows what one found.
 // shortcut: folders with an icon that no space uses any more stay listed; prune them if the list ever grows noticeably.
-const looked = () => (globalThis.t3ProjectLooked ??= new Map()); // [machine, folder] -> when any copy last looked
+const looked = () => (globalThis.t4ProjectLooked ??= new Map()); // [machine, folder] -> when any copy last looked
 const lastIcon = new Map(); // space -> its icon where it last had an answer
 const iconKey = (s, ps) => JSON.stringify([s.machine ?? null, placeOf(s, ps)]);
 const iconsOf = (ps) => (ps ? drawOf(ps).icons ??= shared(KEY.spaceIcons) ?? {} : shared(KEY.spaceIcons) ?? {});

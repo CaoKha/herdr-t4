@@ -16,7 +16,7 @@ const { newSpacePlan, newSpaceButton } = context.ns;
 
 // One machine: nothing to ask, and the button is Herdr's own command with its key.
 assert.deepEqual(plain(newSpacePlan()), { candidates: [{ machine: null, layout: "ready" }], ask: false });
-let b = newSpaceButton("t3-new-menu");
+let b = newSpaceButton("t4-new-menu");
 assert.equal(b.action, "space.new");
 assert.equal(b.onOpen(), false, "nothing opened to stay on for");
 assert.deepEqual(plain(calls.splice(0)), [["space.new", { machine: "" }]]);
@@ -30,18 +30,18 @@ all = [{ id: "s1", machine: null }, { id: "s2", active: true, machine: "vps" }, 
 known = [{ name: "vps", layout: "ready" }, { name: "box", layout: "missing" }];
 assert.deepEqual(plain(newSpacePlan()), { ask: true, candidates: [{ machine: "vps", layout: "ready" }, { machine: null, layout: "ready" },
   { machine: "box", layout: "missing" }, { machine: "old", layout: "unavailable" }] });
-b = newSpaceButton("t3-new-menu");
+b = newSpaceButton("t4-new-menu");
 assert.equal(b.action, undefined, "the key would skip the question");
 b.onOpen();
-assert.deepEqual(plain(calls.splice(0)), [["overlay", "t3-new-menu", { pick: true }]]);
+assert.deepEqual(plain(calls.splice(0)), [["overlay", "t4-new-menu", { pick: true }]]);
 
 // The sidebar that draws the button has read spaces() for its rows: handed that list, the button reads none again.
 {
   const held = context.spaces();
   reads.spaces = reads.machines = 0;
-  assert.equal(newSpaceButton("t3-new-menu", held).action, undefined);
+  assert.equal(newSpaceButton("t4-new-menu", held).action, undefined);
   assert.deepEqual(reads, { spaces: 0, machines: 1 }, "handed the draw's spaces");
-  newSpaceButton("t3-new-menu");
+  newSpaceButton("t4-new-menu");
   assert.deepEqual(reads, { spaces: 1, machines: 2 }, "handed none, it reads them");
 }
 

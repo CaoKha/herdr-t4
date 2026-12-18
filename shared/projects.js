@@ -1,4 +1,4 @@
-// Remembered project folders (t3.projects, docs/internals/storage.md): a closed space stays in New without keeping a live
+// Remembered project folders (t4.projects, docs/internals/storage.md): a closed space stays in New without keeping a live
 // terminal behind to hold its place.
 import { placeOf } from "./project.js";
 

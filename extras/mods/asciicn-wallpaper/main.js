@@ -1,6 +1,6 @@
 // Home as a still picture in asciicn's style (https://asciicn.dev, MIT, see LICENSE-asciicn), framed against the window,
 // not the pane (docs/internals/specs/wallpaper.md). With props.menu this mod is + 's menu, opened as a popup.
-// Reached other than by t3-tabs, the pane shows a frame or two 60px short (t3-tabs' fitRow); window framing hides that dip.
+// Reached other than by t4-tabs, the pane shows a frame or two 60px short (t4-tabs' fitRow); window framing hides that dip.
 // shortcut: files go through sh, images through sips/ImageMagick, the dialog through osascript/zenity until mods get a picker.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, SliderState, Slider, SliderTrack, SliderIndicator, SliderThumb } from "gpui-base";
@@ -350,7 +350,7 @@ export default class Wallpaper extends View {
   askRemove(scene) {
     const t = token();
     this.deleting = { scene, token: t };
-    openOverlay({ mod: "t3-actions", kind: "dialog", frame: "none", width: 512, props: {
+    openOverlay({ mod: "t4-actions", kind: "dialog", frame: "none", width: 512, props: {
       actions: "confirm", title: `Delete ${scene.name}?`,
       detail: "This permanently deletes the imported wallpaper and its cached drawing. Your original image is kept.",
       yes: "Delete", command: { name: `${MOD}.delete:${t}` },
@@ -452,7 +452,7 @@ export default class Wallpaper extends View {
     return [this.held && layer(at(this.held)), path && !ready && this.probe(path, "wallpaper-probe")].filter(Boolean);
   }
 
-  // What Home shows, for the Home row above it to draw its part (t3-tabs, docs/adr/0021): the layer drawn, in Home's px from
+  // What Home shows, for the Home row above it to draw its part (t4-tabs, docs/adr/0021): the layer drawn, in Home's px from
   // Home's top-right, under the layout's key (docs/internals/storage.md). Written only when it changes: every mod redraws on it.
   // Only by the copy the row reads, Home shown and its tab this one pane: a pane mod can't tell its own pane, so two copies
   // (a split Home, a wallpaper in another tab) would each write their own framing and redraw each other without end.

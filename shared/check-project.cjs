@@ -11,7 +11,7 @@ function load(host = {}) {
   const context = vm.createContext({
     image: (src) => element("image", src), svg: (src) => element("svg", src), h_flex: () => element(),
     checking: () => false, settings: () => { reads.settings++; return {}; }, run() {}, spaces: () => [], panes: () => [],
-    shared: (k) => { if (k === "t3.spaceIcons") reads.icons++; return state[k]; }, setShared: (k, v) => { state[k] = v; },
+    shared: (k) => { if (k === "t4.spaceIcons") reads.icons++; return state[k]; }, setShared: (k, v) => { state[k] = v; },
     Buffer, createHash: require("node:crypto").createHash, Date, ...host,
   });
   const src = ["store.js", "layout-settings.js", "color.js", "space-arrival.js", "git.js", "project.js"].map((f) => kit.strip(fs.readFileSync(path.join(__dirname, f), "utf8"))).join("\n");
@@ -29,11 +29,11 @@ const t = { background: "#000000", dim: "DIM" };
     assert.deepEqual([monogram(name), monogramColor(name, true)], [text, color], name);
   }
   assert.deepEqual([monogram("智能算量"), monogram("~/dev")], ["智", "D"]);
-  const tile = projectMark("mods/t3-x", { id: "s1", name: "One" }, 16, t, []), color = monogramColor("One", true);
+  const tile = projectMark("mods/t4-x", { id: "s1", name: "One" }, 16, t, []), color = monogramColor("One", true);
   assert.deepEqual([tile.style.size, tile.style.bg, tile.style.text_color, tile.style.text_size, tile.items], [16, color + "24", color, 8.25, ["O"]],
     "T3's 14% wash of the color, at the size asked, its 8.25 type");
-  const folder = projectMark("mods/t3-x", { id: "home", name: "~" }, 16, t, []);
-  assert.deepEqual(kit.walk(folder).map((n) => n.source).filter(Boolean), ["mods/t3-x/icons/folder.svg"], "nothing to spell: the calling mod's folder instead");
+  const folder = projectMark("mods/t4-x", { id: "home", name: "~" }, 16, t, []);
+  assert.deepEqual(kit.walk(folder).map((n) => n.source).filter(Boolean), ["mods/t4-x/icons/folder.svg"], "nothing to spell: the calling mod's folder instead");
 }
 
 // Where a space is now: its first terminal's live folder, in panes() order, else where it was made.
@@ -57,15 +57,15 @@ const t = { background: "#000000", dim: "DIM" };
   for (let pass = 0; pass < 3; pass++) spaces.forEach((s, i) => assert.equal(placeOf(s, counted), `/work/${i}`));
   assert.ok(scanned <= 2 * ps.length, `${scanned} pane reads for 100 spaces asked three times, of ${ps.length} panes`);
   // Known icons, so no look starts: the read counted is the mark's own.
-  state["t3.spaceIcons"] = Object.fromEntries(spaces.map((s, i) => [JSON.stringify([null, `/work/${i}`]), i % 2 ? `cache/t3-icons/${i}.png` : null]));
+  state["t4.spaceIcons"] = Object.fromEntries(spaces.map((s, i) => [JSON.stringify([null, `/work/${i}`]), i % 2 ? `cache/t4-icons/${i}.png` : null]));
   reads.icons = reads.settings = 0;
-  const marks = spaces.map((s) => projectMark("mods/t3-x", s, 16, t, ps, true));
-  assert.deepEqual([marks[1].source, marks[0].items], ["cache/t3-icons/1.png", ["P"]], "each its own: an icon, or none and its letter");
+  const marks = spaces.map((s) => projectMark("mods/t4-x", s, 16, t, ps, true));
+  assert.deepEqual([marks[1].source, marks[0].items], ["cache/t4-icons/1.png", ["P"]], "each its own: an icon, or none and its letter");
   assert.equal(reads.icons, 1, `${reads.icons} reads of the icons for one draw's 100 marks`);
   assert.equal(reads.settings, 1, `${reads.settings} reads of the settings for the font of one draw's 50 letters`);
   // The next draw's list is a new one, as panes() gives: what was found since shows.
-  state["t3.spaceIcons"] = { ...state["t3.spaceIcons"], [JSON.stringify([null, "/work/0"])]: "cache/t3-icons/0.png" };
-  assert.equal(projectMark("mods/t3-x", spaces[0], 16, t, [...ps], true).source, "cache/t3-icons/0.png");
+  state["t4.spaceIcons"] = { ...state["t4.spaceIcons"], [JSON.stringify([null, "/work/0"])]: "cache/t4-icons/0.png" };
+  assert.equal(projectMark("mods/t4-x", spaces[0], 16, t, [...ps], true).source, "cache/t4-icons/0.png");
 }
 
 // A space's own icon, found as T3 finds it, replaces its monogram.
@@ -90,8 +90,8 @@ const t = { background: "#000000", dim: "DIM" };
   });
   // The look ends by publishing what it found.
   const set = context.setShared;
-  context.setShared = (k, v) => { set(k, v); if (k === "t3.spaceIcons") published(); };
-  assert.deepEqual(projectMark("mods/t3-x", space, 16, t, ps()).items, ["O"], "its letter until the look answers");
+  context.setShared = (k, v) => { set(k, v); if (k === "t4.spaceIcons") published(); };
+  assert.deepEqual(projectMark("mods/t4-x", space, 16, t, ps()).items, ["O"], "its letter until the look answers");
   await found;
   assert.match(scanned[0], /git --no-optional-locks -c core\.fsmonitor=false rev-parse --show-toplevel/);
   assert.match(scanned[0], /for f in favicon\.svg favicon\.ico /, "the well-known places first, in T3's order");
@@ -99,12 +99,12 @@ const t = { background: "#000000", dim: "DIM" };
   assert.deepEqual([...runs[0][0]], ["public/brand/logo.svg", "brand/logo.svg"], "then the page's link, public/ first");
   assert.deepEqual({ ...runs[0][1] }, { cwd: "/w/one", on: "vps" }, "in the project's top, on the space's own machine");
   const [[at, bytes]] = written, icon = at.slice("/app/".length);
-  assert.match(icon, /^cache\/t3-icons\/[0-9a-f]{16}\.svg$/); assert.equal(bytes, "<svg/>");
-  assert.deepEqual({ ...state["t3.spaceIcons"] }, { [JSON.stringify(["vps", "/w/one/src"])]: icon });
-  const pic = projectMark("mods/t3-x", space, 16, t, ps());
+  assert.match(icon, /^cache\/t4-icons\/[0-9a-f]{16}\.svg$/); assert.equal(bytes, "<svg/>");
+  assert.deepEqual({ ...state["t4.spaceIcons"] }, { [JSON.stringify(["vps", "/w/one/src"])]: icon });
+  const pic = projectMark("mods/t4-x", space, 16, t, ps());
   assert.deepEqual([pic.kind, pic.source, pic.style.size], ["image", icon, 16], "the icon, no monogram beside it");
   const before = asked;
-  projectMark("mods/t3-x", space, 16, t, ps());
+  projectMark("mods/t4-x", space, 16, t, ps());
   await new Promise((done) => setImmediate(done));
   assert.equal(asked, before, "found, it isn't looked for again within ten minutes");
 
@@ -140,11 +140,11 @@ const t = { background: "#000000", dim: "DIM" };
       },
     });
     const [res] = await lookGood(null, ["/proj"]);
-    assert.match(res, /^cache\/t3-icons\/[0-9a-f]{16}\.webp$/);
+    assert.match(res, /^cache\/t4-icons\/[0-9a-f]{16}\.webp$/);
     assert.equal(wrote.length, 1);
   }
 
-  // Multiple mod copies share globalThis.t3ProjectLooked, and checks can reset it.
+  // Multiple mod copies share globalThis.t4ProjectLooked, and checks can reset it.
   {
     const sharedState = {};
     let lookCalls = 0, now = 1000;
@@ -162,16 +162,16 @@ const t = { background: "#000000", dim: "DIM" };
     vm.runInContext(`${modSrc}\nglobalThis.copy1 = { projectMark };`, ctx);
     vm.runInContext(`(() => {\n${modSrc}\nglobalThis.copy2 = { projectMark };\n})();`, ctx);
     const settle = () => new Promise((done) => setImmediate(done));
-    ctx.copy1.projectMark("mods/t3-a", sp, 16, t, []);
+    ctx.copy1.projectMark("mods/t4-a", sp, 16, t, []);
     await settle();
     assert.equal(lookCalls, 1);
-    ctx.copy2.projectMark("mods/t3-b", sp, 16, t, []);
+    ctx.copy2.projectMark("mods/t4-b", sp, 16, t, []);
     await settle();
-    assert.equal(lookCalls, 1, "second copy reuses shared t3ProjectLooked");
-    ctx.t3ProjectLooked.clear();
-    ctx.copy2.projectMark("mods/t3-b", sp, 16, t, []);
+    assert.equal(lookCalls, 1, "second copy reuses shared t4ProjectLooked");
+    ctx.t4ProjectLooked.clear();
+    ctx.copy2.projectMark("mods/t4-b", sp, 16, t, []);
     await settle();
-    assert.equal(lookCalls, 2, "clearing t3ProjectLooked triggers a fresh lookup");
+    assert.equal(lookCalls, 2, "clearing t4ProjectLooked triggers a fresh lookup");
   }
 
   // Every place a draw finds due is looked at with one command per machine, however many spaces there are: each command
@@ -185,8 +185,8 @@ const t = { background: "#000000", dim: "DIM" };
       exec: async (cmd, args, opts) => { asked.push([cmd, opts?.on ?? null]); return { code: 0, stdout: "" }; },
     });
     const set = context.setShared;
-    context.setShared = (k, v) => { set(k, v); if (k === "t3.spaceIcons") published.push(v); };
-    sp.forEach((s) => projectMark("mods/t3-x", s, 16, t, []));
+    context.setShared = (k, v) => { set(k, v); if (k === "t4.spaceIcons") published.push(v); };
+    sp.forEach((s) => projectMark("mods/t4-x", s, 16, t, []));
     await new Promise((done) => setImmediate(done));
     assert.deepEqual(asked.map(([, on]) => on).sort(), [null, "vps"], `${asked.length} commands for 30 spaces on two machines`);
     const icons = published.at(-1);

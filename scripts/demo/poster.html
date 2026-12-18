@@ -43,7 +43,7 @@ const text = (tag, cls, html, style = "") => { const el = document.createElement
 const accent = (a, b, gx, gy) => { P.style.setProperty("--a", a); P.style.setProperty("--b", b); P.style.setProperty("--gx", gx); P.style.setProperty("--gy", gy); };
 
 const posters = {
-  // herdr-t3's: the layout is the whole window, so the whole window, with the macOS buttons a shot leaves out.
+  // herdr-t4's: the layout is the whole window, so the whole window, with the macOS buttons a shot leaves out.
   layout() {
     const s = 750 / H, win = shot("layout.png", { left: (1200 - W * s) / 2, top: 0, cssW: W * s, style: "border: 0; border-radius: 0;" });
     ["#ed6a5e", "#f5bf4f", "#61c554"].forEach((c, i) => { const d = document.createElement("div"); d.style.cssText = "position:absolute;left:" + (32 + i * 40) * s + "px;top:" + 28 * s + "px;width:" + 24 * s + "px;height:" + 24 * s + "px;border-radius:50%;background:" + c + ";"; win.append(d); });
@@ -67,7 +67,7 @@ const posters = {
     // The bar's control and the menu it opens, larger.
     shot("actions.png", { x: 3050, y: 10, w: 300, h: 66, left: 910, top: 88, cssW: 240, style: "background-color: #181825;" });
     shot("actions.png", { x: 2726, y: 78, w: 620, h: 350, left: 730, top: 158, cssW: 420, cls: "lift" });
-    text("div", "kicker", "HERDR T3 · ACTIONS");
+    text("div", "kicker", "HERDR T4 · ACTIONS");
     text("h1", "", "Your commands,<br><em>one click away.</em>", "font-size: 68px;");
     text("div", "sub", "Tests, a dev server, a retro over your agents' sessions.", "top: 232px; width: 620px; font-size: 21px;");
   },
@@ -76,7 +76,7 @@ const posters = {
     // One thing to see: the groups the analysis made, over what it says one of them does and its files.
     shot("review.png", { x: 600, y: 400, w: 2300, h: 1000, left: 60, top: 352, cssW: 1080 });
     shot("review.png", { x: 610, y: 255, w: 2068, h: 118, left: 60, top: 268, cssW: 1080, cls: "lift" });
-    text("div", "kicker", "HERDR T3 · PULLS.REVIEW");
+    text("div", "kicker", "HERDR T4 · PULLS.REVIEW");
     text("h1", "", "A 43-file PR,<br><em>sorted by AI.</em>");
   },
 };

@@ -12,10 +12,10 @@ trap '
   rm -rf "$tmp"
 ' EXIT
 app="$tmp/home"
-layout="$app/layouts/herdr-t3.json"
+layout="$app/layouts/herdr-t4.json"
 fail=0
 # The cases below expect the cmd keys; the Linux one sets its own platform.
-export HERDR_T3_PLATFORM=Darwin
+export HERDR_T4_PLATFORM=Darwin
 ok() { "$@" || { echo "FAIL check-update: $*"; exit 1; }; }
 is() {
   actual=$(jq -crS "$1" "$2")
@@ -43,14 +43,14 @@ reject_preflight() {
   fi
 }
 
-mkdir -p "$app/mods/t3-tabs" "$app/mods/mine" "$app/mods/pulls-review" "$app/layouts" "$app/themes"
-touch "$app/mods/t3-tabs/stale.js" "$app/mods/t3-tabs/check-old.cjs" "$app/mods/t3-tabs/jsconfig.json" "$app/mods/mine/main.js" "$app/themes/t3-code-dark.json"
+mkdir -p "$app/mods/t4-tabs" "$app/mods/mine" "$app/mods/pulls-review" "$app/layouts" "$app/themes"
+touch "$app/mods/t4-tabs/stale.js" "$app/mods/t4-tabs/check-old.cjs" "$app/mods/t4-tabs/jsconfig.json" "$app/mods/mine/main.js" "$app/themes/t3-code-dark.json"
 echo '{"open":"herdr"}' > "$app/mods/pulls-review/config.json"
-echo '{"global":{"a":"b"},"layout:herdr-t3":{"cmd-p":"old","cmd-x":"mine"}}' > "$app/keys.json"
+echo '{"global":{"a":"b"},"layout:herdr-t4":{"cmd-p":"old","cmd-x":"mine"}}' > "$app/keys.json"
 chmod 640 "$app/keys.json"
 review='{"id":"my-review","type":"block","size":{"px":0},"window_drag":true,"content":{"mod":"pulls-review","props":{"block":"my-review","toggle":false}}}'
 jq --argjson review "$review" '.theme = "win98" | (.. | objects | .focus? | objects | .color) = "accent"
-  | (.. | objects | select(.id? == "tabs-row") | .children) |= (. + [$review])' "$src/layouts/herdr-t3.json" > "$layout"
+  | (.. | objects | select(.id? == "tabs-row") | .children) |= (. + [$review])' "$src/layouts/herdr-t4.json" > "$layout"
 chmod 644 "$layout"
 mode() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"; }
 
@@ -72,7 +72,7 @@ for bad in broken empty multi wrong-root bad-section; do
     (empty) : ;;
     (multi) printf '%s\n' '{}' '{}' ;;
     (wrong-root) printf '%s\n' '[]' ;;
-    (bad-section) printf '%s\n' '{"layout:herdr-t3":"mine"}' ;;
+    (bad-section) printf '%s\n' '{"layout:herdr-t4":"mine"}' ;;
   esac > "$bad_home/keys.json"
   reject_preflight "$bad_home" keys.json "$bad keys.json"
 done
@@ -83,7 +83,7 @@ cp -R "$app/." "$tmp/no-stage"
 real_mktemp=$(command -v mktemp)
 cat > "$tmp/no-stage-bin/mktemp" <<EOF
 #!/bin/sh
-case "\$*" in (*.herdr-t3-keys.*) echo "mktemp: cannot stage \$*" >&2; exit 1 ;; esac
+case "\$*" in (*.herdr-t4-keys.*) echo "mktemp: cannot stage \$*" >&2; exit 1 ;; esac
 exec "$real_mktemp" "\$@"
 EOF
 cat > "$tmp/no-stage-bin/update" <<EOF
@@ -98,14 +98,14 @@ if [ "$(mode "$layout")" != 644 ] || [ "$(mode "$app/keys.json")" != 640 ]; then
   echo 'FAIL check-update: update changed layout or keys permissions'
   fail=1
 fi
-ok test ! -e "$app/mods/t3-tabs/stale.js"
-ok test -f "$app/mods/t3-home/main.js"
+ok test ! -e "$app/mods/t4-tabs/stale.js"
+ok test -f "$app/mods/t4-home/main.js"
 # The checks stay in the repo, and an older update's copies go; gpui-shell's jsconfig.json stays.
 ok test -z "$(find "$app/mods" -name 'check*.cjs')"
-ok test -f "$app/mods/t3-tabs/jsconfig.json"
+ok test -f "$app/mods/t4-tabs/jsconfig.json"
 ok test -f "$app/mods/mine/main.js"
 ok test -f "$app/mods/review/main.js"
-ok test ! -e "$app/mods/t3-theme-export"
+ok test ! -e "$app/mods/t4-theme-export"
 ok test ! -e "$app/themes/catppuccin-latte.json"
 ok cmp -s "$src/extras/themes/t3-code-dark.json" "$app/themes/t3-code-dark.json"
 is .open "$app/mods/pulls-review/config.json" herdr
@@ -116,9 +116,9 @@ review_blocks='[.. | objects | select(.content?.mod? == "pulls-review")]'
 is "$review_blocks" "$layout" "$(printf '%s\n' "$review" | jq -cS '[.]')"
 is '[.. | objects | select(.id? == "tabs-row") | .children[].id] | join(",")' "$layout" tabs,my-review,tabs-end,window-end,tabs-end-inset
 is .global.a "$app/keys.json" b
-is '.["layout:herdr-t3"]["cmd-p"]' "$app/keys.json" mod.open:t3-picker
-is '.["layout:herdr-t3"]["cmd-x"]' "$app/keys.json" mine
-is '.["mod:t3-picker"]["cmd-w"]' "$app/keys.json" overlay.close
+is '.["layout:herdr-t4"]["cmd-p"]' "$app/keys.json" mod.open:t4-picker
+is '.["layout:herdr-t4"]["cmd-x"]' "$app/keys.json" mine
+is '.["mod:t4-picker"]["cmd-w"]' "$app/keys.json" overlay.close
 case "$out" in *"replaced: cmd-p = old"*) ;; *) echo "FAIL check-update: no word of the replaced key"; exit 1 ;; esac
 case "$out" in *"kept, not in the repo: cmd-x = mine"*) ;; *) echo "FAIL check-update: no word of the kept key"; exit 1 ;; esac
 
@@ -126,9 +126,9 @@ case "$out" in *"kept, not in the repo: cmd-x = mine"*) ;; *) echo "FAIL check-u
 linux="$tmp/linux-home"
 cp -R "$app/." "$linux"
 echo '{"global":{"a":"b"}}' > "$linux/keys.json"
-HERDR_APP_HOME="$linux" HERDR_T3_PLATFORM=Linux "$src/scripts/update.sh" >/dev/null
+HERDR_APP_HOME="$linux" HERDR_T4_PLATFORM=Linux "$src/scripts/update.sh" >/dev/null
 is .global.a "$linux/keys.json" b
-is '.["layout:herdr-t3"]["ctrl-alt-p"]' "$linux/keys.json" mod.open:t3-picker
+is '.["layout:herdr-t4"]["ctrl-alt-p"]' "$linux/keys.json" mod.open:t4-picker
 is '[.[] | keys[] | select(startswith("cmd-"))] | length' "$linux/keys.json" 0
 
 # The Review extra's review is a space panel page after the layout's own (Files, Pull requests, Issues); no id twice.
@@ -145,13 +145,13 @@ cp "$src/scripts/update.sh" "$bad_src/scripts/"
 cp -R "$src/layouts" "$src/mods" "$src/extras" "$bad_src/"
 cp "$src/keys.json" "$bad_src/"
 cp -R "$app/." "$bad_src_home"
-rm "$bad_src/mods/t3-tabs/main.js"
-reject_preflight "$bad_src_home" t3-tabs 'missing t3-tabs entry in the copied source' "$bad_src/scripts/update.sh"
+rm "$bad_src/mods/t4-tabs/main.js"
+reject_preflight "$bad_src_home" t4-tabs 'missing t4-tabs entry in the copied source' "$bad_src/scripts/update.sh"
 
 # Run with a legacy toggle block instead: it keeps its own props, independently of the count bar.
 legacy=$(printf '%s\n' "$review" | jq -c '.content.props.toggle = true')
-export_block='{"id":"theme-export","type":"block","size":{"px":0},"content":{"mod":"t3-theme-export"}}'
-mkdir "$app/mods/t3-theme-export"
+export_block='{"id":"theme-export","type":"block","size":{"px":0},"content":{"mod":"t4-theme-export"}}'
+mkdir "$app/mods/t4-theme-export"
 jq --argjson legacy "$legacy" --argjson export "$export_block" '
     (.. | objects | select(.id? == "my-review")) = $legacy
   | (.. | objects | select(.id? == "work") | .children) += [$export]
@@ -160,25 +160,25 @@ jq --argjson legacy "$legacy" --argjson export "$export_block" '
 mv "$tmp/layout.json" "$layout"
 update >/dev/null
 is "$review_blocks" "$layout" "$(printf '%s\n' "$legacy" | jq -cS '[.]')"
-is '(.. | objects | select(.content?.mod? == "t3-theme-export"))' "$layout" "$(printf '%s\n' "$export_block" | jq -cS .)"
+is '(.. | objects | select(.content?.mod? == "t4-theme-export"))' "$layout" "$(printf '%s\n' "$export_block" | jq -cS .)"
 is '(.. | objects | select(.id? == "panel-body") | .active)' "$layout" review
 is "$pages" "$layout" files,panel-empty,pulls,issues,review
 is "$unique" "$layout" true
 
 # Uninstall the extras while the layout still names them, including the Review bar in the tab row.
-rm -rf "$app/mods/pulls-review" "$app/mods/review" "$app/mods/t3-theme-export"
+rm -rf "$app/mods/pulls-review" "$app/mods/review" "$app/mods/t4-theme-export"
 update >/dev/null
-is '[.. | objects | .mod? | strings | select(. == "pulls-review" or . == "review" or . == "t3-theme-export")]' "$layout" '[]'
+is '[.. | objects | .mod? | strings | select(. == "pulls-review" or . == "review" or . == "t4-theme-export")]' "$layout" '[]'
 is "$pages" "$layout" files,panel-empty,pulls,issues
 is '(.. | objects | select(.id? == "panel-body") | .active)' "$layout" panel-empty
 ok test ! -e "$app/mods/pulls-review"
 ok test ! -e "$app/mods/review"
-ok test ! -e "$app/mods/t3-theme-export"
+ok test ! -e "$app/mods/t4-theme-export"
 
 # Herdr checks nested mod references too. This one is only in the carried-over block.
 mkdir "$app/mods/pulls-review"
 touch "$app/mods/pulls-review/main.js"
-touch "$app/mods/t3-tabs/stale.js"
+touch "$app/mods/t4-tabs/stale.js"
 jq --argjson review "$review" '
   (.. | objects | select(.id? == "tabs-row") | .children) += [$review | .content.props.popover.mod = "absent-popover"]
 ' "$layout" > "$tmp/layout.json"
@@ -191,7 +191,7 @@ other="$tmp/other-home"
 mkdir -p "$held/mods/workspace-status" "$other/mods/workspace-status" "$tmp/bin"
 touch "$held/mods/workspace-status/main.js" "$other/mods/workspace-status/main.js"
 mkdir "$held/layouts"
-cp "$src/layouts/herdr-t3.json" "$held/layouts/"
+cp "$src/layouts/herdr-t4.json" "$held/layouts/"
 echo '{}' > "$held/keys.json"
 echo '{}' > "$other/keys.json"
 CHECK_UPDATE_REAL_RSYNC=$(command -v rsync)
@@ -215,7 +215,7 @@ cat > "$tmp/bin/mv" <<'EOF'
 set -eu
 "$CHECK_UPDATE_REAL_MV" "$@"
 case "${CHECK_UPDATE_ROLE:-}:$2" in
-  (late:*/layouts/herdr-t3.json) cp "$CHECK_UPDATE_GATE/saved-keys.json" "$HERDR_APP_HOME/keys.json" ;;
+  (late:*/layouts/herdr-t4.json) cp "$CHECK_UPDATE_GATE/saved-keys.json" "$HERDR_APP_HOME/keys.json" ;;
 esac
 EOF
 chmod +x "$tmp/bin/rsync" "$tmp/bin/mv"
@@ -272,21 +272,21 @@ if [ -e "$tmp/competed" ]; then
   fail=1
 fi
 HERDR_APP_HOME="$other" "$src/scripts/update.sh" >/dev/null
-ok test -f "$other/layouts/herdr-t3.json"
-is '.["layout:herdr-t3"]["cmd-p"]' "$other/keys.json" mod.open:t3-picker
+ok test -f "$other/layouts/herdr-t4.json"
+is '.["layout:herdr-t4"]["cmd-p"]' "$other/keys.json" mod.open:t4-picker
 
-# A save stops it, even with t3-chrome's own write (below) riding along.
-jq '.theme = "win98" | (.. | objects | .focus? | objects | .color) = "accent" | .traffic_lights[1] = 14' "$held/layouts/herdr-t3.json" > "$tmp/saved-layout.json"
-cp "$tmp/saved-layout.json" "$held/layouts/herdr-t3.json"
-expect_conflict layouts/herdr-t3.json "$tmp/saved-layout.json" 'Layout and keys were not replaced.'
-ok test -f "$held/mods/t3-home/main.js"
+# A save stops it, even with t4-chrome's own write (below) riding along.
+jq '.theme = "win98" | (.. | objects | .focus? | objects | .color) = "accent" | .traffic_lights[1] = 14' "$held/layouts/herdr-t4.json" > "$tmp/saved-layout.json"
+cp "$tmp/saved-layout.json" "$held/layouts/herdr-t4.json"
+expect_conflict layouts/herdr-t4.json "$tmp/saved-layout.json" 'Layout and keys were not replaced.'
+ok test -f "$held/mods/t4-home/main.js"
 is 'length' "$held/keys.json" 0
 
 hold_update
 echo '{"global":{"new":"binding"}}' > "$tmp/saved-keys.json"
 cp "$tmp/saved-keys.json" "$held/keys.json"
 expect_conflict keys.json "$tmp/saved-keys.json" 'Layout and keys were not replaced.'
-ok cmp -s "$tmp/saved-layout.json" "$held/layouts/herdr-t3.json"
+ok cmp -s "$tmp/saved-layout.json" "$held/layouts/herdr-t4.json"
 
 # A save after the layout rename still wins, and the error names the already-published layout.
 echo '{"global":{"new":"late binding"}}' > "$tmp/saved-keys.json"
@@ -296,24 +296,24 @@ expect_conflict keys.json "$tmp/saved-keys.json" 'The layout JSON was also updat
 
 # The next run takes fresh snapshots and retains both saves while updating normally.
 HERDR_APP_HOME="$held" "$src/scripts/update.sh" >/dev/null
-is .theme "$held/layouts/herdr-t3.json" win98
-is '[.. | objects | .focus? | objects | .color][0]' "$held/layouts/herdr-t3.json" accent
+is .theme "$held/layouts/herdr-t4.json" win98
+is '[.. | objects | .focus? | objects | .color][0]' "$held/layouts/herdr-t4.json" accent
 is .global.new "$held/keys.json" 'late binding'
-is '.["layout:herdr-t3"]["cmd-p"]' "$held/keys.json" mod.open:t3-picker
+is '.["layout:herdr-t4"]["cmd-p"]' "$held/keys.json" mod.open:t4-picker
 
-# t3-chrome fits the window buttons and the sidebar's minimum to the brand row itself, as soon as its new copy loads:
+# t4-chrome fits the window buttons and the sidebar's minimum to the brand row itself, as soon as its new copy loads:
 # its write, reformatted here, isn't the person's save. The update goes on and the repo's values go in, which it fits again.
 hold_update
-jq '.traffic_lights[1] = 14 | (.. | objects | select(.id? == "sidebar")) .min = 239' "$held/layouts/herdr-t3.json" > "$tmp/aligned.json"
-cp "$tmp/aligned.json" "$held/layouts/herdr-t3.json"
+jq '.traffic_lights[1] = 14 | (.. | objects | select(.id? == "sidebar")) .min = 239' "$held/layouts/herdr-t4.json" > "$tmp/aligned.json"
+cp "$tmp/aligned.json" "$held/layouts/herdr-t4.json"
 release
 if ! wait "$worker"; then
-  echo "FAIL check-update: t3-chrome's own layout write stopped the update"
+  echo "FAIL check-update: t4-chrome's own layout write stopped the update"
   cat "$tmp/held.out"
   fail=1
 fi
 worker=
-is '.traffic_lights' "$held/layouts/herdr-t3.json" "$(jq -c .traffic_lights "$src/layouts/herdr-t3.json")"
-is '[.. | objects | select(.id? == "sidebar") | .min][0]' "$held/layouts/herdr-t3.json" 208
-is .theme "$held/layouts/herdr-t3.json" win98
+is '.traffic_lights' "$held/layouts/herdr-t4.json" "$(jq -c .traffic_lights "$src/layouts/herdr-t4.json")"
+is '[.. | objects | select(.id? == "sidebar") | .min][0]' "$held/layouts/herdr-t4.json" 208
+is .theme "$held/layouts/herdr-t4.json" win98
 exit "$fail"

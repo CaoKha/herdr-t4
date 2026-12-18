@@ -1,4 +1,4 @@
-# Herdr T3 guide
+# Herdr T4 guide
 
 Each part in more detail than the [README](../../README.md).
 
@@ -44,35 +44,35 @@ Insert refuses paths containing control characters; use Copy path instead.
 - **Text size**: Settings → Text → Text size makes the layout's text bigger or smaller without touching the terminals' font; `zoom` in Herdr's `settings.json` scales everything, terminals included. Herdr's own Settings has no interface-size control, so Default is 13.
   - **Home shows**: Default, the page with its three buttons; Terminal, a shell in your home folder; or a mod of your own. A mod is offered once its `mod.json` in `~/.config/herdr-app/mods` says `"home": true`. Home swaps at once. Start an agent in Home's terminal and that space becomes an ordinary one, named for its folder, right where you are; the next time you go Home you get a new Home.
 - **Continue on another machine**: right-click a Claude Code agent between turns and pick **Continue on <machine>** (or **Continue on this computer** from a remote one). It stops here and resumes there with its conversation and its work: unpushed commits, uncommitted edits and new files, but not what Git ignores, such as `.env`. It lands in a new worktree of the branch there (where New worktree puts them), or in the checkout that already has the branch, and only if that checkout has no changes of its own. A copy of the branch already there moves to the agent's when that loses nothing (its commits are in the agent's copy or on a remote, as after a rebase); one with commits found nowhere else stops the move. The machine needs a space or a remembered project open on the same repository (matched by `origin`). Here the work is stashed (`git stash list`), so the branch can come back the same way. If it can't land there, the agent starts again here, as it was, and an error says why. An agent you haven't sent a message yet has no conversation to carry, so Claude Code starts afresh there.
-- **Focus ring** (off by default): in `~/.config/herdr-app/layouts/herdr-t3.json`, set the pane's `focus.color` from `"background"` to `"accent"` (or any theme color) to ring the focused pane. It applies on save.
+- **Focus ring** (off by default): in `~/.config/herdr-app/layouts/herdr-t4.json`, set the pane's `focus.color` from `"background"` to `"accent"` (or any theme color) to ring the focused pane. It applies on save.
 
 ## Keys
 
-The layout's bindings live in the `layout:herdr-t3` section of `keys.json` and are merged on install. The table includes the supplied alternatives, such as `ctrl-alt-r` for Clean up. On Linux, install and update put `keys.linux.json` there instead, since `cmd` is the Super key that the desktop keeps: every `cmd-` key below is `ctrl-alt-` (`cmd-shift-h` is `ctrl-alt-shift-h`), except `cmd-alt-b` (the space panel), which is `ctrl-alt-shift-p`; `cmd-]` / `cmd-[` (next or previous agent), which are `ctrl-alt-j` / `ctrl-alt-k`, as `ctrl-alt-]` / `[` already walk tabs; and `cmd-t`, which is `ctrl-alt-c`, as GNOME opens a terminal on `ctrl-alt-t`. A `cmd-` key whose command already has a `ctrl-alt` key in the table has no second one. On Linux and Windows, you can also bind Herdr's native keys to the commands below in your own `keys.json` to use the layout's close confirmations and space numbering.
+The layout's bindings live in the `layout:herdr-t4` section of `keys.json` and are merged on install. The table includes the supplied alternatives, such as `ctrl-alt-r` for Clean up. On Linux, install and update put `keys.linux.json` there instead, since `cmd` is the Super key that the desktop keeps: every `cmd-` key below is `ctrl-alt-` (`cmd-shift-h` is `ctrl-alt-shift-h`), except `cmd-alt-b` (the space panel), which is `ctrl-alt-shift-p`; `cmd-]` / `cmd-[` (next or previous agent), which are `ctrl-alt-j` / `ctrl-alt-k`, as `ctrl-alt-]` / `[` already walk tabs; and `cmd-t`, which is `ctrl-alt-c`, as GNOME opens a terminal on `ctrl-alt-t`. A `cmd-` key whose command already has a `ctrl-alt` key in the table has no second one. On Linux and Windows, you can also bind Herdr's native keys to the commands below in your own `keys.json` to use the layout's close confirmations and space numbering.
 
 | Key | Command | Does |
 | --- | --- | --- |
-| `cmd-b` | `t3-tabs.toggle-sidebar` | Hides or shows the sidebar, as its buttons do. In this layout it replaces Herdr's `layout.toggle:sidebar` |
-| `cmd-shift-z` | `t3-tabs.undo` | Undo, while the Undo notice offers it |
-| `cmd-shift-h` | `t3-tabs.home` | Goes to Home |
-| `cmd-shift-,` | `t3-tabs.settings` | Opens the layout's settings |
-| `cmd-alt-b` | `t3-tabs.panel` | Shows the space panel on the page last shown, or hides it |
-| `cmd-shift-g` | `t3-tabs.review` | Opens the panel on Review, or closes it if it's already showing Review. Only with the Review extra |
-| `cmd-shift-e` | `t3-tabs.files` | Opens the panel on Files, or closes it if it's already showing Files |
-| `cmd-shift-u` | `t3-tabs.pulls` | Opens the panel on Pull requests, or closes it if it's already showing Pull requests |
-| `cmd-shift-i` | `t3-tabs.issues` | Opens the panel on Issues, or closes it if it's already showing Issues |
-| `cmd-w`, `ctrl-alt-shift-x` in Files, Review, Pull requests or Issues | `t3-files.close`, `review.close`, `t3-pulls.close`, `t3-issues.close` | Close the active panel tab, not the terminal |
-| `cmd-t` in Files, Review, Pull requests or Issues | `t3-chrome.surface-menu` | Open + under it; F / P / I / R add Files / Pull requests / Issues / Review |
-| `cmd-t`, `ctrl-alt-c` with terminal focus | `t3-tabs.new` | New terminal tab |
-| `ctrl-1…9`, `ctrl-alt-shift-1…9` | `t3-tabs.space:<n>` | Your nth space, not counting Home |
-| `cmd-alt-]` / `cmd-alt-[`, `ctrl-alt-shift-]` / `ctrl-alt-shift-[` | `t3-tabs.space-next` / `t3-tabs.space-prev` | The next or previous space, going around Home |
-| `cmd-1…9`, `ctrl-alt-1…9` | `t3-tabs.tab:<n>` | The nth tab the bar shows |
-| `cmd-shift-]` / `cmd-shift-[`, `ctrl-tab` / `ctrl-shift-tab`, `ctrl-alt-]` / `ctrl-alt-[` | `t3-tabs.tab-next` / `t3-tabs.tab-prev` | The next or previous tab the bar shows |
-| `cmd-p` | `mod.open:t3-picker` | Go to any pane by its name or program, or back |
-| `cmd-shift-r` / `ctrl-alt-r` | `t3-tabs.cleanup` | Clean up: close idle terminals, stop programs left behind |
-| `cmd-]` / `cmd-[` | `t3-tabs.next` / `t3-tabs.prev` | The next or previous top-level agent, in the Agents list's order, folded groups too, stopping at either end, shown or hidden |
-| `cmd-w`, `ctrl-alt-shift-x` | `t3-tabs.close-tab` | Closes the tab, asking first if a program is running in it |
-| `cmd-shift-w`, `ctrl-alt-x` | `t3-tabs.close-pane` | Closes the pane, asking first if a program is running in it |
+| `cmd-b` | `t4-tabs.toggle-sidebar` | Hides or shows the sidebar, as its buttons do. In this layout it replaces Herdr's `layout.toggle:sidebar` |
+| `cmd-shift-z` | `t4-tabs.undo` | Undo, while the Undo notice offers it |
+| `cmd-shift-h` | `t4-tabs.home` | Goes to Home |
+| `cmd-shift-,` | `t4-tabs.settings` | Opens the layout's settings |
+| `cmd-alt-b` | `t4-tabs.panel` | Shows the space panel on the page last shown, or hides it |
+| `cmd-shift-g` | `t4-tabs.review` | Opens the panel on Review, or closes it if it's already showing Review. Only with the Review extra |
+| `cmd-shift-e` | `t4-tabs.files` | Opens the panel on Files, or closes it if it's already showing Files |
+| `cmd-shift-u` | `t4-tabs.pulls` | Opens the panel on Pull requests, or closes it if it's already showing Pull requests |
+| `cmd-shift-i` | `t4-tabs.issues` | Opens the panel on Issues, or closes it if it's already showing Issues |
+| `cmd-w`, `ctrl-alt-shift-x` in Files, Review, Pull requests or Issues | `t4-files.close`, `review.close`, `t4-pulls.close`, `t4-issues.close` | Close the active panel tab, not the terminal |
+| `cmd-t` in Files, Review, Pull requests or Issues | `t4-chrome.surface-menu` | Open + under it; F / P / I / R add Files / Pull requests / Issues / Review |
+| `cmd-t`, `ctrl-alt-c` with terminal focus | `t4-tabs.new` | New terminal tab |
+| `ctrl-1…9`, `ctrl-alt-shift-1…9` | `t4-tabs.space:<n>` | Your nth space, not counting Home |
+| `cmd-alt-]` / `cmd-alt-[`, `ctrl-alt-shift-]` / `ctrl-alt-shift-[` | `t4-tabs.space-next` / `t4-tabs.space-prev` | The next or previous space, going around Home |
+| `cmd-1…9`, `ctrl-alt-1…9` | `t4-tabs.tab:<n>` | The nth tab the bar shows |
+| `cmd-shift-]` / `cmd-shift-[`, `ctrl-tab` / `ctrl-shift-tab`, `ctrl-alt-]` / `ctrl-alt-[` | `t4-tabs.tab-next` / `t4-tabs.tab-prev` | The next or previous tab the bar shows |
+| `cmd-p` | `mod.open:t4-picker` | Go to any pane by its name or program, or back |
+| `cmd-shift-r` / `ctrl-alt-r` | `t4-tabs.cleanup` | Clean up: close idle terminals, stop programs left behind |
+| `cmd-]` / `cmd-[` | `t4-tabs.next` / `t4-tabs.prev` | The next or previous top-level agent, in the Agents list's order, folded groups too, stopping at either end, shown or hidden |
+| `cmd-w`, `ctrl-alt-shift-x` | `t4-tabs.close-tab` | Closes the tab, asking first if a program is running in it |
+| `cmd-shift-w`, `ctrl-alt-x` | `t4-tabs.close-pane` | Closes the pane, asking first if a program is running in it |
 
 With a dialog or popup open (Go to, New, a menu, Settings, the command palette and the like), these close-tab and close-pane keys close it instead, as in Herdr's own layout (the `mod:…` sections of `keys.json`).
 
@@ -86,21 +86,22 @@ By keyboard: move onto a sidebar list with Herdr's `pane.go` and Tab walks every
 
 The updater checks that the layout and key bindings each contain one JSON object and that each required mod has an entry file. If you save either configuration during the copy, it reports the conflict and keeps your edit. Finish saving, then rerun the updater. Its message tells you which files were already updated.
 
-Only one update runs per app home. If an interrupted update leaves `.herdr-t3-update.lock`, wait for its updater and `rsync` processes to exit, remove the empty lock directory with `rmdir`, then retry.
+Only one update runs per app home. If an interrupted update leaves `.herdr-t4-update.lock`, wait for its updater and `rsync` processes to exit, remove the empty lock directory with `rmdir`, then retry.
 
-Herdr doesn't update mods or layouts from others, and adding this again would install a renamed second copy (`t3-tabs-2`), since an install never overwrites. Update by overwriting instead:
+Herdr doesn't update mods or layouts from others, and adding this again would install a renamed second copy (`t4-tabs-2`), since an install never overwrites. Update by overwriting instead:
 
 ```sh
-git clone --depth 1 https://github.com/JinJieBeWater/herdr-t3 && herdr-t3/scripts/update.sh
+git clone --depth 1 https://github.com/CaoKha/herdr-t4 && herdr-t4/scripts/update.sh
 ```
 
-Or tell your Herdr agent: "Update Herdr T3: clone github.com/JinJieBeWater/herdr-t3, run its `scripts/update.sh`, then run `herdr-app check` on each `mods/t3-*`." Mods reload by themselves on save; no restart. It needs `jq` and `rsync`, and stops before changing anything if one is missing or your `keys.json` or layout isn't valid JSON.
+Or tell your Herdr agent: "Update Herdr T4: clone github.com/CaoKha/herdr-t4, run its `scripts/update.sh`, then run `herdr-app check` on each `mods/t4-*`." Mods reload by themselves on save; no restart. It needs `jq` and `rsync`, and stops before changing anything if one is missing or your `keys.json` or layout isn't valid JSON.
 
-- It overwrites `mods/t3-*` and `layouts/herdr-t3.*`, deleting files that are gone, and the Review and theme-export extras and the extra themes you've installed. Extras you haven't are left out.
-- It merges `keys.json` (`keys.linux.json` on Linux): the repo's keys go into your `layout:herdr-t3` section and the popups' `mod:…` sections, replacing the same key, and it prints each one it replaced so a remap can go back. Your other keys and sections stay. It also prints keys of yours that aren't in the repo: an old one (`"cmd-shift-a": "t3-tabs.view"`, say) can be deleted, as can the retired `cmd-shift-l` and `cmd-shift-s` (`ctrl-alt-shift-l` and `ctrl-alt-shift-s` on Linux), which no longer do anything.
-- Kept: pins, folds, sort, the layout's settings, projects remembered by New, and your actions. From the installed layout: the theme, the focus ring color, the panel's Review slot and the settings of any Review bar or theme-export block whose extra is still installed. Uninstalling an extra removes its blocks on the next update.
+- It overwrites `mods/t4-*` and `layouts/herdr-t4.*`, deleting files that are gone, and the Review and theme-export extras and the extra themes you've installed. Extras you haven't are left out.
+- It merges `keys.json` (`keys.linux.json` on Linux): the repo's keys go into your `layout:herdr-t4` section and the popups' `mod:…` sections, replacing the same key, and it prints each one it replaced so a remap can go back. Your other keys and sections stay. It also prints keys of yours that aren't in the repo: an old one (`"cmd-shift-a": "t4-tabs.view"`, say) can be deleted, as can the retired `cmd-shift-l` and `cmd-shift-s` (`ctrl-alt-shift-l` and `ctrl-alt-shift-s` on Linux), which no longer do anything.
+- Kept on later updates: pins, folds, sort, the layout's settings, projects remembered by New, your actions and, from the installed `herdr-t4` layout, the theme, the focus ring color, the panel's Review slot and the settings of installed extras' blocks. Uninstalling an extra removes its blocks on the next update.
+- Coming from `herdr-t3`: the old layout, mod names and `t3.*` keys are no longer read (ADR 0008), so pins, actions, layout settings, projects and the theme-export block start from their defaults, and the theme and focus ring color do too unless you copy them by hand.
 - Lost: your other edits to the overwritten files; make those again.
-- A `mods/t3-inbox` folder from an earlier install is left where it is: no layout names it any more, so delete it if you like.
+- A `mods/t3-*` folder or `layouts/herdr-t3.*` from an earlier install is left where it is: no layout names it any more, so delete it if you like.
 - If the first install renamed something because of a clash, the script doesn't know: it installs the original names, so point the layout back at your copy or delete it.
 - What changed, and what some keys now do: the [changelog](../../CHANGELOG.md).
 

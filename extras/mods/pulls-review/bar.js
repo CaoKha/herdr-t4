@@ -1,6 +1,6 @@
 // The Review bar: the focused worktree's uncommitted files and its commits ahead of and behind
 // its upstream, each opening that diff. The counts read the remote-tracking refs as they are; nothing fetches.
-// Herdr T3 owns its panel controls; an older toggle-only bar collapses to nothing.
+// Herdr T4 owns its panel controls; an older toggle-only bar collapses to nothing.
 
 import { div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input, Popup } from "gpui-base";
@@ -22,7 +22,7 @@ import { ui } from "./layout-settings.js";
 import { git } from "./git.js";
 
 const MOD = "pulls-review";
-// A conventional commit's type and scope (`fix(t3-tabs): `), dimmed so the words after it lead.
+// A conventional commit's type and scope (`fix(t4-tabs): `), dimmed so the words after it lead.
 const PREFIX = /^[a-z]+(\([^)]*\))?!?: /;
 // When the logo's menu last closed: a press outside a popup closes it before the press's own click lands.
 const MENU_CLOSED = closedKey(MOD, "menu");
@@ -72,7 +72,7 @@ async function touchesDiff(root, paths) {
 // Each location keeps its last read, so switching back shows it at once and switching away never shows the old one.
 // Focus is checked every 250 ms (memory reads only); git is read on a new location, a change in the worktree (a second
 // after the last read at the soonest), else every 10 s.
-// Herdr T3's Home: no worktree to count.
+// Herdr T4's Home: no worktree to count.
 const onHome = () => shared(KEY.home) && spaces().some((s) => s.active && s.id === shared(KEY.home));
 
 export function watchReview(view, cx) {
@@ -321,7 +321,7 @@ export function reviewBar(view, t) {
   // How the space's analysis goes: the panel head's mark, here too (docs/adr/0011).
   const { space } = source, word = shared(REVIEW_STATUS)?.[space], mark = statusMark("mods/pulls-review", t, word, 14);
   const n = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-  // A narrow bar's layout sets it (Herdr T3's bar-measure): each count with an icon for what it counts. Unset, the words.
+  // A narrow bar's layout sets it (Herdr T4's bar-measure): each count with an icon for what it counts. Unset, the words.
   const compact = shared(KEY.compact);
   // What the space's review shows, when it's this repository's.
   const reviewed = reviewShown(space), here = reviewed?.root === r.root ? reviewed : null;
@@ -359,7 +359,7 @@ export function reviewBar(view, t) {
     .children(segments.map(s => item(/** @type {any} */ (s))))
     // Stays with no counts: on a clean default branch it's the only way in.
     // With the analysis's mark after the logo, it grows to hold both.
-    // A popup's button as every one (t3-tokens P6): on while its menu is up, its label down meanwhile, a second click closes it.
+    // A popup's button as every one (t4-tokens P6): on while its menu is up, its label down meanwhile, a second click closes it.
     .child(trigger(view, t, "review-pick", { label: "Change what to review", below: true, closed: MENU_CLOSED, onOpen: openMenu, size: "xs", wide: Boolean(mark) },
       // As T3's icon-xs. image, not svg: svg would draw the logo in one tint.
       (el) => el.accessibility_label(pickLabel).child(image(`mods/${MOD}/icons/logo.svg`).w(14).h(14).flex_none()).when(Boolean(mark), el => el.child(mark))));

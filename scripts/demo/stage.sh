@@ -1,6 +1,6 @@
 #!/bin/sh
 # A made-up scene for the preview pictures, apart from your own Herdr: its own core, app home, HOME and projects.
-#   stage.sh up      build it in $DEMO (defaults to herdr-t3-demo in /private/tmp on macOS) and open its window
+#   stage.sh up      build it in $DEMO (defaults to herdr-t4-demo in /private/tmp on macOS) and open its window
 #   stage.sh app     open its window again, if it closed
 #   stage.sh scene <layout|actions|review>   play that picture's scene and shoot it to $D/<name>.png
 #   stage.sh do …    run anything inside it: `stage.sh do herdr-app shot x.png`
@@ -11,16 +11,16 @@
 set -eu
 src=$(cd "$(dirname "$0")/../.." && pwd)
 case $(uname -s) in Darwin) temporary=/private/tmp ;; *) temporary=/tmp ;; esac
-D=${DEMO:-$temporary/herdr-t3-demo} H=$D/home A=$D/app
+D=${DEMO:-$temporary/herdr-t4-demo} H=$D/home A=$D/app
 case $D in *..*) echo "DEMO can't climb out with .." >&2; exit 1;; "$temporary"/?*) ;; *) echo "DEMO must be under $temporary (it is deleted by down, and pi shortens paths only under its realpath)" >&2; exit 1;; esac
 # down deletes only a folder up made.
-mark=$D/.herdr-t3-demo
+mark=$D/.herdr-t4-demo
 bundle=/Applications/Herdr.app; [ -d "$bundle" ] || bundle=$HOME/Applications/Herdr.app
 
 # Only the demo's variables: an agent's shell exports its own core, app and pi dirs, which would leak in.
 demo() {
   env -i HOME="$H" USER=demo LOGNAME=demo SHELL=/bin/zsh TERM=xterm-256color LANG=en_US.UTF-8 \
-    PATH="$H/.local/bin:$PATH" HC_SESSION=herdr-t3-demo \
+    PATH="$H/.local/bin:$PATH" HC_SESSION=herdr-t4-demo \
     XDG_CONFIG_HOME="$D/xdg/config" XDG_STATE_HOME="$D/xdg/state" XDG_DATA_HOME="$D/xdg/data" XDG_RUNTIME_DIR="$D/xdg/run" XDG_CACHE_HOME="$D/xdg/cache" \
     HERDR_APP_HOME="$A" HERDR_TELEMETRY=0 DO_NOT_TRACK=1 PI_SKIP_VERSION_CHECK=1 "$@"
 }
@@ -53,7 +53,7 @@ up() {
   demo hc server status --json >/dev/null
   mine || { echo "the demo core is your own: stopping" >&2; exit 1; }
   app
-  demo herdr-app do layout.switch '{"name":"herdr-t3"}' >/dev/null
+  demo herdr-app do layout.switch '{"name":"herdr-t4"}' >/dev/null
   echo "up: $D"
   grep -q opencode-go "$H/.pi/agent/auth.json" 2>/dev/null || echo "now copy your OpenCode Go key in: sh $0 key"
 }
@@ -103,31 +103,31 @@ SWIFT
   [ $full -ge 3 ] || { echo "the demo window is $w wide, not full width: widen it before a shot" >&2; exit 1; }
 }
 
-# The layout, plus the stagehand, t3-theme-export (for pi-herdr-theme) and t3-actions (it answers the Actions scene's menu: the
+# The layout, plus the stagehand, t4-theme-export (for pi-herdr-theme) and t4-actions (it answers the Actions scene's menu: the
 # layout places no Actions) in 0px blocks under `work`, outside the `work-view` stack (Herdr unloads mods in the branch not
 # shown, so the stagehand stays up at Home too), and the Review extra's page in the space panel, as update.sh adds it;
 # `layout review` adds the Review bar, as its README says.
 layout() {
-  jq --arg r "${1-}" '(.. | objects | select(.id? == "work") | .children) += [{ "id": "stage", "type": "block", "size": { "px": 0 }, "content": { "mod": "demo-stage" } }, { "id": "theme-export", "type": "block", "size": { "px": 0 }, "content": { "mod": "t3-theme-export" } }, { "id": "stage-actions", "type": "block", "size": { "px": 0 }, "content": { "mod": "t3-actions" } }]
+  jq --arg r "${1-}" '(.. | objects | select(.id? == "work") | .children) += [{ "id": "stage", "type": "block", "size": { "px": 0 }, "content": { "mod": "demo-stage" } }, { "id": "theme-export", "type": "block", "size": { "px": 0 }, "content": { "mod": "t4-theme-export" } }, { "id": "stage-actions", "type": "block", "size": { "px": 0 }, "content": { "mod": "t4-actions" } }]
     | (.. | objects | select(.id? == "panel-body") | .children) += [{ "id": "review", "type": "block", "content": { "mod": "review" } }]
     | if $r == "review" then (.. | objects | select(.id? == "tabs-row") | .children) |= ((map(.id) | index("tabs-end")) as $i | .[0:$i] + [{ "id": "review-bar", "type": "block", "size": { "px": 0 }, "window_drag": true, "content": { "mod": "pulls-review", "props": { "block": "review-bar", "toggle": false } } }] + .[$i:]) else . end' \
-    "$src/layouts/herdr-t3.json" > "$A/layouts/herdr-t3.json"
+    "$src/layouts/herdr-t4.json" > "$A/layouts/herdr-t4.json"
 }
 
 install_app() {
   gen="--exclude gpui-kit.d.ts --exclude jsconfig.json"
-  for d in "$src"/mods/t3-*/ "$src"/extras/mods/*/ "$src"/scripts/demo/mods/*/; do rsync -a $gen "$d" "$A/mods/$(basename "$d")/"; done
+  for d in "$src"/mods/t4-*/ "$src"/extras/mods/*/ "$src"/scripts/demo/mods/*/; do rsync -a $gen "$d" "$A/mods/$(basename "$d")/"; done
   cp "$src/shared/store.js" "$A/mods/demo-stage/"
   layout
-  cp "$src/layouts/herdr-t3.svg" "$A/layouts/"; cp "$src"/extras/themes/*.json "$A/themes/"; cp "$src/keys.json" "$A/"
+  cp "$src/layouts/herdr-t4.svg" "$A/layouts/"; cp "$src"/extras/themes/*.json "$A/themes/"; cp "$src/keys.json" "$A/"
   cat > "$A/settings.json" <<EOF
 { "appearance": "dark", "theme": { "light": "catppuccin-latte", "dark": "catppuccin-mocha" }, "font": "Geist Mono", "font_size": 12, "ui_font": "Geist", "zoom": 1.1,
   "minimum_contrast": 3, "sounds": { "enabled": false } }
 EOF
   cat > "$A/shared.json" <<'EOF'
 {
-  "frame.welcomed": "finished", "layout": "herdr-t3",
-  "t3-actions.actions": { "last": "test", "list": [
+  "frame.welcomed": "finished", "layout": "herdr-t4",
+  "t4-actions.actions": { "last": "test", "list": [
     { "id": "test", "name": "Test", "command": "npm test", "icon": "test", "place": "down" },
     { "id": "retro", "name": "Retro", "command": "pi \"/skill:retro Look over this space's agent sessions: what slowed them down, and what would help next time? Your three strongest findings, a few lines each.\"", "icon": "configure", "place": "tab" },
     { "id": "dev", "name": "Dev server", "command": "npm run dev", "icon": "play", "place": "tab" },
@@ -163,7 +163,7 @@ reopen() {
   ! ours || kill "$(cat "$D/app.pid")"; sleep 2
   [ -z "${1-}" ] || $1
   app
-  demo herdr-app do layout.switch '{"name":"herdr-t3"}' >/dev/null
+  demo herdr-app do layout.switch '{"name":"herdr-t4"}' >/dev/null
 }
 # `open_tab <repo> <tab name> <argv…>`: a tab in that repo's space, made with it the first time; its terminal in $t.
 # An Agents row is titled by its tab's name.

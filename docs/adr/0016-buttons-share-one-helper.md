@@ -1,10 +1,10 @@
 # Buttons share one helper
 
-Revises how rule 2 in [t3-tokens.md](../internals/t3-tokens.md) "Rules", "don't create a shared constants file", applies to buttons.
+Revises how rule 2 in [t4-tokens.md](../internals/t4-tokens.md) "Rules", "don't create a shared constants file", applies to buttons.
 
 Buttons used to be drawn by each mod itself: text buttons in four places, icon buttons in about twenty; sizes were aligned with T3, colours and states weren't. The result was several ways of drawing the same state: hover had four backgrounds (`hover`, foreground 4%, 6%, 7%), disabled had 0.3, 0.5 and a changed background, `hover` was invisible on popups (on some themes it equals `popover`), and the wallpaper mod's primary button was filled with `accent` and nearly unreadable when disabled. For sizes, three places agreeing is enough; colours and states have too many combinations to hold by copying.
 
-Buttons are now drawn by `button()` in `shared/button.js`, following T3 `ui/button.tsx`'s variant × size: `primary`, `outline`, `danger`, `ghost` (T3's ghost-muted), `plain` (T3's ghost), on the surfaces `chrome`, `card`, `row`, `tab`; the colour and state table is in t3-tokens.md "Buttons". `scripts/sync.sh` distributes the copies, like the other shared modules.
+Buttons are now drawn by `button()` in `shared/button.js`, following T3 `ui/button.tsx`'s variant × size: `primary`, `outline`, `danger`, `ghost` (T3's ghost-muted), `plain` (T3's ghost), on the surfaces `chrome`, `card`, `row`, `tab`; the colour and state table is in t4-tokens.md "Buttons". `scripts/sync.sh` distributes the copies, like the other shared modules.
 
 ## Considered Options
 

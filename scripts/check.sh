@@ -32,18 +32,18 @@ done
 # jsconfig.json implies. --noUnusedLocals: an import or local nobody reads fails, so dead code doesn't pile up between rounds.
 ts="--noUnusedLocals --noEmit --allowJs --checkJs --target ES2022 --module ES2022 --moduleResolution bundler --lib ES2022 --strict
   --strictNullChecks false --noImplicitAny false --useUnknownInCatchVariables false --skipLibCheck"
-for d in mods/t3-*/ extras/mods/*/; do
+for d in mods/t4-*/ extras/mods/*/; do
   out=$(herdr-app check "$d" 2>&1) || { echo "FAIL herdr-app check $d"; echo "$out" | tail -20; fail=1; }
   # gpui-kit.d.ts is the API `herdr-app check` just wrote.
   out=$(bunx -p typescript tsc $ts "$d"*.js "$d"gpui-kit.d.ts types/*.d.ts 2>&1) || { echo "FAIL tsc $d"; echo "$out" | tail -20; fail=1; }
 done
 
 # A wrong icon path draws nothing and raises nothing. Paths built at runtime aren't caught here.
-for p in $(grep -rhoE --include='*.js' --exclude=gpui-kit.d.ts 'mods/(t3-[a-z-]+|review|pulls-review)/[a-z0-9/-]+\.svg' shared mods extras/mods | sort -u); do
+for p in $(grep -rhoE --include='*.js' --exclude=gpui-kit.d.ts 'mods/(t4-[a-z-]+|review|pulls-review)/[a-z0-9/-]+\.svg' shared mods extras/mods | sort -u); do
   [ -f "$p" ] || [ -f "extras/$p" ] || { echo "FAIL no such icon: $p"; fail=1; }
 done
 
-# UI icons are Lucide's 24 grid at one 1.75 stroke (docs/internals/t3-tokens.md "Rules" P4): a currentColor stroke at any other
+# UI icons are Lucide's 24 grid at one 1.75 stroke (docs/internals/t4-tokens.md "Rules" P4): a currentColor stroke at any other
 # width, or at Lucide's default 2 by leaving it out, fails. Pierre's vendored set and the Windows caption glyphs (1px) are drawn so.
 for f in $(grep -rl --include='*.svg' 'stroke="currentColor"' shared/icons mods extras/mods | grep -vE '/icons/(pierre|cat)/|/win-[a-z]+\.svg$'); do
   [ "$(grep -o 'stroke-width="[^"]*"' "$f" | sort -u)" = 'stroke-width="1.75"' ] || { echo "FAIL $f: a UI icon's stroke is 1.75"; fail=1; }
@@ -55,7 +55,7 @@ for p in $(grep -rhoE --include='*.js' --exclude=gpui-kit.d.ts 'mods/workspace-c
   f=$app/$p
   [ -f "$f" ] || { echo "FAIL no such shipped icon: $p"; fail=1; continue; }
   ! grep -q 'stroke="currentColor"' "$f" || [ "$(grep -o 'stroke-width="[^"]*"' "$f" | sort -u)" = 'stroke-width="1.75"' ] \
-    || { echo "FAIL $p is borrowed at Herdr's stroke, not 1.75 (t3-tokens P4): give the mod its own copy"; fail=1; }
+    || { echo "FAIL $p is borrowed at Herdr's stroke, not 1.75 (t4-tokens P4): give the mod its own copy"; fail=1; }
 done
 
 # A theme color at a share of its opacity goes through shared/color.js alpha: a color with its own alpha (#rrggbbaa, which
@@ -70,13 +70,13 @@ os='sh|git|rm|open|printenv|mkdir|mv|cp|ls|cat|test|link|env|curl|sips|osascript
 grep -rnoE --include='*.js' --exclude=gpui-kit.d.ts '\bexec\("[^"]+"' shared mods extras/mods | grep -vE "exec\\(\"($os)\"" \
   && { echo "FAIL a program the person installs runs by bare exec (above): use installed.js execInstalled"; fail=1; }
 
-# accent is the focus ring's and emphasis's color, never a button's fill (docs/internals/t3-tokens.md "Buttons"): its foreground
+# accent is the focus ring's and emphasis's color, never a button's fill (docs/internals/t4-tokens.md "Buttons"): its foreground
 # only goes on the few non-buttons filled with it, listed here.
 for f in $(grep -rlE --include='*.js' --exclude=gpui-kit.d.ts 'accent_foreground' shared mods extras/mods); do
   case $f in extras/mods/review/controls.js) ;; *) echo "FAIL $f uses accent_foreground: a button takes shared/button.js's colors"; fail=1 ;; esac
 done
 
-# Herdr closes an open dialog or popup on a key bound to tab.close or pane.close; ours are bound to t3-tabs, so each mod that
+# Herdr closes an open dialog or popup on a key bound to tab.close or pane.close; ours are bound to t4-tabs, so each mod that
 # opens as one needs its own `mod:` section, or cmd-w closes the tab behind it. `mod: MOD` is the file's own folder. A mod
 # whose own close (`<mod>.close`) closes its popups first, as Files', may bind that instead.
 for f in $(grep -rlE --include='*.js' --exclude=gpui-kit.d.ts 'openOverlay|mod\.open' mods extras/mods); do

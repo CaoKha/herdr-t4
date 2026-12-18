@@ -18,7 +18,7 @@ export function stopsInit(view, cx, kind) {
   const free = Array.from({ length: POOL }, () => cx.focus_handle());
   view.fs = { handles: new Map(), free, own: new Set(free), modal: kind === "modal", me: String(Math.random()), keyboard: false, watch: null, last: null, hold: null };
   // Mods share one JS context, so the run's first copy knows nothing can be live yet: what's in shared state is a crash's.
-  if (!globalThis.t3FocusRun) { globalThis.t3FocusRun = true; if (shared(MODE)) setShared(MODE, null); }
+  if (!globalThis.t4FocusRun) { globalThis.t4FocusRun = true; if (shared(MODE)) setShared(MODE, null); }
 }
 
 // For every copy's close: its watch goes with it (a pane's ×, another layout, a quit), and nothing else ends the mode.

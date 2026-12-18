@@ -62,7 +62,7 @@ el.handlers["on_mouse_down:right"]({}, cx);
 assert.deepEqual(calls, ["close", "close", "menu"]);
 assert.equal(view.hot, null, "the right press hides the label");
 
-// The name: said whole in a label below only when cut (t3-tokens P5).
+// The name: said whole in a label below only when cut (t4-tokens P5).
 const named = (width) => {
   tips.length = 0;
   const root = draw();

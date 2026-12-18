@@ -1,12 +1,12 @@
-# Herdr T3
+# Herdr T4
 
 A calm, T3 Code-like window for Herdr App that saves your attention as agents multiply. The sidebar lists Spaces over Agents, across your other machines: working agents recede, the ones that need you stand out, and names and status marks are the same everywhere. Slim tabs and framed panes surround the work. Files and the optional pulls.review page share a right-hand space panel.
 
-![Herdr T3](preview.png)
+![Herdr T4](preview.png)
 
 ## What you see
 
-Exact sizes, timings and edge rules for each part live in [docs/internals/specs/](docs/internals/specs/), one file per surface; shared tokens (buttons, menus, tooltips, radii, alignment rules) in [t3-tokens](docs/internals/t3-tokens.md). This brief names the values a rebuild must get right first.
+Exact sizes, timings and edge rules for each part live in [docs/internals/specs/](docs/internals/specs/), one file per surface; shared tokens (buttons, menus, tooltips, radii, alignment rules) in [t4-tokens](docs/internals/t4-tokens.md). This brief names the values a rebuild must get right first.
 
 ### Window and surfaces
 
@@ -28,7 +28,7 @@ There is no title bar; terminal opacity is 0 and terminal padding `[8, 0]`. A pa
 
 ### Sidebar frame
 
-The brand bar leaves room for macOS's window buttons, then, as T3's sidebar trigger, a 28px button that hides the sidebar, then, 8 after it, the sidebar's one gap between icons, Herdr's app icon, as big as the sidebar button's icon, and a muted `Herdr` beside it, together a button that goes Home; it has one look, unlit at Home and on hover, and the name gives way whole when the bar is short. With the sidebar hidden the tab row starts at the same inset, so the toggle doesn't move; it is the icon alone and, as T3's collapsed sidebar, nothing else stands before the tabs: no brand. The row says nothing of the agents: their state is the sidebar's, and Herdr's own notice says when one needs the person. The traffic lights are moved to sit centred on this bar, and, as T3's, the sidebar is never narrower than this bar's row. The footer holds Herdr Settings, Layout Settings (sliders), Clean up, and Usage limits (a gauge opening a card of Claude Code's, Codex's and Pi's plan limits, Pi's from OpenCode Go, read with their own sign-ins on this computer; [sidebar](docs/internals/specs/sidebar.md#usage-limits)) (trash) in that order, 32px icon buttons 4px apart. Clean up runs `t3-tabs.cleanup`, which opens its dialog. The free space shows Undo, and a downloaded update adds an `Update` pill. Spec: [sidebar](docs/internals/specs/sidebar.md).
+The brand bar leaves room for macOS's window buttons, then, as T3's sidebar trigger, a 28px button that hides the sidebar, then, 8 after it, the sidebar's one gap between icons, Herdr's app icon, as big as the sidebar button's icon, and a muted `Herdr` beside it, together a button that goes Home; it has one look, unlit at Home and on hover, and the name gives way whole when the bar is short. With the sidebar hidden the tab row starts at the same inset, so the toggle doesn't move; it is the icon alone and, as T3's collapsed sidebar, nothing else stands before the tabs: no brand. The row says nothing of the agents: their state is the sidebar's, and Herdr's own notice says when one needs the person. The traffic lights are moved to sit centred on this bar, and, as T3's, the sidebar is never narrower than this bar's row. The footer holds Herdr Settings, Layout Settings (sliders), Clean up, and Usage limits (a gauge opening a card of Claude Code's, Codex's and Pi's plan limits, Pi's from OpenCode Go, read with their own sign-ins on this computer; [sidebar](docs/internals/specs/sidebar.md#usage-limits)) (trash) in that order, 32px icon buttons 4px apart. Clean up runs `t4-tabs.cleanup`, which opens its dialog. The free space shows Undo, and a downloaded update adds an `Update` pill. Spec: [sidebar](docs/internals/specs/sidebar.md).
 
 ### Lists
 
@@ -64,7 +64,7 @@ Review is for the [pulls.review fork](https://github.com/JinJieBeWater/pulls.rev
 
 ### Popups, dialogs and Home
 
-New and Go to are top-centred popups, 576px wide with a 16px radius and a footer of keycaps. New and Go to use 48px two-line rows. Menus, tooltips and buttons follow [t3-tokens](docs/internals/t3-tokens.md). Confirmations are 512px, radius 16; a confirmation's action is red text on a raised button, after Cancel. Layout Settings follows Herdr's own Settings dialog (880×620). Spec: [dialogs](docs/internals/specs/dialogs.md).
+New and Go to are top-centred popups, 576px wide with a 16px radius and a footer of keycaps. New and Go to use 48px two-line rows. Menus, tooltips and buttons follow [t4-tokens](docs/internals/t4-tokens.md). Confirmations are 512px, radius 16; a confirmation's action is red text on a raised button, after Cancel. Layout Settings follows Herdr's own Settings dialog (880×620). Spec: [dialogs](docs/internals/specs/dialogs.md).
 
 Home's default page: centred Next agent, Go to and New tab buttons with keycaps, no names or counts. A Home of one mod (that page, the wallpaper) is the whole right side up to the window's top, in Home's own colour with no frame: a 40px Home row over it holds, with the sidebar hidden, the toggle, the Home button and the Undo notice on a `chrome` pill, and draws its part of the wallpaper's picture so the two read as one ([ADR 0021](docs/adr/0021-home-is-one-surface.md)). A Terminal or split Home is one framed pane without a header, under a tab row with no panel toggle that folds from 40 to 8px unless it must hold window buttons or the hidden sidebar's controls. Spec: [home](docs/internals/specs/home.md).
 
@@ -80,7 +80,7 @@ Space marks are the Project's favicon, else the name's first letter in a name-ha
 
 ### Tabs, navigation and closing
 
-Clicking a tab selects it, double-click renames, right-click opens its menu, dragging reorders. Every way of opening a tab (`cmd-t`, the `+` menu, New, a menu's New tab) runs `t3-tabs.new`.
+Clicking a tab selects it, double-click renames, right-click opens its menu, dragging reorders. Every way of opening a tab (`cmd-t`, the `+` menu, New, a menu's New tab) runs `t4-tabs.new`.
 
 Agent next/previous walks the Agents list's rows without wrapping, folded groups included; tab next/previous wraps through the tabs. Closing the shown tab or its last pane lands on the space's last-viewed tab, Home when no space is left; background closes never navigate. Every layout close asks `hc get` first and closes at once only when the terminal holds its own shell; otherwise it asks `Close terminal "<name>"?` (`This stops the running process and clears its history.`).
 
@@ -107,22 +107,22 @@ Clicking a space switches to it; dragging reorders it within its machine (`space
 
 ### Go to, New and Clean up
 
-Go to (`cmd-p`) lists every pane, recent first, opening on the previous pane so `cmd-p`, Enter toggles back; Enter focuses across spaces, `ctrl-d` closes safely. New lists live spaces first (current first within the list) and then the Projects from `t3.projects` that aren't open. The always-on `t3-tabs` records Projects, and New shows one when its machine and folder have no live space. Pick a live space to open a tab at its current location. Pick a Project to reopen its folder on the original machine with `space.new`, keeping its explicit name. The platform modifier plus `1…9` picks rows. The footer creates a space, asking which machine when there are several. See [New](docs/internals/specs/dialogs.md#new) and [storage](docs/internals/storage.md).
+Go to (`cmd-p`) lists every pane, recent first, opening on the previous pane so `cmd-p`, Enter toggles back; Enter focuses across spaces, `ctrl-d` closes safely. New lists live spaces first (current first within the list) and then the Projects from `t4.projects` that aren't open. The always-on `t4-tabs` records Projects, and New shows one when its machine and folder have no live space. Pick a live space to open a tab at its current location. Pick a Project to reopen its folder on the original machine with `space.new`, keeping its explicit name. The platform modifier plus `1…9` picks rows. The footer creates a space, asking which machine when there are several. See [New](docs/internals/specs/dialogs.md#new) and [storage](docs/internals/storage.md).
 
-**Clean up** (`t3-tabs.cleanup`) opens a dialog that is also the confirmation. Non-agent shells at their prompts outside the current tab fold into one block giving their count and the spaces they empty, opened to list names by space; **Close** ends them, rechecking each and closing spaces emptied this way. Each program left behind, a non-agent terminal still running in a space with no top-level agent that you're not in, is a card with its space, machine and foreground process: clicking goes there; its `Stop`, a word rather than an `×` because it doesn't ask, or `ctrl-d` on it, stops it at once. A program in a working space is in use and isn't listed. Counts and the spaces that close follow what's still live. The footer says what's skipped: the tab you're on, and programs in the space you're in. With neither, show a toast. See [Clean up](docs/internals/specs/dialogs.md#clean-up) and the [cleanup command](docs/internals/specs/tab-bar.md#t3-tabs-commands).
+**Clean up** (`t4-tabs.cleanup`) opens a dialog that is also the confirmation. Non-agent shells at their prompts outside the current tab fold into one block giving their count and the spaces they empty, opened to list names by space; **Close** ends them, rechecking each and closing spaces emptied this way. Each program left behind, a non-agent terminal still running in a space with no top-level agent that you're not in, is a card with its space, machine and foreground process: clicking goes there; its `Stop`, a word rather than an `×` because it doesn't ask, or `ctrl-d` on it, stops it at once. A program in a working space is in use and isn't listed. Counts and the spaces that close follow what's still live. The footer says what's skipped: the tab you're on, and programs in the space you're in. With neither, show a toast. See [Clean up](docs/internals/specs/dialogs.md#clean-up) and the [cleanup command](docs/internals/specs/tab-bar.md#t4-tabs-commands).
 
 ### Home and Settings
 
 Home is a quiet place to go: `cmd-shift-h` or the brand bar's mark goes there.
 
-Home is one local hidden space, in no Project, shared across machines, created on demand, found only by its remembered id or the exact name `Home\u200b`, and left out of every list. It holds one mod (`t3-home` by default) or a shell; if that shell starts an agent, the space becomes an ordinary one in place and the next Home is fresh.
+Home is one local hidden space, in no Project, shared across machines, created on demand, found only by its remembered id or the exact name `Home\u200b`, and left out of every list. It holds one mod (`t4-home` by default) or a shell; if that shell starts an agent, the space becomes an ordinary one in place and the next Home is fresh.
 
 Layout Settings (footer sliders or `cmd-shift-,`) has two pages: Home has Home shows, Text has Text size:
 
 | Preference | Choices and effect |
 | --- | --- |
 | Home shows | Default, Terminal, installed mods with `"home": true` in `mod.json`, sorted by title else folder name; include selected mod even if no longer self-offered |
-| Text size | Default (Herdr's `ui_font_size`, 13), 12–18 px; every T3 text size and the rows that fit text scale by it, terminals and the window's bars don't ([t3-tokens](docs/internals/t3-tokens.md#text-size)) |
+| Text size | Default (Herdr's `ui_font_size`, 13), 12–18 px; every T3 text size and the rows that fit text scale by it, terminals and the window's bars don't ([t4-tokens](docs/internals/t4-tokens.md#text-size)) |
 
 ### Optional asciicn wallpaper Home
 
@@ -134,22 +134,22 @@ Every control is a Tab stop clicked by Enter or Space, with a 2px inset `accent`
 
 | Key (`keys.json`, layout context) | Command / behavior |
 | --- | --- |
-| `cmd-alt-b` | `t3-tabs.panel`, hide/restore the space panel |
-| `cmd-b` | `t3-tabs.toggle-sidebar` |
-| `cmd-shift-g` / `cmd-shift-e` | `t3-tabs.review` / `t3-tabs.files`, toggle Review / Files |
-| `cmd-shift-z` | `t3-tabs.undo`, while Unpin's Undo is live |
-| `cmd-p` | `mod.open:t3-picker` |
-| `cmd-shift-r` / `ctrl-alt-r` | `t3-tabs.cleanup` |
-| `cmd-]` / `cmd-[` | `t3-tabs.next` / `prev`, agents, no wrap |
-| `cmd-w`, `ctrl-alt-shift-x` | `t3-tabs.close-tab` |
-| `cmd-shift-w`, `ctrl-alt-x` | `t3-tabs.close-pane` |
-| `cmd-shift-h` | `t3-tabs.home` |
-| `cmd-shift-,` | `t3-tabs.settings` |
-| `cmd-t`, `ctrl-alt-c` | `t3-tabs.new` (New at Home or with no space open) |
-| `ctrl-1…9`, `ctrl-alt-shift-1…9` | `t3-tabs.space:<n>`, spaces excluding Home |
-| `cmd-alt-]` / `[`, `ctrl-alt-shift-]` / `[` | `t3-tabs.space-next` / `space-prev` |
-| `cmd-1…9`, `ctrl-alt-1…9` | `t3-tabs.tab:<n>`, displayed tabs |
-| `cmd-shift-]` / `[`, `ctrl-tab` / `ctrl-shift-tab`, `ctrl-alt-]` / `[` | `t3-tabs.tab-next` / `tab-prev`, wrap |
+| `cmd-alt-b` | `t4-tabs.panel`, hide/restore the space panel |
+| `cmd-b` | `t4-tabs.toggle-sidebar` |
+| `cmd-shift-g` / `cmd-shift-e` | `t4-tabs.review` / `t4-tabs.files`, toggle Review / Files |
+| `cmd-shift-z` | `t4-tabs.undo`, while Unpin's Undo is live |
+| `cmd-p` | `mod.open:t4-picker` |
+| `cmd-shift-r` / `ctrl-alt-r` | `t4-tabs.cleanup` |
+| `cmd-]` / `cmd-[` | `t4-tabs.next` / `prev`, agents, no wrap |
+| `cmd-w`, `ctrl-alt-shift-x` | `t4-tabs.close-tab` |
+| `cmd-shift-w`, `ctrl-alt-x` | `t4-tabs.close-pane` |
+| `cmd-shift-h` | `t4-tabs.home` |
+| `cmd-shift-,` | `t4-tabs.settings` |
+| `cmd-t`, `ctrl-alt-c` | `t4-tabs.new` (New at Home or with no space open) |
+| `ctrl-1…9`, `ctrl-alt-shift-1…9` | `t4-tabs.space:<n>`, spaces excluding Home |
+| `cmd-alt-]` / `[`, `ctrl-alt-shift-]` / `[` | `t4-tabs.space-next` / `space-prev` |
+| `cmd-1…9`, `ctrl-alt-1…9` | `t4-tabs.tab:<n>`, displayed tabs |
+| `cmd-shift-]` / `[`, `ctrl-tab` / `ctrl-shift-tab`, `ctrl-alt-]` / `[` | `t4-tabs.tab-next` / `tab-prev`, wrap |
 
 Key labels follow Herdr's platform (`cmd` is Super off macOS). `keys.linux.json` binds the same commands with no `cmd` key, for Linux: `cmd-` becomes `ctrl-alt-`, a command that already has a `ctrl-alt` key keeps only that, and `cmd-alt-b`, `cmd-]` / `[` and `cmd-t` become `ctrl-alt-shift-p`, `ctrl-alt-j` / `k` and `ctrl-alt-c`. `cmd-d` stays Herdr's split. In Files or Review, `cmd-t` opens the panel's `+` menu and `cmd-w` closes the active surface tab, never the terminal. With a popup or dialog owning the keyboard, the four close keys close the overlay instead.
 While Files or Review has keyboard focus, the two pane-close keys only dismiss menus. Closing a terminal pane with these keys requires returning focus to the terminal.
@@ -158,50 +158,50 @@ While Files or Review has keyboard focus, the two pane-close keys only dismiss m
 
 ### Layout and mods
 
-Create `layouts/herdr-t3.json`, its preview `layouts/herdr-t3.svg`, the `mods/t3-*` folders and `keys.json`. Node ids are unique, and these structural ids stay stable because layout code looks them up:
+Create `layouts/herdr-t4.json`, its preview `layouts/herdr-t4.svg`, the `mods/t4-*` folders and `keys.json`. Node ids are unique, and these structural ids stay stable because layout code looks them up:
 
 ```text
-root: row, background=canvas, terminal_menu=t3-menu
+root: row, background=canvas, terminal_menu=t4-menu
 ├─ sidebar: column [256, min208, max480], chrome
-│  ├─ brand: t3-chrome [40]
-│  ├─ lists: column → spaces:t3-spaces / agents:t3-agents [equal, min90]
-│  └─ sidebar-footer: t3-chrome {footer:true} [44]
+│  ├─ brand: t4-chrome [40]
+│  ├─ lists: column → spaces:t4-spaces / agents:t4-agents [equal, min90]
+│  └─ sidebar-footer: t4-chrome {footer:true} [44]
 ├─ work: column, chrome
 │  ├─ work-view: stack, active=work-away
 │  │  ├─ work-away: column
 │  │  │  ├─ tabs-row: row [40], nonresizable
-│  │  │  │  ├─ tabs: t3-tabs [weight1]
-│  │  │  │  ├─ tabs-end: t3-tabs {part:"end",block:"tabs-end"} [self-sized]
-│  │  │  │  ├─ window-end: t3-tabs {part:"window",block:"window-end"} [self-sized]
+│  │  │  │  ├─ tabs: t4-tabs [weight1]
+│  │  │  │  ├─ tabs-end: t4-tabs {part:"end",block:"tabs-end"} [self-sized]
+│  │  │  │  ├─ window-end: t4-tabs {part:"window",block:"window-end"} [self-sized]
 │  │  │  │  └─ tabs-end-inset: row [12]
 │  │  │  ├─ work-body: row, padding[0,8], gap8
 │  │  │  │  └─ work-main: stack, active=main
-│  │  │  │     ├─ main: active tab, pane header=t3-pane [28, always, top]
+│  │  │  │     ├─ main: active tab, pane header=t4-pane [28, always, top]
 │  │  │  │     └─ home-main: same active-tab pane frame, no header
-│  │  │  └─ work-bottom-inset: row [8] → bar-measure:t3-tabs {part:"measure"}
+│  │  │  └─ work-bottom-inset: row [8] → bar-measure:t4-tabs {part:"measure"}
 │  │  └─ work-home: column (Home of one mod)
-│  │     ├─ home-row: t3-tabs {part:"home"} [40], window drag
+│  │     ├─ home-row: t4-tabs {part:"home"} [40], window drag
 │  │     └─ home-surface: active tab, background, no frame or header
 │  └─ status: workspace-status [28, hidden]
 └─ panel: column [weight1,min480,hidden], chrome
-   ├─ panel-head: t3-chrome {part:"panel"} [40], padding[0,12]
+   ├─ panel-head: t4-chrome {part:"panel"} [40], padding[0,12]
    ├─ panel-body: stack, active=panel-empty
-   │  ├─ files: t3-files
-   │  ├─ panel-empty: t3-chrome {part:"surface-empty"}
-   │  ├─ pulls: t3-pulls
+   │  ├─ files: t4-files
+   │  ├─ panel-empty: t4-chrome {part:"surface-empty"}
+   │  ├─ pulls: t4-pulls
    │  └─ review: review [optional]
-floating root: tabs-keys:t3-tabs {part:"keys"}, bottom/end, visually empty
+floating root: tabs-keys:t4-tabs {part:"keys"}, bottom/end, visually empty
 ```
 
-Sidebar, work and panel columns are `resizable:false` inside, keeping their outside dividers. `spaces` gets `{newMenu:"t3-new-menu"}`. `main` and `home-main` share the pane frame settings above. The floating `tabs-keys` copy owns commands, Home and per-space panel sync; other `t3-tabs` copies share navigation.
+Sidebar, work and panel columns are `resizable:false` inside, keeping their outside dividers. `spaces` gets `{newMenu:"t4-new-menu"}`. `main` and `home-main` share the pane frame settings above. The floating `tabs-keys` copy owns commands, Home and per-space panel sync; other `t4-tabs` copies share navigation.
 
-Required mods: `t3-chrome`, `t3-spaces`, `t3-agents`, `t3-tabs`, `t3-pane`, `t3-home`, `t3-files`, `t3-new-menu`, `t3-picker`, `t3-actions`, `t3-menu`. Adapt the matching shipped mods where they exist. Home and Files are new. Keep the shipped `workspace-status` and program artwork. UI icons are Lucide (24 grid, 1.75 stroke) in each mod's own `icons/`; Files and Review trees use T3/Pierre shapes. A mod can't import outside its folder: shared modules live in `shared/` and `scripts/sync.sh` copies them.
+Required mods: `t4-chrome`, `t4-spaces`, `t4-agents`, `t4-tabs`, `t4-pane`, `t4-home`, `t4-files`, `t4-new-menu`, `t4-picker`, `t4-actions`, `t4-menu`. Adapt the matching shipped mods where they exist. Home and Files are new. Keep the shipped `workspace-status` and program artwork. UI icons are Lucide (24 grid, 1.75 stroke) in each mod's own `icons/`; Files and Review trees use T3/Pierre shapes. A mod can't import outside its folder: shared modules live in `shared/` and `scripts/sync.sh` copies them.
 
 ### Install
 
-Install the required mods as real files (symlinked SVGs don't load), the layout and its SVG, and context-merged keys under `HERDR_APP_HOME` or `~/.config/herdr-app`; select with `layout.switch {"name":"herdr-t3"}`. `scripts/update.sh` (needs `jq`, `rsync`) validates the installed layout and keys, replaces owned mods, keeps theme and focus choices, extra blocks and Review's `config.json`, updates only extras and themes already installed, and merges keys with the repository winning, reporting replacements. Settings, pins and user wallpapers live outside replaced folders. `scripts/sync.sh` also writes the installed home and sibling standalone repositories.
+Install the required mods as real files (symlinked SVGs don't load), the layout and its SVG, and context-merged keys under `HERDR_APP_HOME` or `~/.config/herdr-app`; select with `layout.switch {"name":"herdr-t4"}`. `scripts/update.sh` (needs `jq`, `rsync`) validates the installed layout and keys, replaces owned mods, keeps theme and focus choices, extra blocks and Review's `config.json`, updates only extras and themes already installed, and merges keys with the repository winning, reporting replacements. Settings, pins and user wallpapers live outside replaced folders. `scripts/sync.sh` also writes the installed home and sibling standalone repositories.
 
-Optional Review: copy `extras/mods/pulls-review` and `extras/mods/review`, set up `jin.review` per its guide and append the `review` page to `panel-body` (update adds the page once the extra exists). The layout has no Review bar by default; one can be added as a `review-bar` block (`pulls-review`, `{block:"review-bar"}`) just before `tabs-end`, never with the id `review`. The wallpaper and the theme export (`extras/mods/t3-theme-export`, a zero-height `work` block writing `~/.cache/herdr-app-theme.json` for Pi) are opt-in too; [extras usage](docs/user/extras.md) covers setup.
+Optional Review: copy `extras/mods/pulls-review` and `extras/mods/review`, set up `jin.review` per its guide and append the `review` page to `panel-body` (update adds the page once the extra exists). The layout has no Review bar by default; one can be added as a `review-bar` block (`pulls-review`, `{block:"review-bar"}`) just before `tabs-end`, never with the id `review`. The wallpaper and the theme export (`extras/mods/t4-theme-export`, a zero-height `work` block writing `~/.cache/herdr-app-theme.json` for Pi) are opt-in too; [extras usage](docs/user/extras.md) covers setup.
 
 ### Herdr functions and programs
 
@@ -209,7 +209,7 @@ Mods use `spaces/panes/agents/terminals/focused/layout/settings/window/keys`, `r
 
 Programs run: `hc` (`label`, `get`, `machine ls/rm/add`); read-only `git` with `--no-optional-locks -c core.fsmonitor=false`; `sh`, `find`, `awk`, `base64`; `open` / `xdg-open` / `explorer`; for the wallpaper `osascript` / `zenity` and `sips` / ImageMagick; for Review `jin.review`. Each surface's spec lists its own.
 
-Terminal facts are labels (`herdr.seen`, given back after an unwanted view), cross-mod facts and preferences are shared state, per-copy UI is `localStorage`, navigation and drafts stay in memory. [storage](docs/internals/storage.md) is the single source for every key, file and write rule; use its `shared/` helpers (store, labels, pins, layout settings). Commands other mods and scripts can call are listed in the [tab bar](docs/internals/specs/tab-bar.md#t3-tabs-commands), [files](docs/internals/specs/files.md#commands) and [review](docs/internals/specs/review.md) specs.
+Terminal facts are labels (`herdr.seen`, given back after an unwanted view), cross-mod facts and preferences are shared state, per-copy UI is `localStorage`, navigation and drafts stay in memory. [storage](docs/internals/storage.md) is the single source for every key, file and write rule; use its `shared/` helpers (store, labels, pins, layout settings). Commands other mods and scripts can call are listed in the [tab bar](docs/internals/specs/tab-bar.md#t4-tabs-commands), [files](docs/internals/specs/files.md#commands) and [review](docs/internals/specs/review.md) specs.
 
 ## Watch out
 
@@ -218,7 +218,7 @@ Terminal facts are labels (`herdr.seen`, given back after an unwanted view), cro
 - Keep the confirmations: close and Clean up stop terminals and clear history, Remove worktree deletes, wallpaper Delete removes source and cache. Write the traffic lights with an expected-content write of that one field; `layout.set` discards remembered layout state.
 - A wrong icon path draws nothing and raises nothing; check runtime-built paths in the demo window. Opaque surfaces stand in for blur, scale and letter-spacing the host lacks; transparent popups still block input. Recover missing pointer leave and release; closing a popup must neither reopen it nor close the tab beneath.
 - Before changing render or timers, focus or hover, measurement or scrolling, Review text or wallpaper conversion, read [layout implementation](docs/internals/layout-implementation.md).
-- Keep this brief at most 60,000 UTF-8 bytes (Gallery skips larger recipes). Change it when what a rebuild produces changes; values and edge rules belong in the specs and t3-tokens.
+- Keep this brief at most 60,000 UTF-8 bytes (Gallery skips larger recipes). Change it when what a rebuild produces changes; values and edge rules belong in the specs and t4-tokens.
 
 ## Done when
 
@@ -227,7 +227,7 @@ At default sidebar width, follow an external jump into a long Agents list, then 
 Record transitions at the default sidebar width. On returning from Home or switching between spaces with different panel states, the first frame showing the destination terminal has its final position, width and panel. On a cached file-tab switch, the selected tab, breadcrumb and preview identify the same file from the first frame.
 
 1. `wc -c RECIPE.md`: at most 60,000, local links and preview resolve. `scripts/check.sh` prints `all checks passed` (after `scripts/sync.sh`, which also writes outside the repo): shared copies, mod checks and types, icons, overlays, render and update guards.
-2. `layout.switch {"name":"herdr-t3"}` succeeds and `herdr-app status` shows no missing mods or render warnings. In a separate demo window (`scripts/demo/stage.sh up`, `scene <name>`, `do herdr-app shot <file>`, `down`), whole-window screenshots at the default 256px sidebar, narrow, light, dark and zoomed show every region unclipped and the traffic lights in place.
+2. `layout.switch {"name":"herdr-t4"}` succeeds and `herdr-app status` shows no missing mods or render warnings. In a separate demo window (`scripts/demo/stage.sh up`, `scene <name>`, `do herdr-app shot <file>`, `down`), whole-window screenshots at the default 256px sidebar, narrow, light, dark and zoomed show every region unclipped and the traffic lights in place.
 3. Lists: sort by space and priority, folds, sub-agents, pins with Unpin's Undo, and space drags with cancel behave as described. With the sidebar hidden, navigation order, no-wrap and the 5s Undo still hold.
 4. Status marks agree between Agents rows, tabs, zoom segments and the sub-agent list; a done dot goes once seen and comes back after an unwanted view by Herdr's pick.
 5. Closing active and background tabs, last and split panes lands where described, keeps unread neighbours and asks before stopping a program; close keys over an overlay never close the tab beneath.

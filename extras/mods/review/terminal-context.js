@@ -1,7 +1,7 @@
 // Only this run's last focused terminal per tab. Mods share one JS context, as focus.js already relies on.
 import { focused, panes, spaces } from "herdr";
 
-const recent = () => /** @type {any} */ (globalThis).t3TerminalContext ??= new Map();
+const recent = () => /** @type {any} */ (globalThis).t4TerminalContext ??= new Map();
 // `all`: panes(), when the caller has read it (each read copies every pane).
 export function rememberTerminal(all = panes()) {
   const f = focused(), kept = recent();

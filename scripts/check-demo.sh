@@ -5,7 +5,7 @@ src=$(cd "$(dirname "$0")/.." && pwd)
 target=$(cd "${1:-$src}" && pwd)
 stage=$target/scripts/demo/stage.sh
 case $(uname -s) in Darwin) temporary=/private/tmp ;; *) temporary=/tmp ;; esac
-scratch=$(mktemp -d "$temporary/herdr-t3-demo-check.XXXXXXXX")
+scratch=$(mktemp -d "$temporary/herdr-t4-demo-check.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 
 check_actions() {
@@ -33,12 +33,12 @@ check_actions() {
   }
 
   play || return 1
-  command=$(jq -r '."t3-actions.actions".list[] | select(.id == "retro") | .command' "$scratch/actions/app/shared.json") || return 1
+  command=$(jq -r '."t4-actions.actions".list[] | select(.id == "retro") | .command' "$scratch/actions/app/shared.json") || return 1
   jq -e --arg command "$command" '(.name == "Retro") and (.place == "tab") and (.argv == ["sh", "-c", $command])' \
     "$scratch/actions/open.json" >/dev/null || return 1
   rm "$scratch/actions/scene-began" "$scratch/actions/open.json"
   store=$scratch/actions/app/shared.json
-  jq '."t3-actions" = ."t3-actions.actions" | del(."t3-actions.actions".list[] | select(.id == "retro"))' "$store" > "$store.new" && mv "$store.new" "$store" || return 1
+  jq '."t4-actions" = ."t4-actions.actions" | del(."t4-actions.actions".list[] | select(.id == "retro"))' "$store" > "$store.new" && mv "$store.new" "$store" || return 1
   if play > "$scratch/scene.log" 2>&1 || [ -e "$scratch/actions/scene-began" ]; then
     echo 'FAIL Actions scene started without Retro in the product menu' >&2
     return 1
@@ -51,18 +51,18 @@ check_review_bar() {
   DEMO=$scratch/actions sh -c 'set -- do true; . "$0"; layout review' "$stage" || return 1
   if ! jq -e '[.. | objects | select(.content?.mod? == "pulls-review")] | length == 1 and
     .[0].content.props.block == "review-bar" and (.[0].content.props.toggle | not)' \
-    "$scratch/actions/app/layouts/herdr-t3.json" >/dev/null; then
+    "$scratch/actions/app/layouts/herdr-t4.json" >/dev/null; then
     echo 'FAIL the demo Review bar must show counts' >&2
     return 1
   fi
   echo 'demo layout and Review scenes enable the ordinary Review count bar'
-  # The Actions scene's menu is a t3-actions bar's command: the demo has to load one, as the layout places none.
-  if ! jq -e '[.. | objects | select(.id? == "work") | .children[] | select(.content?.mod? == "t3-actions" and .content.props == null)] | length == 1' \
-    "$scratch/actions/app/layouts/herdr-t3.json" >/dev/null; then
-    echo 'FAIL the demo layout loads no t3-actions bar to open the Actions scene menu' >&2
+  # The Actions scene's menu is a t4-actions bar's command: the demo has to load one, as the layout places none.
+  if ! jq -e '[.. | objects | select(.id? == "work") | .children[] | select(.content?.mod? == "t4-actions" and .content.props == null)] | length == 1' \
+    "$scratch/actions/app/layouts/herdr-t4.json" >/dev/null; then
+    echo 'FAIL the demo layout loads no t4-actions bar to open the Actions scene menu' >&2
     return 1
   fi
-  echo 'demo layout loads a t3-actions bar for the Actions scene'
+  echo 'demo layout loads a t4-actions bar for the Actions scene'
 }
 
 check_daemon() {
@@ -90,7 +90,7 @@ EOF
     folder=$scratch/review-$pid
     mkdir -p "$folder/home/.pulls.review"
     physical_home=$(cd "$folder/home" && pwd -P)
-    touch "$folder/.herdr-t3-demo"
+    touch "$folder/.herdr-t4-demo"
     printf '{"pid":%s,"port":7956,"session":"test-session"}\n' "$pid" > "$folder/home/.pulls.review/daemon.pid"
     DEMO=$folder PATH="$scratch/bin:$PATH" sh -c '
       signals=$1; set -- down

@@ -27,7 +27,7 @@ const env = {
   // `pulls-review.<command>`, handed to whichever copy waits.
   nextCommand: () => new Promise(done => { commands.push(done); }),
   appHome: () => "/app", home: () => "/Users/me", readTextFile: async () => '{ "open": "herdr" }',
-  // Herdr T3's layout: the space panel, its pages Files and Review.
+  // Herdr T4's layout: the space panel, its pages Files and Review.
   layout: () => ({ id: "root", children: [{ id: "work" }, { id: "panel", hidden: true, children: [{ id: "panel-body", active: "files", children: [{ id: "files" }, { id: "review" }] }] }] }),
 };
 const source = ["color.js", "button.js", "store.js", "layout-settings.js", "details.js", "tip.js", "list.js", "menu-row.js", "focus.js", "trigger.js", "terminal-context.js", "surfaces.js", "panel.js", "git.js", "review-git.js", "status-mark.js", "bar.js", "open.js", "main.js"].map(file => fs.readFileSync(path.join(__dirname, file), "utf8")).join("\n")
@@ -80,9 +80,9 @@ const launch = (scope, input) => scope.launch({ source: scope.reviewLocation(), 
   for (const id of ["review-changes", "review-pick"]) assert.deepEqual([find(drawn, id).style.h, find(drawn, id).style.rounded, "border" in find(drawn, id).style], [24, 8, false], id);
   assert.equal(find(drawn, "review-pick").style.w, 24);
   // In keyboard mode Tab reaches each count and the logo, as it does the Actions beside them.
-  state["t3.focus"] = "someone";
+  state["t4.focus"] = "someone";
   for (const id of ["review-changes", "review-open", "review-ahead", "review-behind", "review-pick"]) assert.equal(find(bar.render(), id).style.tab_index, 0, `${id} is a Tab stop`);
-  delete state["t3.focus"];
+  delete state["t4.focus"];
   assert.equal(find(bar.render(), "review-pick").style.tab_index, undefined, "out of it, a press keeps the terminal's keyboard");
   assert.equal(find(drawn, "review-open").style.accessibility_label, "Review the branch: 4 commits on feat, not on main");
   for (const n of walk(drawn)) if (n.hoverStyle.text_color) assert.ok(!walk(n).some(c => c.kind === "svg"), `${n.key}: a hover style can't brighten its icon`);
@@ -108,7 +108,7 @@ const launch = (scope, input) => scope.launch({ source: scope.reviewLocation(), 
   assert.equal(colorOf("review-open"), theme.dim);
   assert.equal(find(drawn, "review-ahead").style.accessibility_label, "Review feat → origin/feat: 2 commits to push, on feat, not on origin/feat", "the label says what a count compares");
   assert.equal(find(drawn, "review-behind").style.accessibility_label, "Review origin/feat → feat: 1 commit to pull, on origin/feat as of your last fetch, not on feat");
-  assert.equal(walk(drawn).filter(n => "tooltip" in n.style).length, 0, "the shell's tooltip isn't Herdr T3's");
+  assert.equal(walk(drawn).filter(n => "tooltip" in n.style).length, 0, "the shell's tooltip isn't Herdr T4's");
   fire(find(drawn, "review-ahead"), "on_hover", true, cx);
   fire(find(drawn, "tip-over-review-ahead"), "on_hover", true, cx);
   assert.deepEqual(strings(find(bar.render(), "tip-review-ahead").style.content), ["Review feat → origin/feat"], "the label names what it opens, as the pane's title; what it compares stays in the accessibility label");
@@ -130,7 +130,7 @@ const launch = (scope, input) => scope.launch({ source: scope.reviewLocation(), 
   assert.deepEqual(strings(find(bar.render(), "review-ahead")), ["↑2"]);
   assert.deepEqual(walk(find(bar.render(), "review-open")).filter(n => n.kind === "svg"), [], "wide, the words tell them apart");
   // In a narrow bar each count has a Lucide icon in place of its words, or its arrow; the hover label gives back the words, and the accessibility label stays whole.
-  state["t3-tabs.compact"] = true;
+  state["t4-tabs.compact"] = true;
   assert.deepEqual(strings(find(bar.render(), "review-open")), ["4"]);
   assert.deepEqual(strings(find(bar.render(), "review-ahead")), ["2"]);
   for (const [id, icon] of [["review-changes", "file-diff"], ["review-open", "git-branch"], ["review-ahead", "arrow-up"], ["review-behind", "arrow-down"]]) {
@@ -143,7 +143,7 @@ const launch = (scope, input) => scope.launch({ source: scope.reviewLocation(), 
   assert.deepEqual(strings(find(bar.render(), "tip-review-open").style.content), ["4 ahead of main · merged?"]);
   fire(find(bar.render(), "review-open"), "on_hover", false, cx);
   assert.match(find(bar.render(), "review-open").style.accessibility_label, /^Review the branch: 4 commits on feat/);
-  delete state["t3-tabs.compact"];
+  delete state["t4-tabs.compact"];
   assert.equal(find(bar.render(), "review-open").style.accessibility_label,
     "Review the branch: 4 commits on feat, not on main · main has 1 newer commit · origin/feat is gone, likely merged");
   const full = status;
@@ -171,10 +171,10 @@ const launch = (scope, input) => scope.launch({ source: scope.reviewLocation(), 
   show(review);
   const fit = () => find(bar.render(), "review-fit");
   assert.equal(fit().style.pr, 8);
-  // Herdr T3's Home has no worktree to count: no bar, and its block closes.
-  state["t3-tabs.home"] = "s";
+  // Herdr T4's Home has no worktree to count: no bar, and its block closes.
+  state["t4-tabs.home"] = "s";
   assert.equal(fit().style.pr, undefined);
-  delete state["t3-tabs.home"];
+  delete state["t4-tabs.home"];
   fire(fit(), "on_size_change", { width: 220 });
   fire(fit(), "on_size_change", { width: 220 });
   assert.deepEqual(calls.splice(0), [["layout.resize", { id: "review", px: 200 }]]);
@@ -240,11 +240,11 @@ const launch = (scope, input) => scope.launch({ source: scope.reviewLocation(), 
     sh("echo new > n.txt");
     assert.equal((await watcher.readReview(repo)).changed, 2, "and a new file");
     assert.equal(fs.readFileSync(path.join(repo, ".git/index")).includes("n.txt"), false, "the person's index untouched");
-    // Herdr T3's Home draws no bar: nothing reads its folder, which may be a whole home directory's repository.
-    view.reviewAt.clear(); state["t3-tabs.home"] = "s";
+    // Herdr T4's Home draws no bar: nothing reads its folder, which may be a whole home directory's repository.
+    view.reviewAt.clear(); state["t4-tabs.home"] = "s";
     tick(wcx); await new Promise(setImmediate);
     assert.equal(view.reviewAt.size, 0);
-    delete state["t3-tabs.home"];
+    delete state["t4-tabs.home"];
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 
   // The logo reads on click, then its menu's rows open one commit, or one branch against the base.
@@ -331,15 +331,15 @@ const launch = (scope, input) => scope.launch({ source: scope.reviewLocation(), 
   assert.ok(!isLit("review-open"), "a commit opened as its own diff lights no count");
   pane("/branch/feat"); state["review.shown"].s.root = "/other";
   assert.ok(!isLit("review-open"), "another repository's diff lights nothing");
-  // In Herdr T3's panel, what the Review tab now open showed: one closed since (another `born`) lights nothing.
+  // In Herdr T4's panel, what the Review tab now open showed: one closed since (another `born`) lights nothing.
   const layout = scope.layout;
   scope.layout = () => ({ id: "root", children: [{ id: "panel", children: [{ id: "panel-body", active: "review", children: [{ id: "files" }, { id: "review" }, { id: "panel-empty" }] }] }] });
-  state["t3.panels"] = { s: { tabs: [{ id: "review", born: 9 }], active: "review", open: true } };
+  state["t4.panels"] = { s: { tabs: [{ id: "review", born: 9 }], active: "review", open: true } };
   pane("/branch/feat"); state["review.shown"].s.born = 8;
   assert.ok(!isLit("review-open"), "a closed Review tab's diff lights nothing");
   state["review.shown"].s.born = 9;
   assert.ok(isLit("review-open"), "the open one's does");
-  scope.layout = layout; delete state["t3.panels"];
+  scope.layout = layout; delete state["t4.panels"];
   // The logo's menu picks what to review, whatever the review shows: the log and the branches, both on their own page.
   pane("/commit/c2");
   gits.length = 0;
@@ -637,7 +637,7 @@ const launch = (scope, input) => scope.launch({ source: scope.reviewLocation(), 
     assert.deepEqual([lateMenu, latePick, lateCount, lateShortcut], [0, [], [], []], "no late menu, or panel handoff to another space with the same cwd");
 
     active = "a"; count(); await runJob();
-    const countRequest = state.review, born = state["t3.panels"].a.tabs.find(t => t.id === "review").born;
+    const countRequest = state.review, born = state["t4.panels"].a.tabs.find(t => t.id === "review").born;
     assert.deepEqual([writes().slice(-2), countRequest.space, countRequest.root, countRequest.page, countRequest.analyze, countRequest.born],
       [["layout.show", "review"], "a", "/repo", "/worktree", true, born]);
     seen.length = 0;
@@ -645,10 +645,10 @@ const launch = (scope, input) => scope.launch({ source: scope.reviewLocation(), 
     pick(menu()); await runJob();
     assert.deepEqual([seen.slice(-2).map(([action]) => action), state.review.page, state.review.analyze, state.review.born],
       [["review", "close"], "/commit/a123", false, born], "menu asks for its commit, then closes; browsing does not ask for analysis");
-    delete state["t3.panels"]; delete state.review;
+    delete state["t4.panels"]; delete state.review;
   }
 
-  // Herdr T3 owns its layout controls; an older installed Review bar collapses to nothing, without Git reads.
+  // Herdr T4 owns its layout controls; an older installed Review bar collapses to nothing, without Git reads.
   const { mod: merged, scope: mergedScope } = load({ block: "review-bar", toggle: true });
   const joined = merged.render();
   assert.equal(find(joined, "pulls-review"), null);
@@ -670,5 +670,5 @@ const launch = (scope, input) => scope.launch({ source: scope.reviewLocation(), 
   const code = ["bar.js", "details.js", "tip.js", "status-mark.js", "main.js"].map(file => fs.readFileSync(path.join(__dirname, file), "utf8")).join("\n");
   for (const file of fs.readdirSync(path.join(__dirname, "icons"))) assert.ok(code.includes(path.basename(file, ".svg")), `${file} is used`);
 
-  console.log("ok: standalone Review counts/menu/analysis, native panel opening and shared Git reads; Herdr T3's retired toggle bar collapses without duplicate controls");
+  console.log("ok: standalone Review counts/menu/analysis, native panel opening and shared Git reads; Herdr T4's retired toggle bar collapses without duplicate controls");
 })().catch(e => { console.error(e); process.exit(1); });

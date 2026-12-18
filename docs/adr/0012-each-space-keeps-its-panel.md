@@ -11,6 +11,6 @@ Shortcuts follow T3 too: `cmd-alt-b` is `rightPanel.toggle`; with the keyboard i
 
 ## Consequences
 
-- The state lives in the shared state `t3.panels`, keyed by space id. It is synced on draw by the `keys` floating block of the always-shown `t3-tabs`, which still shows while the panel is maximized. The panel header `t3-chrome` reads the state and sends page switch, maximize and close actions.
+- The state lives in the shared state `t4.panels`, keyed by space id. It is synced on draw by the `keys` floating block of the always-shown `t4-tabs`, which still shows while the panel is maximized. The panel header `t4-chrome` reads the state and sends page switch, maximize and close actions.
 - Home is a space too: going back to Home shows the panel by Home's own record, closed by default.
 - The separately published herdr-pulls-review is used in Herdr's built-in layout, where the built-in `tabs` keeps it per space, so it's unaffected.

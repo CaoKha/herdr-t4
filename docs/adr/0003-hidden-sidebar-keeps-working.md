@@ -1,6 +1,6 @@
 # With the sidebar hidden, the layout keeps working
 
-A mod instance Herdr hides stays alive and its timers keep running; it just doesn't draw and doesn't receive `<mod>.<command>`. So every key command is handled by the always-shown `t3-tabs`, never by a sidebar list, and what the keys need from the lists goes through `shared`: `cmd-]` and `cmd-[` walk the order the Agents list last published.
+A mod instance Herdr hides stays alive and its timers keep running; it just doesn't draw and doesn't receive `<mod>.<command>`. So every key command is handled by the always-shown `t4-tabs`, never by a sidebar list, and what the keys need from the lists goes through `shared`: `cmd-]` and `cmd-[` walk the order the Agents list last published.
 
 ## Consequences
 

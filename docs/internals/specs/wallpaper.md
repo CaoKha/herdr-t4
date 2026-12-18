@@ -1,6 +1,6 @@
 # asciicn wallpaper Home
 
-The optional Home mod `extras/mods/asciicn-wallpaper`: its controls, waits, framing and file rules. The [RECIPE](../../../RECIPE.md) says what it does. Files, caches, saving and deletion internals are in [storage](../storage.md) "Wallpaper drafts"; conversion traps in [layout implementation](../layout-implementation.md) "Wallpaper conversion". Shared sizes are in [t3-tokens](../t3-tokens.md).
+The optional Home mod `extras/mods/asciicn-wallpaper`: its controls, waits, framing and file rules. The [RECIPE](../../../RECIPE.md) says what it does. Files, caches, saving and deletion internals are in [storage](../storage.md) "Wallpaper drafts"; conversion traps in [layout implementation](../layout-implementation.md) "Wallpaper conversion". Shared sizes are in [t4-tokens](../t4-tokens.md).
 
 ## Pictures
 
@@ -8,7 +8,7 @@ The optional Home mod `extras/mods/asciicn-wallpaper`: its controls, waits, fram
 - Saved and previewed pictures take one path: glyphs composed into one image in theme colours (ANSI16 slots, opacity steps).
 - Light themes draw added pictures on paper (marks where the photo is dark). Built-ins keep their tones.
 - Only the shape modes are offered (Dots, Braille, Blocks, Quadrants): their glyphs match asciicn's own `mapTones` cell for cell, while letter ramps (Classic, Dense) would need glyph outlines the tiles don't draw.
-- A picture is framed against the window, not Home: its bottom right is Home's, which as a whole Home is the window's, and Home shows the part of it over Home. The Home row above draws its own part from what Home says it shows (`t3.homeShown`, [tab-bar](tab-bar.md#home-row)): the layer drawn, not one still loading, its `right`, `top` from Home's unrounded top, size, opacity and Home's id, written only when one of them changes. Hiding the sidebar or unfolding the tab row uncovers or covers its edge and moves nothing; the space panel, which takes from Home's right, still moves it with that edge.
+- A picture is framed against the window, not Home: its bottom right is Home's, which as a whole Home is the window's, and Home shows the part of it over Home. The Home row above draws its own part from what Home says it shows (`t4.homeShown`, [tab-bar](tab-bar.md#home-row)): the layer drawn, not one still loading, its `right`, `top` from Home's unrounded top, size, opacity and Home's id, written only when one of them changes. Hiding the sidebar or unfolding the tab row uncovers or covers its edge and moves nothing; the space panel, which takes from Home's right, still moves it with that edge.
 - Without a saved framing, a picture covers the window from the bottom with its subject anchored across; a narrower one fills the width.
 
 ## Switcher
@@ -45,7 +45,7 @@ Rows, each a fixed height:
 - The slider (T3 has none): 4 high track, radius 4, `border` with the chosen part `foreground`, 16px `foreground` knob; logarithmic. Disabled, the whole control is at 0.64.
 - Zoom presets 100 / 125 / 150 / 200 / 250 / 300 / 400%.
 - Reset and − + are `ghostButton`s (`card` surface).
-- Pointer shapes follow [t3-tokens](../t3-tokens.md) "Buttons".
+- Pointer shapes follow [t4-tokens](../t4-tokens.md) "Buttons".
 
 ## Framing input
 

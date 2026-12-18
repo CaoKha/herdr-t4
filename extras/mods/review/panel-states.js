@@ -14,7 +14,7 @@ export function copyable(id, text, color, size) {
   return TextView.html(id, html).selectable(true).scrollable(false).text_color(color).text_size(size);
 }
 
-/** Loading: T3's loader arc, still, and a line, centered, announced as a status (as T3's FeedbackLoading). `mod`: the caller's folder (`mods/t3-files`), whose own icons/ holds the arc. */
+/** Loading: T3's loader arc, still, and a line, centered, announced as a status (as T3's FeedbackLoading). `mod`: the caller's folder (`mods/t4-files`), whose own icons/ holds the arc. */
 export function loadingState(mod, t, id, text) {
   return h_flex().id(id).size_full().gap(8).items_center().justify_center().text_size(ui(12)).text_color(t.dim).role("status")
     .child(svg(`${mod}/icons/loader-circle.svg`).size(14).flex_none().text_color(t.working))

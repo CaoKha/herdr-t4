@@ -1,4 +1,4 @@
-# Herdr T3
+# Herdr T4
 
 A layout for the Herdr App that lets you keep many agents open at once and look only at the few that need you.
 
@@ -57,7 +57,7 @@ _Avoid_: dashboard, start page
 
 **Settings** (layout settings):
 The layout's own settings page, separate from Herdr's Settings; it only holds preferences that differ from person to person (see ADR 0009).
-_Avoid_: preferences, config, T3 settings
+_Avoid_: preferences, config, T4 settings
 
 **Go to**:
 The jump panel opened by `cmd-p`, one row per pane.
@@ -68,7 +68,7 @@ The clean-up dialog opened by the trash icon in the sidebar footer and by `cmd-s
 _Avoid_: Close idle, Clear, Running, Background (old names); recycle bin, Trash (closed terminals can't be restored)
 
 **Action**:
-A saved command that the standalone `t3-actions` bar's `▶` runs in a new tab or split. The herdr-t3 layout has no Actions.
+A saved command that the standalone `t4-actions` bar's `▶` runs in a new tab or split. The herdr-t4 layout has no Actions.
 _Avoid_: task, script
 
 **Review**:

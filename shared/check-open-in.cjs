@@ -6,7 +6,7 @@ const source = fs.readFileSync(`${__dirname}/open-in.js`, "utf8").replace(/^impo
 function load(installed, previous) {
   const calls = [], context = vm.createContext({
     checking: () => false,
-    t3OpenInTargets: previous,
+    t4OpenInTargets: previous,
     exec: async (command, args) => {
       calls.push([command, args]);
       return { code: args[0] === "-Ra" && !installed.has(args[1]) ? 1 : 0, stderr: "" };

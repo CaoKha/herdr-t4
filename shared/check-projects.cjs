@@ -1,4 +1,4 @@
-// Remembered Projects (t3.projects): live spaces are remembered without keeping a terminal alive, and New lists dormant ones.
+// Remembered Projects (t4.projects): live spaces are remembered without keeping a terminal alive, and New lists dormant ones.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -80,7 +80,7 @@ const { rememberProjects, dormantProjects, forgetProject } = loadProjects();
   ]);
 }
 
-// An unnamed local ~ space never records into t3.projects even after cd, while a named local ~ space records ~ and empty-folder remote/named spaces fall back to place.
+// An unnamed local ~ space never records into t4.projects even after cd, while a named local ~ space records ~ and empty-folder remote/named spaces fall back to place.
 {
   const scratch = [
     { id: "scratch", name: "~", named: false, machine: null, folder: "/Users/me", active: true, tabs: [{ id: "ts" }] },
@@ -93,7 +93,7 @@ const { rememberProjects, dormantProjects, forgetProject } = loadProjects();
   assert.equal(
     rememberProjects(scratch, psTransient, "h", "/Users/me", []),
     null,
-    "unnamed local ~ space after cd does not write transient directory into t3.projects",
+    "unnamed local ~ space after cd does not write transient directory into t4.projects",
   );
   const prior = [{ machine: null, folder: "/work/alpha", name: "alpha" }];
   assert.equal(

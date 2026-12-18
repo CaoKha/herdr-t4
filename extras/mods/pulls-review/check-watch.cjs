@@ -1,4 +1,4 @@
-// Standalone counts only: Herdr T3's toggle does not start watchReview.
+// Standalone counts only: Herdr T4's toggle does not start watchReview.
 const assert = require("node:assert/strict"), fs = require("node:fs"), vm = require("node:vm");
 const { strip } = require("./check-kit.js");
 const waits = [], reads = [];

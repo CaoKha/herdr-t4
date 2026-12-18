@@ -69,8 +69,8 @@ same(own.filter((p) => p.image).map((p) => [p.image.src, p.image.key]), [["https
 assert.equal(img.ownParts(owner, "changed"), own, "one parse per object");
 same(["image/png", "image/jpeg; charset=binary", "IMAGE/GIF", "image/webp", "image/svg+xml", "text/html; charset=utf-8", "image/bmp", "", undefined].map(img.imageExt),
   ["png", "jpg", "gif", "webp", "svg", null, null, null, null], "only the kinds the pages draw");
-same(img.curlArgs("https://s/x?jwt=A&x=1", "/h/cache/t3-pulls/k.part"),
-  ["-fsSL", "--proto", "=https", "--max-time", "30", "--max-filesize", String(img.IMAGE_MAX), "-o", "/h/cache/t3-pulls/k.part", "-w", "%{content_type}", "https://s/x?jwt=A&x=1"]);
+same(img.curlArgs("https://s/x?jwt=A&x=1", "/h/cache/t4-pulls/k.part"),
+  ["-fsSL", "--proto", "=https", "--max-time", "30", "--max-filesize", String(img.IMAGE_MAX), "-o", "/h/cache/t4-pulls/k.part", "-w", "%{content_type}", "https://s/x?jwt=A&x=1"]);
 const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0, 0, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x01, 0x2c, 0x01, 0x90, 0, 0, 0, 0]);
 const webp = Uint8Array.from([...ascii("RIFF"), 0, 0, 0, 0, ...ascii("WEBPVP8X"), 10, 0, 0, 0, 0, 0, 0, 0, 0x7f, 0x02, 0x00, 0xc7, 0x00, 0x00]);
 same([img.imageSize(png(1600, 900), "png"), img.imageSize(Uint8Array.from([...ascii("GIF89a"), 10, 0, 20, 0]), "gif"), img.imageSize(jpeg, "jpg"), img.imageSize(webp, "webp"),

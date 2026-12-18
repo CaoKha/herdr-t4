@@ -1,6 +1,6 @@
 # Lists: Spaces and Agents
 
-Geometry, constants and edge rules of Lists (`t3-spaces`, `t3-agents`). The [RECIPE](../../../RECIPE.md) says what Lists shows and how it behaves; shared sizes are in [t3-tokens](../t3-tokens.md); hover details and space marks are in [sidebar](sidebar.md).
+Geometry, constants and edge rules of Lists (`t4-spaces`, `t4-agents`). The [RECIPE](../../../RECIPE.md) says what Lists shows and how it behaves; shared sizes are in [t4-tokens](../t4-tokens.md); hover details and space marks are in [sidebar](sidebar.md).
 
 ## Headings
 
@@ -8,7 +8,7 @@ Spaces and Agents share the column equally, each at least 90px. Each heading is 
 
 ## Spaces
 
-- The list starts 4px below its heading. Rows are 32px, 1 apart (T3 puts 8 between folders; see t3-tokens "Deliberate differences"), padding 8, gap 10: a 16px space mark and the medium name.
+- The list starts 4px below its heading. Rows are 32px, 1 apart (T3 puts 8 between folders; see t4-tokens "Deliberate differences"), padding 8, gap 10: a 16px space mark and the medium name.
 - With more than one machine, group by machine; an empty machine gets a `New space here` row. The machine heading's right-click offers New space here and Connect when the machine is connected or its core was rebuilt; a sleeping machine has no menu.
 - Connect keeps its machine-specific accessibility label; no tooltip repeats the row's machine name. A rebuilt machine's Connect runs `hc machine rm`, then `hc machine add`.
 - When `hc machine ls --json` reports `keeps_running_after_logout === false`, the machine heading keeps its connection dot and adds a `blocked` circle-alert after it: a 20px micro row button with a 12px icon, using `trigger()` and its tooltip/focus handling. Its label says agents stop when you disconnect and offers the fix. Clicking opens the shipped `machine-add` dialog (width 560), never runs `sudo`, and never folds the heading. The modal covers the button, so the trigger keeps no popup-open stamp. True or a missing field shows nothing; the report needs remote herdr-core 0.1.21+. The next machine refresh removes the warning after repair.
@@ -38,7 +38,7 @@ Spaces and Agents share the column equally, each at least 90px. Each heading is 
 - Sort by space or by priority. Pinned is a shared group in either sort.
 - Priority headers: 32px, 2px further out than the rows, padding 8, a dim 12px label, a normal-weight count and a 12px chevron. Space headers use T3's project-folder form: 8 above, a 16px mark, the medium name, and a right-click space menu.
 - A closed group shows its hidden count and urgency mark, and keeps the viewed row outside the fold.
-- Each draw or one-second tick observes the current agents, terminals and pins (`observe`): it updates history and drops fold choices and pins for ended agents on machines it has heard from. Shown or hidden, it then groups, and the same group member order feeds both `setAgentOrder` and `t3-agents.rows`.
+- Each draw or one-second tick observes the current agents, terminals and pins (`observe`): it updates history and drops fold choices and pins for ended agents on machines it has heard from. Shown or hidden, it then groups, and the same group member order feeds both `setAgentOrder` and `t4-agents.rows`.
 - Next and Previous include members of closed groups. A sub-agent without a top-level row is represented by its listed ancestor. If focus reports a terminal but no agent, use that terminal to find its ancestor.
 - The sort menu hangs right-aligned 4px below its button, fades in over 150ms, 28px rows; the same button closes it.
 - Sorting and folding animate over 150ms ease-out: moved rows slide from their old place, new ones fade in from 40px above, departing ones fade where they are; group headers take part. No animation while dragging, or for more than 40 simultaneous changes. Fold chevrons cross-fade their direction. Pressed rows use `selected`.

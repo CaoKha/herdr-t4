@@ -11,7 +11,7 @@ const context = vm.createContext({});
 vm.runInContext(src, context);
 const { SUB_DELAY, SUB_REST, SUB_ALIGN, subPlace, inTriangle, heading, hoverRow, subOpened, subLeft } = context.sub;
 
-// Placement (docs/internals/t3-tokens.md R4): against the row's right edge, its first row level with the row's; left where only
+// Placement (docs/internals/t4-tokens.md R4): against the row's right edge, its first row level with the row's; left where only
 // that fits; neither, the roomier side, narrowed to it. Never over the row.
 const row = { x: 100, y: 40, width: 200, height: 28 };
 const over = (p, r) => p.x < r.x + r.width && p.x + p.width > r.x;

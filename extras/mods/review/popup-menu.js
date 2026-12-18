@@ -8,7 +8,7 @@ import { ui, zoom } from "./layout-settings.js";
 
 // id → { mod, parent, back? }: the popup it hangs off (null: a top one), and for a submenu, how its menu takes the keyboard
 // back when it closes.
-const popups = () => /** @type {Map<string, { mod: string, parent: string | null, back?: () => void }>} */ (/** @type {any} */ (globalThis).t3Popups ??= new Map());
+const popups = () => /** @type {Map<string, { mod: string, parent: string | null, back?: () => void }>} */ (/** @type {any} */ (globalThis).t4Popups ??= new Map());
 
 /** Opens openOverlay's `spec` as a popup hanging off `parent` (a popup's id, or null): its id. `keys`: opened
  *  by keys, so its first row lights (list.js litProp). */

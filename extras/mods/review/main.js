@@ -534,7 +534,7 @@ export default class ReviewPanel extends View {
     // Keys open them too, with no press to place them by.
     const right = 12 + 28 + GROUP_GAP, below = BELOW;
     return v_flex().id("review-pane").relative().size_full().min_h(0).text_color(t.foreground).text_size(ui(12))
-      // cmd-w and cmd-t are keys.json's (mod:review): review.close, t3-chrome.surface-menu.
+      // cmd-w and cmd-t are keys.json's (mod:review): review.close, t4-chrome.surface-menu.
       .track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
       .on_mouse_down("left", () => this.handle.focus())
       // Where the pane is in the window: a submenu goes by its rows' bounds, which come in the window's.

@@ -14,19 +14,19 @@ const EDITORS = ["Cursor", "Trae", "Kiro", "Visual Studio Code", "Visual Studio 
 
 export function installedTargets() {
   if (checking()) return Promise.resolve(["Finder"]);
-  const cache = globalThis.t3OpenInTargets;
+  const cache = globalThis.t4OpenInTargets;
   if (cache?.version === 3) return cache.promise;
   const entry = { version: 3, names: null, promise: null };
   entry.promise = Promise.all(EDITORS.map(async name => {
     const r = await exec("open", ["-Ra", name]).catch(() => null);
     return r?.code === 0 ? name : null;
   })).then(names => entry.names = ["Finder", ...names.filter(Boolean)]);
-  globalThis.t3OpenInTargets = entry;
+  globalThis.t4OpenInTargets = entry;
   return entry.promise;
 }
 
 // A hot-reloaded view may have lost its init await; rendering reads only completed metadata.
-export const knownTargets = () => globalThis.t3OpenInTargets?.version === 3 ? globalThis.t3OpenInTargets.names : null;
+export const knownTargets = () => globalThis.t4OpenInTargets?.version === 3 ? globalThis.t4OpenInTargets.names : null;
 
 /** @param {string} name @param {string} path @param {() => boolean} [isCurrent] */
 export async function openTarget(name, path, isCurrent = () => true) {
@@ -34,7 +34,7 @@ export async function openTarget(name, path, isCurrent = () => true) {
   if (!EDITORS.includes(name)) name = "Finder";
   if (name !== "Finder") {
     const present = await exec("open", ["-Ra", name]).catch(() => null);
-    if (present?.code !== 0) { name = "Finder"; globalThis.t3OpenInTargets = null; }
+    if (present?.code !== 0) { name = "Finder"; globalThis.t4OpenInTargets = null; }
   }
   if (!isCurrent()) return null;
   const r = await exec("open", name === "Finder" ? ["--", path] : ["-a", name, "--", path]);
@@ -57,7 +57,7 @@ export const openInHeight = (names) => Math.min(OPEN_IN_MAX, menuHeight(Math.max
 
 /** An Open in menu opened before the probe has finished: redrawn once it has, so it lists what it found (targetsMenu). */
 export function awaitTargets(cx) {
-  if (!knownTargets() && globalThis.t3OpenInTargets) cx.spawn(async (cx) => { await installedTargets(); cx.notify(); });
+  if (!knownTargets() && globalThis.t4OpenInTargets) cx.spawn(async (cx) => { await installedTargets(); cx.notify(); });
 }
 
 /** Open in's menu: only picks the app (`choose(name, cx)`); the button beside it opens. No names: `reason`.

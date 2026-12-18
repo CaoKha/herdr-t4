@@ -12,7 +12,7 @@ import { ago } from "./ago.js";
 import { ui } from "./layout-settings.js";
 import { git } from "./git.js";
 
-// A conventional commit's type and scope (`fix(t3-tabs): `), dimmed so the words after it lead.
+// A conventional commit's type and scope (`fix(t4-tabs): `), dimmed so the words after it lead.
 const PREFIX = /^[a-z]+(\([^)]*\))?!?: /;
 // The base each space's Changes compares to, as T3 keeps one per thread: { [space id]: ref }, a space without one on the
 // default branch (Automatic).

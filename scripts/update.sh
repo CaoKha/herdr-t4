@@ -4,11 +4,11 @@
 set -eu
 src=$(cd "$(dirname "$0")/.." && pwd)
 app=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
-layout="$app/layouts/herdr-t3.json"
+layout="$app/layouts/herdr-t4.json"
 keys="$app/keys.json"
 # Off macOS cmd is Super, which desktops keep for themselves: Linux gets the same bindings on ctrl-alt.
 src_keys="$src/keys.json"
-[ "${HERDR_T3_PLATFORM:-$(uname -s)}" != Linux ] || src_keys="$src/keys.linux.json"
+[ "${HERDR_T4_PLATFORM:-$(uname -s)}" != Linux ] || src_keys="$src/keys.linux.json"
 
 # The checks run from the repo: they aren't sent, and -s lets --delete take an older update's copies.
 copy_mod() {
@@ -19,13 +19,13 @@ for tool in jq rsync; do command -v "$tool" >/dev/null || { echo "update needs $
 [ -d "$app" ] || { echo "no Herdr App home at $app" >&2; exit 1; }
 
 # Hold the lock from the first installed-file read to the last write.
-lock="$app/.herdr-t3-update.lock"
+lock="$app/.herdr-t4-update.lock"
 if ! mkdir "$lock" 2>/dev/null; then
   if [ -d "$lock" ]; then
-    printf '%s\n' "Herdr T3 update already active or interrupted: $lock" \
+    printf '%s\n' "Herdr T4 update already active or interrupted: $lock" \
       'If interrupted, remove this empty lock directory after all update and rsync processes for this home have exited.' >&2
   else
-    printf '%s\n' "cannot create Herdr T3 update lock: $lock" >&2
+    printf '%s\n' "cannot create Herdr T4 update lock: $lock" >&2
   fi
   exit 1
 fi
@@ -42,7 +42,7 @@ trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-staging=$(mktemp -d "${TMPDIR:-/tmp}/herdr-t3-update.XXXXXX")
+staging=$(mktemp -d "${TMPDIR:-/tmp}/herdr-t4-update.XXXXXX")
 printf '%s\n' '{}' > "$staging/empty.json"
 
 require_object() {
@@ -89,7 +89,7 @@ key_changes=$(jq -r --slurpfile new "$src_keys" '
 # Stop on a competing save even though the updater lock excludes other updater processes.
 # $4 compares the snapshot with the file now: byte for byte unless given.
 same_bytes() { cmp -s "$1" "$2"; }
-# t3-chrome writes two fields of the installed layout itself, fitted to the brand row: the macOS window buttons' height and the
+# t4-chrome writes two fields of the installed layout itself, fitted to the brand row: the macOS window buttons' height and the
 # sidebar's minimum (docs/internals/storage.md). Its new copy loads while this runs and writes them, which is no save of the
 # person's: the replacement takes the repo's values and it fits them again. A save is a difference in anything else.
 same_layout() {
@@ -122,14 +122,14 @@ prepare_replacement() {
 review_extra=false
 theme_export=false
 if [ -d "$app/mods/pulls-review" ]; then review_extra=true; fi
-if [ -d "$app/mods/t3-theme-export" ]; then theme_export=true; fi
-require_object "$src/layouts/herdr-t3.json" "$src/layouts/herdr-t3.json"
+if [ -d "$app/mods/t4-theme-export" ]; then theme_export=true; fi
+require_object "$src/layouts/herdr-t4.json" "$src/layouts/herdr-t4.json"
 jq -e --slurpfile old "$layout_input" --argjson review_extra "$review_extra" --argjson theme_export "$theme_export" '
     $old[0] as $old
   | [$old | .. | objects | .focus? | objects | .color][0] as $c
   | ([$old | .. | objects | select((.id | strings) and .active) | {(.id): .active}] | add // {}) as $active
   | ([$old | .. | objects | select(.content?.mod? == "pulls-review")][0]) as $review
-  | ([$old | .. | objects | select(.content?.mod? == "t3-theme-export")][0]) as $export
+  | ([$old | .. | objects | select(.content?.mod? == "t4-theme-export")][0]) as $export
   | (if $old.theme then .theme = $old.theme else . end)
   | (.. | objects | .focus? | objects | .color) |= ($c // .)
   | (if $review_extra and $review then (.. | objects | select(.id? == "tabs-row") | .children) |= ((map(.id) | index("tabs-end")) as $i | .[0:$i] + [$review] + .[$i:]) else . end)
@@ -137,7 +137,7 @@ jq -e --slurpfile old "$layout_input" --argjson review_extra "$review_extra" --a
   | (if $review_extra then (.. | objects | select(.id? == "panel-body") | .children) |= (. + [{ id: "review", type: "block", content: { mod: "review" } }]) else . end)
   | (.. | objects | select((.id | strings) and .type == "stack")) |= (
       $active[.id] as $choice | if $choice and any(.children[]?; .id == $choice) then .active = $choice else . end
-    )' "$src/layouts/herdr-t3.json" > "$staging/layout.new"
+    )' "$src/layouts/herdr-t4.json" > "$staging/layout.new"
 
 # Herdr App can fall back to its own layout if a mod named in this one is missing.
 used_mods=$(jq -r '
@@ -148,11 +148,11 @@ missing=$(printf '%s\n' "$used_mods" | while IFS= read -r m; do
   dir="$app/mods/$m"
   # A copied mod's main.js must come from the source, since rsync deletes stale installed files.
   case "$m" in
-    (t3-*) [ ! -d "$src/mods/$m" ] || dir="$src/mods/$m" ;;
+    (t4-*) [ ! -d "$src/mods/$m" ] || dir="$src/mods/$m" ;;
   esac
   case "$m" in
     (review|pulls-review) [ "$review_extra" = false ] || dir="$src/extras/mods/$m" ;;
-    (t3-theme-export) [ "$theme_export" = false ] || dir="$src/extras/mods/$m" ;;
+    (t4-theme-export) [ "$theme_export" = false ] || dir="$src/extras/mods/$m" ;;
     (asciicn-wallpaper) [ ! -d "$dir" ] || dir="$src/extras/mods/$m" ;;
   esac
   [ -f "$dir/main.js" ] || printf '%s\n' "$dir/main.js"
@@ -165,17 +165,17 @@ fi
 mkdir -p "$app/mods" "$app/layouts"
 # Stage on the destination filesystems before copying any mod, so a failure here leaves the install as it was.
 # Check both originals before publishing either replacement.
-layout_tmp=$(mktemp "$app/layouts/.herdr-t3-update.XXXXXX")
-keys_tmp=$(mktemp "$app/.herdr-t3-keys.XXXXXX")
+layout_tmp=$(mktemp "$app/layouts/.herdr-t4-update.XXXXXX")
+keys_tmp=$(mktemp "$app/.herdr-t4-keys.XXXXXX")
 prepare_replacement "$staging/layout.new" "$staging/layout.old" "$layout_tmp"
 prepare_replacement "$staging/keys.new" "$staging/keys.old" "$keys_tmp"
-# One mod at a time: other t3-* folders in the app (yours, a test's) are left alone.
-for d in "$src"/mods/t3-*/; do copy_mod "$d" "$app/mods/$(basename "$d")/"; done
+# One mod at a time: other t4-* folders in the app (yours, a test's) are left alone.
+for d in "$src"/mods/t4-*/; do copy_mod "$d" "$app/mods/$(basename "$d")/"; done
 # The Review extra (pulls-review and review): config.json is the person's own, so it is never shipped or deleted.
 if [ "$review_extra" = true ]; then
   for m in pulls-review review; do copy_mod --exclude config.json "$src/extras/mods/$m/" "$app/mods/$m/"; done
 fi
-[ "$theme_export" = false ] || copy_mod "$src/extras/mods/t3-theme-export/" "$app/mods/t3-theme-export/"
+[ "$theme_export" = false ] || copy_mod "$src/extras/mods/t4-theme-export/" "$app/mods/t4-theme-export/"
 [ ! -d "$app/mods/asciicn-wallpaper" ] || copy_mod "$src/extras/mods/asciicn-wallpaper/" "$app/mods/asciicn-wallpaper/"
 for t in "$src"/extras/themes/*.json; do [ ! -f "$app/themes/$(basename "$t")" ] || cp "$t" "$app/themes/"; done
 
@@ -188,5 +188,5 @@ layout_tmp=
 check_unchanged "$keys" "$staging/keys.old" 'The layout JSON was also updated. Keys were not replaced.'
 mv "$keys_tmp" "$keys"
 keys_tmp=
-cp "$src/layouts/herdr-t3.svg" "$app/layouts/"
+cp "$src/layouts/herdr-t4.svg" "$app/layouts/"
 if [ -n "$key_changes" ]; then printf '%s\n' "$key_changes"; fi

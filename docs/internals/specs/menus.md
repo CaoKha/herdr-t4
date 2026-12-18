@@ -1,27 +1,27 @@
 # Menus
 
-Context menus (`t3-menu`, opened through `shared/menu.js`), submenus (`shared/submenu.js`) and the keyboard rules every popup list follows. The [RECIPE](../../../RECIPE.md) has the table of what each object's menu offers; panel, row and position tokens are in [t3-tokens](../t3-tokens.md) "Components" and "Menu rows".
+Context menus (`t4-menu`, opened through `shared/menu.js`), submenus (`shared/submenu.js`) and the keyboard rules every popup list follows. The [RECIPE](../../../RECIPE.md) has the table of what each object's menu offers; panel, row and position tokens are in [t4-tokens](../t4-tokens.md) "Components" and "Menu rows".
 
 ## Context menus
 
 - **Coverage**: every row or item in the sidebar and tab bar that stands for an object (agent, space, checkout, machine, tab, pane) opens that object's menu on right-click. Plain buttons (`+`, sidebar toggles, the brand bar, Home entries) and lists inside popups don't.
-- **One object, one menu**: wherever it is right-clicked, the menu is the same, computed by `t3-menu` from the target's current state; callers pass only which object.
+- **One object, one menu**: wherever it is right-clicked, the menu is the same, computed by `t4-menu` from the target's current state; callers pass only which object.
 - **Opening**: at the pointer, 220 wide, at most 260 high. The press stops bubbling; it doesn't select, switch or take the keyboard; it dismisses the hover details card and clears hover highlights.
 - **Groups**, in this order, separated by rules, empty groups not drawn: destination (Continue on, New tab, Open, New space here, Split, Zoom pane or Unzoom pane); state (Pin or Unpin); names and copies (Rename or Rename tab, Copy address, Copy path, Send back, Send right-clicks); worktrees (New worktree, Open worktree); ending (Close, Close pane, Remove worktree last).
 - **Wording**: verbs only; the object is what was right-clicked. The agent and pane menus say `Close pane`, to tell it apart from the tab's Close. Toggles name the state after acting: Pin / Unpin. Only items that open another dialog end in `…`.
 - **Unavailable items are left out**, not greyed as T3 does: a shorter menu costs less attention ([ADR 0001](../../adr/0001-trade-off-order.md)).
 - **Selection follows the displayed command and target**: click, Enter and delayed submenu opening keep their selected item when live rows move. If that item is no longer available, the pending selection does nothing. A menu left with no rows (its tab or space closed) closes its chain on the next tick, never in render.
-- **Icons**: the same icon as the button doing the same thing elsewhere (Agents' pin and pin-off), every one `t3-menu/icons/`' own at the layout's 1.75 stroke, none borrowed from Herdr's `workspace-chrome` (drawn at 2; `check.sh` fails a borrowed one, `check-menu.cjs` reads each row's). Split right is `panel-right`, Split down `panel-bottom`.
-- **Right column**: only a command's key, written as tooltips and New write keys (`tip.js` `keyLabel`: `⌘D`, `⇧⌘D`), never the raw binding. Nothing else goes there. New tab runs `t3-tabs.new:<space>`, as every way of opening a tab does ([tab-bar](tab-bar.md#new-tabs)), and shows `t3-tabs.new`'s key only on the space in view, where the key acts.
+- **Icons**: the same icon as the button doing the same thing elsewhere (Agents' pin and pin-off), every one `t4-menu/icons/`' own at the layout's 1.75 stroke, none borrowed from Herdr's `workspace-chrome` (drawn at 2; `check.sh` fails a borrowed one, `check-menu.cjs` reads each row's). Split right is `panel-right`, Split down `panel-bottom`.
+- **Right column**: only a command's key, written as tooltips and New write keys (`tip.js` `keyLabel`: `⌘D`, `⇧⌘D`), never the raw binding. Nothing else goes there. New tab runs `t4-tabs.new:<space>`, as every way of opening a tab does ([tab-bar](tab-bar.md#new-tabs)), and shows `t4-tabs.new`'s key only on the space in view, where the key acts.
 - **Danger**: only `Remove worktree`, which deletes, uses `ansi1` text; never a filled block. `Close` already confirms when a program runs, so it stays plain, as T3's Archive.
 
 ### Item conditions
-- Continue on <machine>: a top-level agent whose `app` is `claude-code`, neither working nor blocked; one row per machine from `machines()` with `layout: "ready"` other than its space's ("this computer" for `null`); in its pane's menu too, so it's reachable with the sidebar hidden. Runs `t3-tabs.continue:<address>:<machine>`. The agent stops before its work is packed and starts again where it was if landing fails, so one copy is ever live; the stash keeps the source checkout clean for the branch to come back.
+- Continue on <machine>: a top-level agent whose `app` is `claude-code`, neither working nor blocked; one row per machine from `machines()` with `layout: "ready"` other than its space's ("this computer" for `null`); in its pane's menu too, so it's reachable with the sidebar hidden. Runs `t4-tabs.continue:<address>:<machine>`. The agent stops before its work is packed and starts again where it was if landing fails, so one copy is ever live; the stash keeps the source checkout clean for the branch to come back.
 
-- Pin / Unpin: top-level agents only; `t3-tabs.pin:<address>` / `t3-tabs.unpin:<address>`, Unpin offering Undo.
+- Pin / Unpin: top-level agents only; `t4-tabs.pin:<address>` / `t4-tabs.unpin:<address>`, Unpin offering Undo.
 - Rename / Rename tab: top-level agents only (no live agent ancestor along the parent chain, aligned with `shared/name.js`), hidden while Pi's `pi.session` names the agent. Shows `Rename` when it is the tab's only top-level agent and `Rename tab` when another top-level agent shares the tab; both run `tab.rename` on its tab.
 - Send back: a sub-agent split out on its own whose parent still lives.
-- Close pane, on an agent: the terminal address has a live pane, including a sub-agent before its first status report. Runs `t3-tabs.close-pane`, which confirms and leaves first as × does.
+- Close pane, on an agent: the terminal address has a live pane, including a sub-agent before its first status report. Runs `t4-tabs.close-pane`, which confirms and leaves first as × does.
 - Copy address: terminals and pane headers; a click copies the address (such as `t2`), which the row doesn't show; never mod panes.
 - Machine heading: New space here and Connect, only when connected or its core was rebuilt.
 
@@ -37,17 +37,17 @@ T3's `MenuSub`. Used by Files' Open with and Review's Commits and settings.
 
 - **Hover intent**: resting 100ms on a trigger row opens its submenu; with one open, moving to another row also waits 100ms before switching.
 - **Safe triangle**: from the pointer where it left the trigger row to the submenu's near top and bottom corners. Moving inside it neither switches nor closes; the pointer gets 300ms to cross an intervening row.
-- **Placement**: [t3-tokens R4](../t3-tokens.md): `subPlace(row bounds, width, …, viewport width)` puts the submenu against the trigger row's right edge with its first row level with it; if only the left fits, it flips left; if neither fits, it takes the roomier side, narrowed to it. It never covers the trigger row. Herdr clamps an overlay that leaves the window instead of flipping it, so the flip and the narrowing are computed.
+- **Placement**: [t4-tokens R4](../t4-tokens.md): `subPlace(row bounds, width, …, viewport width)` puts the submenu against the trigger row's right edge with its first row level with it; if only the left fits, it flips left; if neither fits, it takes the roomier side, narrowed to it. It never covers the trigger row. Herdr clamps an overlay that leaves the window instead of flipping it, so the flip and the narrowing are computed.
 - **Keyboard**: → or Enter on the trigger opens it with the first item lit (or its search field focused); ← or Esc closes only the submenu, back to the trigger, and the parent takes the keyboard back as the submenu closes (`popup-menu.js` `menuClosed`; Herdr refuses `focus()` while a view draws, so never in render); a pick closes the whole chain.
-- **Carriers**: in Files each level is its own native `openOverlay` popup, placed under or beside its row, as Herdr's `win98` menus do. Which menu hangs under which is kept in this run's `globalThis.t3Popups` ([storage](../storage.md)), so closing a parent closes its children. A transparent canvas holding several levels is ruled out: its empty parts still block input. The Review page draws its menus inside the pane: `subPlace` works within the panel's width, and the parent's outside-press handler lets presses in its submenu through.
+- **Carriers**: in Files each level is its own native `openOverlay` popup, placed under or beside its row, as Herdr's `win98` menus do. Which menu hangs under which is kept in this run's `globalThis.t4Popups` ([storage](../storage.md)), so closing a parent closes its children. A transparent canvas holding several levels is ruled out: its empty parts still block input. The Review page draws its menus inside the pane: `subPlace` works within the panel's width, and the parent's outside-press handler lets presses in its submenu through.
 - The trigger row keeps its highlight while its submenu is open (`menuRow`'s `open`).
 
 ## Popup lists and keys
 
 - Arrows wrap and scroll the highlight into view, except a row held by the pointer (the wheel follows the pointer).
-- Menus without a search: opened by keys (Enter or Space on their button, →, a shortcut), the first row is lit; opened by the pointer, nothing is, and an immediate Enter does nothing until navigation or hover ([t3-tokens "Menu rows"](../t3-tokens.md)). Leaving a row clears it.
+- Menus without a search: opened by keys (Enter or Space on their button, →, a shortcut), the first row is lit; opened by the pointer, nothing is, and an immediate Enter does nothing until navigation or hover ([t4-tokens "Menu rows"](../t4-tokens.md)). Leaving a row clears it.
 - Home and End jump in menus without a search; in a search field they stay caret keys.
 - Typeahead lasts 750ms; repeating a letter cycles through items starting with it.
-- Pressing the opening button again closes the popup rather than reopening it (`trigger()`, t3-tokens P6).
+- Pressing the opening button again closes the popup rather than reopening it (`trigger()`, t4-tokens P6).
 - Searchable New, Go to and the filter follow their own first-match rules.
-- With a popup or dialog owning the keyboard, all four tab and pane close keys close the overlay instead. Popups keep their own close-key contexts, `t3-pane` and `t3-chrome` included; otherwise a close key can destroy the tab behind an overlay.
+- With a popup or dialog owning the keyboard, all four tab and pane close keys close the overlay instead. Popups keep their own close-key contexts, `t4-pane` and `t4-chrome` included; otherwise a close key can destroy the tab behind an overlay.

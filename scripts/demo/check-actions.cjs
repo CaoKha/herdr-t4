@@ -4,7 +4,7 @@ const { join } = require("node:path");
 const vm = require("node:vm");
 
 const [src, app] = process.argv.slice(2);
-const { bundle, elements, find, fire, plain, strings } = require(join(src, "mods/t3-actions/check-kit.js"));
+const { bundle, elements, find, fire, plain, strings } = require(join(src, "mods/t4-actions/check-kit.js"));
 const element = elements(), overlays = [];
 const state = JSON.parse(readFileSync(join(app, "shared.json"), "utf8"));
 const settings = JSON.parse(readFileSync(join(app, "settings.json"), "utf8"));
@@ -25,26 +25,26 @@ function start(mod, props, host = {}) {
 
 async function check() {
   const bounds = { x: 700, y: 6, width: 26.4, height: 26.4 };
-  const bar = start("t3-actions", {});
+  const bar = start("t4-actions", {});
   const chevron = find(bar.render(), "action-more");
   fire(chevron, "on_mouse_down:left", { bounds }, cx);
   fire(chevron, "on_click", {}, cx);
   const fromClick = plain(overlays.pop());
 
   let deliver;
-  start("t3-actions", {}, { nextCommand: () => new Promise(resolve => { deliver = resolve; }) });
+  start("t4-actions", {}, { nextCommand: () => new Promise(resolve => { deliver = resolve; }) });
   const commands = ["actions-last:retro", `actions-menu:${JSON.stringify(bounds)}`];
   start("demo-stage", {}, {
     nextCommand: () => commands.length ? Promise.resolve(commands.shift()) : new Promise(() => {}),
     run: name => {
-      if (name.startsWith("t3-actions.")) deliver(name.slice("t3-actions.".length));
+      if (name.startsWith("t4-actions.")) deliver(name.slice("t4-actions.".length));
     },
   });
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(state["t3-actions.actions"]?.last, "retro", "the stagehand sets the product's selected Action");
+  assert.equal(state["t4-actions.actions"]?.last, "retro", "the stagehand sets the product's selected Action");
   assert.equal(overlays.length, 1, "one popup");
   assert.deepEqual(plain(overlays[0]), fromClick, "the demo and the bar chevron open the same popup at the same bounds");
-  const menu = start("t3-actions", { ...overlays[0].props, overlay: "demo-actions" }).render();
+  const menu = start("t4-actions", { ...overlays[0].props, overlay: "demo-actions" }).render();
   assert.ok(strings(find(menu, "action-retro")).includes("Retro"), "the product Actions menu renders Retro from the demo seed");
   assert.ok(strings(find(menu, "action-new")).includes("Add action"), "the product Actions menu renders Add action");
   console.log("demo and bar open the same standalone Actions popup; Retro and Add action render");

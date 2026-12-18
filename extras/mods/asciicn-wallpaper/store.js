@@ -1,14 +1,14 @@
 // Where the layout keeps what outlives a frame, and under what name: docs/internals/storage.md.
 
-// Every shared key the layout's mods keep data under: `<mod>.<name>` when one mod writes it, `t3.<name>` when several do or it
+// Every shared key the layout's mods keep data under: `<mod>.<name>` when one mod writes it, `t4.<name>` when several do or it
 // is the layout's own. Code names a key only through here.
 export const KEY = {
   // homeShown: the wallpaper's picture as Home shows it, for the Home row to draw its part (asciicn-wallpaper writes it).
-  homeShown: "t3.homeShown",
-  settings: "t3.settings", pins: "t3.pins", notice: "t3.notice", focus: "t3.focus", spaceIcons: "t3.spaceIcons", panels: "t3.panels", projects: "t3.projects",
-  home: "t3-tabs.home", compact: "t3-tabs.compact", recent: "t3-tabs.recent",
-  agentsRows: "t3-agents.rows", actions: "t3-actions.actions", openTarget: "t3.openTarget",
-  markdown: "t3-files.markdown",
+  homeShown: "t4.homeShown",
+  settings: "t4.settings", pins: "t4.pins", notice: "t4.notice", focus: "t4.focus", spaceIcons: "t4.spaceIcons", panels: "t4.panels", projects: "t4.projects",
+  home: "t4-tabs.home", compact: "t4-tabs.compact", recent: "t4-tabs.recent",
+  agentsRows: "t4-agents.rows", actions: "t4-actions.actions", openTarget: "t4.openTarget",
+  markdown: "t4-files.markdown",
 };
 
 // How long the Undo notice can undo (notice.js); the bars that draw it read it too.

@@ -3,7 +3,7 @@
 # and renders it at 2400x1500, the gallery's 16:10. Default out: $D/poster-<name>.png.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-D=${DEMO:-/private/tmp/herdr-t3-demo} P=$D/poster
+D=${DEMO:-/private/tmp/herdr-t4-demo} P=$D/poster
 mkdir -p "$P/fonts"
 # Geist, as Herdr draws it, from its npm package (OFL): only for the render, not kept in the repo.
 [ -f "$P/fonts/Geist-Variable.woff2" ] || (

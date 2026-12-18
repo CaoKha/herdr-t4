@@ -8,7 +8,7 @@ export const SUB_DELAY = 100, SUB_ALIGN = -5;
 export const SUB_REST = 300;
 
 /** Where a submenu `w` wide at most goes beside `row` ({ x, y, width, height }), in an area spanning `left` to `right`
- *  (docs/internals/t3-tokens.md R4): against the row's right edge, its first row level with the row's; to the row's left
+ *  (docs/internals/t4-tokens.md R4): against the row's right edge, its first row level with the row's; to the row's left
  *  where only that fits; neither, the side with more room, `width` narrowed to it. Never over the row: a host that keeps a
  *  popup in view would otherwise push it there. */
 export function subPlace(row, w, left, right) {

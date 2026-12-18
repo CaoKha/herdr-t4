@@ -4,7 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const kit = require("./check-kit.js");
 // The standalone Review checkout runs this check from an app home with T3 installed.
-const layoutFile = "layouts/herdr-t3.json", layoutInRepo = path.join(__dirname, "../../..", layoutFile);
+const layoutFile = "layouts/herdr-t4.json", layoutInRepo = path.join(__dirname, "../../..", layoutFile);
 const paneHeadCentre = kit.paneHeadCentre(fs.readFileSync(fs.existsSync(layoutInRepo) ? layoutInRepo : layoutFile, "utf8"));
 
 // rows.js runs as is; main.js runs on inert elements, to reach every render path with a review in hand.
@@ -296,7 +296,7 @@ const env = {
   localStorage: { getItem: (k) => local.get(k) ?? null, setItem: (k, v) => local.set(k, String(v)), removeItem: (k) => local.delete(k) },
   View: class {}, div: element, svg: element, image: element, h_flex: element, v_flex: element, h_resizable: element, resizable_panel: element, Scrollbar: { vertical: element },
   Switch: { new: element }, settings: () => ({ zoom: 1, ui_font_size: textAt }),
-  // tip.js's own; its watch on the pointer is checked in t3-spaces/check-sidebar.cjs.
+  // tip.js's own; its watch on the pointer is checked in t4-spaces/check-sidebar.cjs.
   hoverKept: (view, key, id, el) => el.on_hover((on) => { if (on) view[key] = id; else if (view[key] === id) view[key] = null; }),
   glow: (view, id) => (on, cx) => { if (on) view.hot = id; else if (view.hot === id) view.hot = null; cx?.notify?.(); },
   tip: (_view, _t, _id, _label, el) => el, FADE: {},
@@ -309,7 +309,7 @@ const env = {
   VirtualListScrollHandle: { new: () => ({ scroll_to_item: (i) => calls.push(["scroll", i]), offset: () => ({ x: 0, y: scrolled }) }) },
   TextView: { markdown: element, html: (id, text) => element().id(id).child(text) },
   spaces: () => [["s1", "/repo"], ["s2", "/other"], ["r1", "/srv", "kvm"]].map(([id, folder, machine = null]) => ({ id, folder, machine, active: id === activeSpace, tabs: [] })),
-  // Herdr T3's layout: the panel open, on the page shown.
+  // Herdr T4's layout: the panel open, on the page shown.
   layout: () => ({ id: "root", children: [{ id: "work", hidden: workHidden, children: barIn ? [{ id: "review-bar", content: { mod: "pulls-review" } }] : [] }, { id: "panel", children: [{ id: "panel-body", active: pageShown, children: [{ id: "files" }, { id: "review" }] }] }] }),
   // Shared values every mod sees.
   shared: (key) => sharedStore.get(key) ?? null, setShared: (key, value) => sharedStore.set(key, value),
@@ -1117,7 +1117,7 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
     press("settings");
     assert.ok(drawn.has("lines-scroll") && drawn.has("lines-wrap") && styles["lines-scroll"].accessibility_label === "Lines: Scroll");
     press("lines-scroll");
-    assert.ok(local.get("lines.wrap") === "false" && sharedStore.get("t3.wrap") === undefined, "Files' choice untouched");
+    assert.ok(local.get("lines.wrap") === "false" && sharedStore.get("t4.wrap") === undefined, "Files' choice untouched");
     drawn.clear(); pane.render(cx);
     assert.equal(pane.wrapCols, null, "scrolled");
     press("lines-wrap"); pane.closePopup(cx);
@@ -2361,7 +2361,7 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
   }
   {
     // Close while a read is out, before the hidden-view timer runs: no stale diff or range may return.
-    const wasPanels = sharedStore.get("t3.panels"), wasShown = sharedStore.get("review.shown");
+    const wasPanels = sharedStore.get("t4.panels"), wasShown = sharedStore.get("review.shown");
     const sp = { id: "release-test", active: true, folder: "/repo", machine: null, tabs: [] };
     let hold = false, release, fullReply;
     const gate = new Promise(r => { release = r; });
@@ -2374,7 +2374,7 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
       },
       exec: async (_cmd, args) => ({ code: 0, stdout: args.includes("--show-toplevel") ? "/repo\n" : "main\n" }),
     });
-    sharedStore.set("t3.panels", { [sp.id]: { open: true, tabs: [{ id: "review", born: "first" }], active: "review" } });
+    sharedStore.set("t4.panels", { [sp.id]: { open: true, tabs: [{ id: "review", born: "first" }], active: "review" } });
     sharedStore.set("review.shown", { [sp.id]: { root: "/repo", page: "/commit/closed-range", born: "first" } });
     const view = new scope.Mod(); view.init({}, cx);
     const draw = async () => { view.render(cx); await wait(); view.render(cx); await wait(); };
@@ -2392,13 +2392,13 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
     assert.notEqual(view.bySpace.get(sp.id), old);
     assert.notEqual(view.bySpace.get(sp.id).page, "/commit/closed-range", "re-add uses the default range");
     assert.ok(!view.bySpace.get(sp.id).full.size, "re-add does not resume a closed tab's open");
-    if (wasPanels === undefined) sharedStore.delete("t3.panels"); else sharedStore.set("t3.panels", wasPanels);
+    if (wasPanels === undefined) sharedStore.delete("t4.panels"); else sharedStore.set("t4.panels", wasPanels);
     sharedStore.set("review.shown", wasShown);
   }
   {
     // Review reads where the tab works, as T3's diff panel follows its thread: the space folder isn't a repository, the tab's
     // terminal is in one. Its tab closed and added again, a request for the closed one isn't taken up.
-    const wasPanels = sharedStore.get("t3.panels"), wasShown = sharedStore.get("review.shown"), wasAsk = sharedStore.get("review");
+    const wasPanels = sharedStore.get("t4.panels"), wasShown = sharedStore.get("review.shown"), wasAsk = sharedStore.get("review");
     const sp = { id: "cwd-test", active: true, folder: "/space", machine: null, tabs: [{ id: "tab", active: true }] };
     const scope = load("main.js", { ...env, spaces: () => [sp],
       focused: () => ({ space: sp.id, tab: "tab", terminal: "t9" }), panes: () => [{ tab: "tab", terminal: "t9", cwd: "/work/repo/sub" }],
@@ -2406,7 +2406,7 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
       review: async () => structuredClone(review),
       exec: async (_cmd, args, { cwd }) => args.includes("--show-toplevel") ? (cwd.startsWith("/work/repo") ? { code: 0, stdout: "/work/repo\n" } : { code: 128, stdout: "" }) : { code: 0, stdout: "main\n" },
     });
-    sharedStore.set("t3.panels", { [sp.id]: { open: true, tabs: [{ id: "review", born: 1 }], active: "review" } });
+    sharedStore.set("t4.panels", { [sp.id]: { open: true, tabs: [{ id: "review", born: 1 }], active: "review" } });
     sharedStore.set("review.shown", {});
     const view = new scope.Mod(); view.init({}, cx);
     const draw = async () => { view.render(cx); await wait(); view.render(cx); await wait(); };
@@ -2414,15 +2414,15 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
     assert.equal(view.bySpace.get(sp.id).root, "/work/repo", "the terminal's repository, not the space folder");
     assert.equal(view.bySpace.get(sp.id).noRepo, false);
     sharedStore.set("review", { space: sp.id, root: "/elsewhere", page: "/worktree", n: Date.now(), born: 1 });
-    sharedStore.set("t3.panels", { [sp.id]: { open: true, tabs: [{ id: "review", born: 2 }], active: "review" } });
+    sharedStore.set("t4.panels", { [sp.id]: { open: true, tabs: [{ id: "review", born: 2 }], active: "review" } });
     await draw();
     assert.equal(view.bySpace.get(sp.id).root, "/work/repo", "a request for the closed tab isn't the new one's");
-    if (wasPanels === undefined) sharedStore.delete("t3.panels"); else sharedStore.set("t3.panels", wasPanels);
+    if (wasPanels === undefined) sharedStore.delete("t4.panels"); else sharedStore.set("t4.panels", wasPanels);
     sharedStore.set("review.shown", wasShown); sharedStore.set("review", wasAsk ?? null);
   }
   {
     // Opened outside a repository (e.g. ~), Review recovers once the terminal moves into a repository instead of staying stuck on noRepo.
-    const wasPanels = sharedStore.get("t3.panels"), wasShown = sharedStore.get("review.shown");
+    const wasPanels = sharedStore.get("t4.panels"), wasShown = sharedStore.get("review.shown");
     const sp = { id: "norepo-recover", active: true, folder: "/Users/me", machine: null, tabs: [{ id: "tab", active: true }] };
     let liveCwd = "/Users/me", probes = 0;
     const scope = load("main.js", { ...env, spaces: () => [sp],
@@ -2434,7 +2434,7 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
         return { code: 0, stdout: "main\n" };
       },
     });
-    sharedStore.set("t3.panels", { [sp.id]: { open: true, tabs: [{ id: "review", born: 1 }], active: "review" } });
+    sharedStore.set("t4.panels", { [sp.id]: { open: true, tabs: [{ id: "review", born: 1 }], active: "review" } });
     sharedStore.set("review.shown", {});
     const view = new scope.Mod(); view.init({}, cx);
     const tick1s = every[1000].at(-1);
@@ -2446,19 +2446,19 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
     liveCwd = "/work/repo/sub";
     tick1s(cx); await wait(); view.render(cx); await wait();
     assert.deepEqual([s.noRepo, s.root, Boolean(s.review)], [false, "/work/repo", true], "cd into a git repo recovers and loads the review");
-    if (wasPanels === undefined) sharedStore.delete("t3.panels"); else sharedStore.set("t3.panels", wasPanels);
+    if (wasPanels === undefined) sharedStore.delete("t4.panels"); else sharedStore.set("t4.panels", wasPanels);
     sharedStore.set("review.shown", wasShown);
   }
   {
     // In this layout's panel, a range picked in the page's own scope menu names its tab (born), so the page takes it up.
-    const wasPanels = sharedStore.get("t3.panels"), wasShown = sharedStore.get("review.shown"), wasAsk = sharedStore.get("review");
+    const wasPanels = sharedStore.get("t4.panels"), wasShown = sharedStore.get("review.shown"), wasAsk = sharedStore.get("review");
     const sp = { id: "own-pick", active: true, folder: "/repo", machine: null, tabs: [] };
     const scope = load("main.js", { ...env, spaces: () => [sp],
       layout: () => ({ id: "root", children: [{ id: "work" }, { id: "panel", children: [{ id: "panel-body", active: "review", children: ["files", "review", "panel-empty"].map(id => ({ id })) }] }] }),
       review: async () => structuredClone(review),
       exec: async (_cmd, args) => ({ code: 0, stdout: args.includes("--show-toplevel") ? "/repo\n" : "main\n" }),
     });
-    sharedStore.set("t3.panels", { [sp.id]: { open: true, tabs: [{ id: "review", born: 7 }], active: "review" } });
+    sharedStore.set("t4.panels", { [sp.id]: { open: true, tabs: [{ id: "review", born: 7 }], active: "review" } });
     sharedStore.set("review.shown", {});
     const view = new scope.Mod(); view.init({}, cx);
     const draw = async () => { view.render(cx); await wait(); view.render(cx); await wait(); };
@@ -2469,7 +2469,7 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
     vm.runInContext("pickScopeRow(__s, { count: 1, page: '/worktree' }, __cx)", scope);
     await draw();
     assert.equal(s.page, "/worktree", "the page's own pick is taken up");
-    if (wasPanels === undefined) sharedStore.delete("t3.panels"); else sharedStore.set("t3.panels", wasPanels);
+    if (wasPanels === undefined) sharedStore.delete("t4.panels"); else sharedStore.set("t4.panels", wasPanels);
     sharedStore.set("review.shown", wasShown); sharedStore.set("review", wasAsk ?? null);
   }
   {
@@ -2516,7 +2516,7 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
   }
   {
     const panels = { s1: { open: true, tabs: [{ id: "review", born: 1 }], active: "review" } };
-    const store = new Map([["t3.panels", panels]]);
+    const store = new Map([["t4.panels", panels]]);
     let deliver;
     const scope = load("main.js", { ...env, shared: key => store.get(key), setShared: (key, val) => store.set(key, val),
       nextCommand: () => new Promise(resolve => { deliver = resolve; }),
@@ -2533,12 +2533,12 @@ const timers = [], tick = () => timers.splice(0).forEach(f => f(cx));
       vm.runInContext(`menuClosed(${JSON.stringify(id)})`, scope);
       await command(name);
       assert.equal(s.popup, null, `${name} dismisses the page popup`);
-      assert.equal(store.get("t3.panels").s1.active, "review", `${name} keeps the tab when a menu is open`);
+      assert.equal(store.get("t4.panels").s1.active, "review", `${name} keeps the tab when a menu is open`);
     }
     await command("close:menu");
-    assert.equal(store.get("t3.panels").s1.active, "review", "close:menu leaves the tab alone without a menu");
+    assert.equal(store.get("t4.panels").s1.active, "review", "close:menu leaves the tab alone without a menu");
     await command("close");
-    assert.equal(store.get("t3.panels").s1.active, null, "close still closes the surface with no menu");
+    assert.equal(store.get("t4.panels").s1.active, null, "close still closes the surface with no menu");
   }
   console.log("ok: pairs, items, notes and heights; the pane renders every analysis state, unified and split; rows only for the group shown, kept across polls; the files in the panel's navigation column, the groups as the tree's top rows (none without an analysis), its switch and no breakpoint, the file in front its one selected row, moved by keys; Review uses Files' shared native path menu; the fold menu; analysis settings and auto analyze; reads that don't undo marks or carry over to another diff; no zoom; one review per space, none on another machine, nothing asked of it by Files, the scope button and its menu, a commit's sha and steps, wrapped lines, the shared loading, empty and error states.");
 })();

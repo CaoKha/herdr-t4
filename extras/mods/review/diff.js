@@ -231,7 +231,7 @@ function itemBody(view, t, item) {
       // As the app's file header: the reviewed box, the path and its marks; the counts, the status, the whole file and the fold.
       // A row holds no handlers: headerPress places a press by these parts' positions.
       const f = item.file, open = !view.collapsed.has(f.path), full = view.full.has(f.path), loading = full && !view.full.get(f.path);
-      // 12 in on both sides, the page's edge (t3-tokens "Rules" R1); its controls icon-micro. On the code's ground, the file in
+      // 12 in on both sides, the page's edge (t4-tokens "Rules" R1); its controls icon-micro. On the code's ground, the file in
       // front unlit (the tree's selected row says which).
       const slot = () => div().size(20).flex_none().flex().items_center().justify_center();
       return h_flex().w_full().h(item.size).px(12).gap(8).items_center()

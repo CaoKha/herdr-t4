@@ -11,7 +11,7 @@ assert.equal(pierreIconFile("package.json"), "file-tree-builtin-npm");
 assert.equal(pierreIconFile("AGENTS.md"), "t3-file-icon-agents");
 assert.equal(pierreIconFile("unknown.whatever"), "file-tree-builtin-default");
 assert.equal(pierreIconFile("constructor"), "file-tree-builtin-default");
-const t = { ansi4: "#123456", dim: "#666666" }, glyph = pierreFileIcon(t, "mods/t3-files", "a.ts");
+const t = { ansi4: "#123456", dim: "#666666" }, glyph = pierreFileIcon(t, "mods/t4-files", "a.ts");
 assert.equal(glyph.color, "#123456", "the shape takes this layout's theme hue");
 assert.equal(glyph.px, 16);
 for (const icon of new Set(["file-tree-builtin-default", ...Object.values(PIERRE_NAMES), ...Object.values(PIERRE_EXTENSIONS)]))

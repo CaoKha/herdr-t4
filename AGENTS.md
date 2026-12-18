@@ -1,4 +1,4 @@
-# Herdr T3
+# Herdr T4
 
 A layout for Herdr App: many agents running at once, with only the ones that need the person in view.
 
@@ -14,7 +14,7 @@ Ambitious ideas, simple systems, software that feels obvious. Don't keep complex
 ## Two ways to hurt yourself
 
 1. **Driving the live Herdr.** `herdr-app do`, `hc` or `pkill` outside `stage.sh do` reach the person's own Herdr App and the Agents in it, this session possibly among them. Read its state if you need to; never drive, restart or kill it, and never kill a process found by matching a name.
-2. **Sharing a demo.** `DEMO` defaults to `/private/tmp/herdr-t3-demo`, which another agent may be using, and `down` deletes the folder. Set your own (`DEMO=/private/tmp/herdr-t3-demo-<task>`) and `down` only the demo you brought `up`.
+2. **Sharing a demo.** `DEMO` defaults to `/private/tmp/herdr-t4-demo`, which another agent may be using, and `down` deletes the folder. Set your own (`DEMO=/private/tmp/herdr-t4-demo-<task>`) and `down` only the demo you brought `up`.
 
 ## Shared modules
 
@@ -29,7 +29,7 @@ A mod's SVGs live in its own `icons/` and it names only those, or Herdr's shippe
 The most common defect is a change that works where you tried it and is missing everywhere else. Before finishing, walk this list and say which entries applied:
 
 - **Entry points.** A behaviour reachable from a menu, a button or a key (`keys.json`) changes in all of them. Herdr's palette lists only Herdr's own commands, so a mod's command has no palette entry.
-- **Mods.** A `shared/` change reaches every mod `scripts/sync.sh` copies it into, `extras/` included, and the standalone `herdr-t3-actions` and `herdr-pulls-review`.
+- **Mods.** A `shared/` change reaches every mod `scripts/sync.sh` copies it into, `extras/` included, and the standalone `herdr-t4-actions` and `herdr-pulls-review`.
 - **Machines.** A Space can be on this machine or one reached over ssh (`machine: null` is local).
 - **Sidebar states.** Shown or hidden ([ADR 0003](docs/adr/0003-hidden-sidebar-keeps-working.md)).
 - **Reverse states.** A way in gets a way out and a way to see the state, as Pin has Unpin and Undo. A one-way door is a bug.
@@ -52,8 +52,8 @@ The most common defect is a change that works where you tried it and is missing 
 
 ## Finishing a change
 
-1. `CHANGELOG.md` and, where they describe it, `README.md` and `docs/user/` say the new behaviour, in English. `RECIPE.md` changes only when what a rebuild produces changes; a value or detail goes in `t3-tokens.md` or the surface's spec, or the brief grows back.
-2. Run `scripts/sync.sh`. It also writes outside this repo: the installed `~/.config/herdr-app` and the working trees of `herdr-t3-actions` and `herdr-pulls-review`, which then need their own commits.
+1. `CHANGELOG.md` and, where they describe it, `README.md` and `docs/user/` say the new behaviour, in English. `RECIPE.md` changes only when what a rebuild produces changes; a value or detail goes in `t4-tokens.md` or the surface's spec, or the brief grows back.
+2. Run `scripts/sync.sh`. It also writes outside this repo: the installed `~/.config/herdr-app` and the working trees of `herdr-t4-actions` and `herdr-pulls-review`, which then need their own commits.
 3. `scripts/check.sh` prints `all checks passed`.
 4. Anything visible is seen whole in a screenshot of the demo window, at the default sidebar width. A check passing or one word showing doesn't show a layout fits.
 
@@ -73,9 +73,9 @@ Two audiences, two sets:
 
 Most changes need no `docs/internals/` change. Before adding a paragraph, ask what a maintainer would get wrong without it; if reading the code answers that, leave it out. No feature lists, field catalogues, control-flow narration or change summaries. When a documented rule or constraint changes, rewrite or remove the affected text instead of appending the new account.
 
-`RECIPE.md` is the brief for rebuilding the layout from an empty folder, in English only. Keep the official six-part structure, the visible geometry, behaviour, dependencies and observable acceptance criteria in it. Keep it at most 60,000 UTF-8 bytes so Gallery can collect it. Sizes, constants and edge rules belong in `docs/internals/specs/`, function-level algorithms and host workarounds in `docs/internals/`; link them where the reader needs that detail. Use `t3-tokens.md` and `storage.md` as their subjects' single source instead of repeating their tables and rules.
+`RECIPE.md` is the brief for rebuilding the layout from an empty folder, in English only. Keep the official six-part structure, the visible geometry, behaviour, dependencies and observable acceptance criteria in it. Keep it at most 60,000 UTF-8 bytes so Gallery can collect it. Sizes, constants and edge rules belong in `docs/internals/specs/`, function-level algorithms and host workarounds in `docs/internals/`; link them where the reader needs that detail. Use `t4-tokens.md` and `storage.md` as their subjects' single source instead of repeating their tables and rules.
 
-`docs/internals/t3-tokens.md`: read before adding or changing any visible control: a button, menu, tooltip, hover or focus state.
+`docs/internals/t4-tokens.md`: read before adding or changing any visible control: a button, menu, tooltip, hover or focus state.
 
 `docs/internals/specs/<surface>.md`: read before changing a surface's sizes, timings, limits or edge rules, and write them there; one file per surface.
 

@@ -5,16 +5,16 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const load = (stored, herdr) => {
-  const c = vm.createContext({ KEY: { settings: "t3.settings" }, shared: (key) => (key === "t3.settings" ? stored : undefined), settings: () => herdr });
+  const c = vm.createContext({ KEY: { settings: "t4.settings" }, shared: (key) => (key === "t4.settings" ? stored : undefined), settings: () => herdr });
   vm.runInContext(fs.readFileSync(path.join(__dirname, "layout-settings.js"), "utf8").replace(/^import [^;]*;\r?\n/gm, "").replace(/^export /gm, "")
-    + "\nglobalThis.s = { ui, textSize, t3Settings };", c);
+    + "\nglobalThis.s = { ui, textSize, t4Settings };", c);
   return c.s;
 };
 
 const plain = load(undefined, {});
 assert.equal(plain.textSize(), 13, "neither set: T3's 13");
 for (const n of [12, 12.5, 13, 13.5, 28, 7.2]) assert.equal(plain.ui(n), n, `at 13, ${n} as written`);
-assert.equal(plain.t3Settings().textSize, null);
+assert.equal(plain.t4Settings().textSize, null);
 
 const herdr = load(undefined, { ui_font_size: 14 });
 assert.equal(herdr.textSize(), 14, "Herdr's interface size when T3 sets none");

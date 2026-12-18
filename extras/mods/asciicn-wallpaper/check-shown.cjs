@@ -1,4 +1,4 @@
-// What Home shows, said under the layout's `t3.homeShown` (docs/internals/storage.md) for the Home row above it to draw its
+// What Home shows, said under the layout's `t4.homeShown` (docs/internals/storage.md) for the Home row above it to draw its
 // part (docs/adr/0021): the layer drawn, not the one still loading; its place in Home's px; written only when it changes.
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -15,7 +15,7 @@ const watchdog = setTimeout(() => { console.error("shown check did not finish");
     const r = await runtime(path.join(root, "home"));
     const { cx, state, settle, app, world } = r;
     const SHOWN = r.modules["store.js"].KEY.homeShown, HOME = r.modules["store.js"].KEY.home;
-    assert.equal(SHOWN, "t3.homeShown");
+    assert.equal(SHOWN, "t4.homeShown");
     state[HOME] = "space-1";
     // Home shown, its tab this one wallpaper pane: the copy the Home row reads.
     const homeTab = (space, tab, mods) => {

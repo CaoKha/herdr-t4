@@ -1,10 +1,10 @@
 # Home
 
-The Home space and its default content (`t3-home`): geometry, identity and edge rules. The [RECIPE](../../../RECIPE.md) says what Home is for; decisions are ADRs [0005](../../adr/0005-home-is-a-hidden-space.md) and [0006](../../adr/0006-home-is-claimed-by-its-name.md). The optional wallpaper is in [wallpaper](wallpaper.md).
+The Home space and its default content (`t4-home`): geometry, identity and edge rules. The [RECIPE](../../../RECIPE.md) says what Home is for; decisions are ADRs [0005](../../adr/0005-home-is-a-hidden-space.md) and [0006](../../adr/0006-home-is-claimed-by-its-name.md). The optional wallpaper is in [wallpaper](wallpaper.md).
 
 ## Look
 
-- A Home of one mod's pane (`t3-home`, the wallpaper) is the whole right side: `work-view`'s `work-home` branch, `home-row` (t3-tabs part `home`, 40, window drag) over `home-surface`, no frame, padding or radius, Home's `background` colour ([ADR 0021](../../adr/0021-home-is-one-surface.md)). With the sidebar hidden the row holds its toggle and the Undo notice on a `chrome` pill ([tab-bar](tab-bar.md#home-row)).
+- A Home of one mod's pane (`t4-home`, the wallpaper) is the whole right side: `work-view`'s `work-home` branch, `home-row` (t4-tabs part `home`, 40, window drag) over `home-surface`, no frame, padding or radius, Home's `background` colour ([ADR 0021](../../adr/0021-home-is-one-surface.md)). With the sidebar hidden the row holds its toggle and the Undo notice on a `chrome` pill ([tab-bar](tab-bar.md#home-row)).
 - A Terminal or split Home stays one framed pane without a header (`home-main`, the same active-tab frame as `main`) in `work-away`.
 - Default content: centred Next agent (disabled when there is nowhere to go), Go to and New tab. At most 320 wide, 32 high, radius 8; 14px text on the left, keycaps on the right; no names or counts.
 - 40 is added below the group so it sits centred against the whole window, top bar included.
@@ -14,13 +14,13 @@ The Home space and its default content (`t3-home`): geometry, identity and edge 
 ## Identity
 
 - One local hidden space, in no Project, shared across spaces and machines, created on demand.
-- Claimed only by its remembered id (`t3-tabs.home`), or by the strict local explicit name `Home\u200b`; never by plain `Home` or by its contents.
+- Claimed only by its remembered id (`t4-tabs.home`), or by the strict local explicit name `Home\u200b`; never by plain `Home` or by its contents.
 - When waiting for a newly created Home, use the same local explicit-name check. A remote namesake can appear first without being claimed.
 - With another space showing, create Home and add its configured mod without changing focus. Leave the previous space visible until the mod pane exists, then set Home's frame and panel state before selecting the mod tab. Close the starter tab only if both tabs still belong to the local Home. For Terminal, select the starter tab itself.
 - If a different space is showing when Home is ready, leave that space selected and finish preparing Home in the background.
 - When no space is showing, Herdr shows the first space even with `focus: false`. Its starter terminal can appear until the mod tab is ready; `space.new` cannot take a mod.
 - Hidden from Spaces, New, Go to and space navigation.
-- Holds one selected mod (`t3-home` by default) or, for Terminal, a shell in the home folder.
+- Holds one selected mod (`t4-home` by default) or, for Terminal, a shell in the home folder.
 
 ## Edge rules
 

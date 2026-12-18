@@ -13,7 +13,7 @@ async function check(checking) {
     checking: () => checking, View: class {}, div: element, closedKey: () => "closed", MOD: "asciicn-wallpaper",
     props: () => ({}), appHome: () => "/app", home: () => "/home",
     theme: () => ({ background: "#000" }), settings: () => ({ theme: "test", zoom: 2 }), zoom: () => 2,
-    shared: key => key === "layout" ? "herdr-t3" : undefined, layout: () => ({ titlebar: "none", traffic_lights: [16, 12] }),
+    shared: key => key === "layout" ? "herdr-t4" : undefined, layout: () => ({ titlebar: "none", traffic_lights: [16, 12] }),
     window: () => ({ platform: "macos", active: true }),
     sidebarRail: () => undefined, toggleLeft: () => 8, BRAND_FIXED: 17, placeOf: (s) => s.folder, GIT: [],
     exec: async (...args) => { effects.push(["exec", ...args]); return { code: 0, stdout: "", stderr: "" }; },
@@ -37,7 +37,7 @@ async function check(checking) {
     vm.runInContext(strip(fs.readFileSync(path.join(root, file), "utf8")).replace("export default class", "globalThis.Mod = class"), c);
     return c;
   };
-  const files = load("mods/t3-files/main.js"), view = new files.Mod();
+  const files = load("mods/t4-files/main.js"), view = new files.Mod();
   // LaunchServices is exercised separately below, with its real implementation.
   files.installedTargets = async () => ["Finder"];
   view.init({}, cx);
@@ -46,25 +46,25 @@ async function check(checking) {
   await vm.runInContext('new Library("/app/asciicn-wallpaper").ready', library);
   const wallpaper = load("extras/mods/asciicn-wallpaper/main.js");
   new wallpaper.Mod().screenScale(cx);
-  const exporter = load("extras/mods/t3-theme-export/main.js"), exportView = new exporter.Mod();
+  const exporter = load("extras/mods/t4-theme-export/main.js"), exportView = new exporter.Mod();
   exportView.init(); assert.ok(exportView.render(), "theme exporter still renders");
-  const chrome = load("mods/t3-chrome/main.js"), chromeView = new chrome.Mod();
+  const chrome = load("mods/t4-chrome/main.js"), chromeView = new chrome.Mod();
   chromeView.alignLayout(cx); chromeView.probeReview(cx);
-  const spaces = load("mods/t3-spaces/main.js"), spacesView = new spaces.Mod();
+  const spaces = load("mods/t4-spaces/main.js"), spacesView = new spaces.Mod();
   spacesView.reconnecting = {}; spacesView.refreshMachines(cx);
   const targets = load("shared/open-in.js");
   await vm.runInContext("installedTargets()", targets);
   if (checking) {
-    const labels = load("mods/t3-tabs/labels.js");
+    const labels = load("mods/t4-tabs/labels.js");
     await vm.runInContext('writeLabel("t", "herdr.seen", "1")', labels);
     const project = load("shared/project.js");
     vm.runInContext('projectIcon({ id: "s", folder: "/repo" }, [], false)', project);
     const review = load("extras/mods/review/main.js");
     new review.Mod().start({ id: "s" }, cx);
-    const menus = load("mods/t3-files/menus.js");
+    const menus = load("mods/t4-files/menus.js");
     menus.props = () => ({ source: { root: "/repo" } });
     vm.runInContext('readFolder({ dir: "" }, cx)', Object.assign(menus, { cx }));
-    const spaceMenu = load("mods/t3-menu/main.js");
+    const spaceMenu = load("mods/t4-menu/main.js");
     spaceMenu.props = () => ({ tab: "space", target: { id: "s" } });
     spaceMenu.spaces = () => [{ id: "s", folder: "/repo" }];
     new spaceMenu.Mod().init({}, cx);
@@ -77,7 +77,7 @@ async function check(checking) {
   await new Promise(r => setImmediate(r));
   if (checking) assert.deepEqual(effects, [], "checking must not execute commands or write files");
   else {
-    assert.ok(effects.some(([kind, cmd, args]) => kind === "exec" && cmd === "rm" && args.includes("/app/cache/t3-files")));
+    assert.ok(effects.some(([kind, cmd, args]) => kind === "exec" && cmd === "rm" && args.includes("/app/cache/t4-files")));
     assert.ok(effects.some(([kind, cmd, args]) => kind === "exec" && cmd === "rm" && args.includes("/app/asciicn-wallpaper/.preview")));
     assert.ok(effects.some(([kind, file]) => kind === "write" && file === "/home/.cache/herdr-app-theme.json"));
     assert.ok(effects.some(([kind]) => kind === "hc"));

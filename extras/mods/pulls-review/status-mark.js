@@ -11,7 +11,7 @@ export function took(ms, now) {
   return s < 60 ? `${s}s` : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
-// `mod`: the caller's folder (`mods/t3-pane`), whose own icons/ holds the circle.
+// `mod`: the caller's folder (`mods/t4-pane`), whose own icons/ holds the circle.
 export function statusMark(mod, t, st, size = 12) {
   if (st === "working") return svg(`${mod}/icons/circle-dashed.svg`).size(12).flex_none().text_color(t.working);
   if (st === "blocked" || st === "error") {

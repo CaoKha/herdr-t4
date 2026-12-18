@@ -24,9 +24,9 @@ const other = new Map(), otherScope = vm.createContext({
 vm.runInContext(src, otherScope);
 assert.equal(otherScope.store.wrapLines(), true, "one page's choice cannot change the other");
 
-for (const k of Object.values(KEY)) assert.match(k, /^(t3|t3-[a-z-]+)\.[a-z][A-Za-z]*$/, `${k}: <mod>.<name> or t3.<name>, lowerCamel`);
+for (const k of Object.values(KEY)) assert.match(k, /^(t4|t4-[a-z-]+)\.[a-z][A-Za-z]*$/, `${k}: <mod>.<name> or t4.<name>, lowerCamel`);
 // A popup's close() and the control that opens it name its stamp through closedKey, never as a literal one side could misspell.
-assert.deepEqual([closedKey("t3-picker"), closedKey("t3-agents", "sort")], ["t3-picker.closed", "t3-agents.sortClosed"]);
+assert.deepEqual([closedKey("t4-picker"), closedKey("t4-agents", "sort")], ["t4-picker.closed", "t4-agents.sortClosed"]);
 const root = path.join(__dirname, "..");
 for (const dir of ["shared", "mods", "extras/mods"]) for (const f of fs.readdirSync(path.join(root, dir), { recursive: true })) {
   if (!f.endsWith(".js") || path.basename(f) === "store.js") continue;

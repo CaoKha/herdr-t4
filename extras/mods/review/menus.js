@@ -15,16 +15,16 @@ import { KEY, closedKey } from "./store.js";
 import { LIST, join, parseListing } from "./file-listing.js";
 import { ui } from "./layout-settings.js";
 
-const menuMod = () => props()?.menuMod ?? "t3-files";
+const menuMod = () => props()?.menuMod ?? "t4-files";
 const menuIcons = () => `mods/${menuMod()}`; // each mod draws only its own icons/
-// As t3-menu's.
+// As t4-menu's.
 export const folderHeight = () => menuHeight(12);
 // Stamped as a top menu closes, for the control that opened it (trigger.js); a submenu's, for the menu it hangs off.
-export const MENU_CLOSED = closedKey("t3-files", "menu");
+export const MENU_CLOSED = closedKey("t4-files", "menu");
 
 /** Opens a top menu: `kind` (row, editors, folder, open-in, lines), openOverlay's `place` ({ at?, height }), `extra` its props;
  *  `keys`: opened by keys, its first row lit. */
-export const openMenu = (kind, place, extra, keys = false) => openPopup({ mod: extra.menuMod ?? "t3-files", width: MENU_W, ...place, props: { ...extra, files: kind } }, null, keys);
+export const openMenu = (kind, place, extra, keys = false) => openPopup({ mod: extra.menuMod ?? "t4-files", width: MENU_W, ...place, props: { ...extra, files: kind } }, null, keys);
 
 /** The space and tab a menu was opened on are still the ones shown, plus any caller check (Files' live root). */
 const sourceOkay = (s, check = null) => {
@@ -62,13 +62,13 @@ export function paste(text, address, cx, refusal) {
     notify({ title: "The clipboard holds something that isn't text", body: refusal, level: "warning" });
     return false;
   }
-  if (/** @type {any} */ (globalThis).t3PastePending) return false;
-  /** @type {any} */ (globalThis).t3PastePending = true;
+  if (/** @type {any} */ (globalThis).t4PastePending) return false;
+  /** @type {any} */ (globalThis).t4PastePending = true;
   try { cx.write_to_clipboard(text); run("pane.focus", { terminal: address }); run("terminal.paste"); }
-  catch (e) { cx.write_to_clipboard(previous); /** @type {any} */ (globalThis).t3PastePending = false; throw e; }
+  catch (e) { cx.write_to_clipboard(previous); /** @type {any} */ (globalThis).t4PastePending = false; throw e; }
   cx.spawn(async (cx) => {
     try { await cx.sleep(150); }
-    finally { if (cx.read_from_clipboard() === text) cx.write_to_clipboard(previous); /** @type {any} */ (globalThis).t3PastePending = false; }
+    finally { if (cx.read_from_clipboard() === text) cx.write_to_clipboard(previous); /** @type {any} */ (globalThis).t4PastePending = false; }
   });
   return true;
 }
@@ -153,7 +153,7 @@ function items(view) {
   return [...back, ...view.entries.map(e => {
     const path = join(view.dir, e.name);
     return e.dir ? { id: path, label: e.name, glyph: svg(`${ICONS}/icons/tree/folder.svg`).size(16).flex_none().text_color(t.dim), into: path }
-      : { id: path, label: e.name, glyph: pierreFileIcon(t, ICONS, path), checked: path === p.file, run: () => run(`t3-files.pick:${path}`) };
+      : { id: path, label: e.name, glyph: pierreFileIcon(t, ICONS, path), checked: path === p.file, run: () => run(`t4-files.pick:${path}`) };
   })];
 }
 

@@ -1,5 +1,5 @@
 // The space panel (docs/adr/0012, 0017): the `panel` column at the window's right, the `panel-body` stack its render slots.
-// Each space keeps its record in t3.panels (docs/internals/storage.md). Where Herdr's own layout docks the Review extra in its
+// Each space keeps its record in t4.panels (docs/internals/storage.md). Where Herdr's own layout docks the Review extra in its
 // stack instead (no `panel-empty` slot), the host owns the head and these only show the page.
 import { layout, run, spaces, shared, setShared, window } from "herdr";
 import { KEY } from "./store.js";
@@ -13,10 +13,10 @@ export const layoutNode = (node, id) => node?.id === id ? node : (node?.children
 const activeSpaceId = () => spaces().find(p => p.active)?.id;
 const panelSlots = () => (layoutNode(layout(), "panel-body")?.children ?? []).map(c => c.id);
 // A tab's instance name: later than now, any copy's last born, and any tab already kept for this space, so a tab closed and added again in one moment is still another.
-globalThis.t3LastBorn ??= 0;
+globalThis.t4LastBorn ??= 0;
 function newBorn(space = activeSpaceId()) {
   const maxTab = (shared(KEY.panels)?.[space]?.tabs ?? []).reduce((m, t) => Math.max(m, Number(t.born) || 0), 0);
-  return (globalThis.t3LastBorn = Math.max(Date.now(), globalThis.t3LastBorn, maxTab) + 1);
+  return (globalThis.t4LastBorn = Math.max(Date.now(), globalThis.t4LastBorn, maxTab) + 1);
 }
 
 // A page surface is any other slot of panel-body than Files' and the empty page: the whole page of its own mod, there only
@@ -45,7 +45,7 @@ export function panelState(space = activeSpaceId()) {
     wide: Boolean(panel && work?.hidden), ...surfacesFor(space, slots) };
 }
 
-/** The tab bar's window part (t3-tabs' `window-end` block), in logical px, as t3-tabs draws it with the panel `open` or not;
+/** The tab bar's window part (t4-tabs' `window-end` block), in logical px, as t4-tabs draws it with the panel `open` or not;
  *  open, the panel head has its buttons. */
 export function windowEndPx(open, space = activeSpaceId()) {
   const atHome = Boolean(space) && space === shared(KEY.home);
@@ -53,7 +53,7 @@ export function windowEndPx(open, space = activeSpaceId()) {
 }
 
 // The panel shown or put away, the window part sized for it in the same go: the frame that shows the change has the toggle
-// where it ends up. t3-tabs' fit() would size it only from that frame's measure, a frame late.
+// where it ends up. t4-tabs' fit() would size it only from that frame's measure, a frame late.
 function showPanel(open, space) {
   run(open ? "layout.show" : "layout.hide", { id: "panel" });
   sizeWindowEnd(open, space, true);
@@ -138,11 +138,11 @@ function setWide(wide) {
   const panel = layoutNode(layout(), "panel");
   if (wide) {
     const px = panel?.size?.px;
-    if (Number.isFinite(px) && px > 0) globalThis.t3PanelPx = px;
+    if (Number.isFinite(px) && px > 0) globalThis.t4PanelPx = px;
     run("layout.resize", { id: "panel", weight: 1 });
     run("layout.hide", { id: "work" });
   } else {
-    if (panel && !panel.size?.px) run("layout.resize", { id: "panel", px: globalThis.t3PanelPx ?? PANEL_PX });
+    if (panel && !panel.size?.px) run("layout.resize", { id: "panel", px: globalThis.t4PanelPx ?? PANEL_PX });
     run("layout.show", { id: "work" });
   }
 }
@@ -178,7 +178,7 @@ export function toggleWide() {
 }
 
 // The Review extra's keys, by space id, that the layout reads: what each space's Review shows (its scope, written by Review's
-// keep()) and its run's status word. Named once here, as store.js's KEY names the layout's own (an extra's aren't `t3`).
+// keep()) and its run's status word. Named once here, as store.js's KEY names the layout's own (an extra's aren't `t4`).
 export const REVIEW_SHOWN = "review.shown", REVIEW_STATUS = "review.status";
 
 /** What `space`'s Review shows (`review.shown`), while the tab that showed it is still there (its `born`): a closed one's is gone. */
@@ -238,7 +238,7 @@ function lay(want, space) {
 
 /**
  * Lays the panel out as `space` left it in the same go as the select that will show that space, so its first frame has it
- * (t3-tabs' `arrive`). Until spaces() catches up, syncPanel leaves it be while it still observes the source.
+ * (t4-tabs' `arrive`). Until spaces() catches up, syncPanel leaves it be while it still observes the source.
  */
 export function restorePanel(view, space, source = activeSpaceId()) {
   const s = panelState();
@@ -253,7 +253,7 @@ export function restorePanel(view, space, source = activeSpaceId()) {
 
 /**
  * Switching spaces shows that space's panel; whatever opens, closes or widens it is recorded. Called from render by one copy
- * that always shows (t3-tabs' `keys`); its first frame starts from what shows rather than restoring. Returns the space
+ * that always shows (t4-tabs' `keys`); its first frame starts from what shows rather than restoring. Returns the space
  * whose work frame should be kept, including the prepared target while the model still reports the source.
  */
 export function syncPanel(view) {

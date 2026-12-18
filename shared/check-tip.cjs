@@ -120,8 +120,8 @@ const t = new Proxy({}, { get: (_t, k) => String(k) });
 {
   assert.deepEqual([keyLabel("cmd-shift-o"), keyLabel("ctrl-alt-left"), keyLabel("cmd--"), keyLabel("G"), keyLabel("ctrl-x ctrl-s"), keyLabel(" ")],
     ["⇧⌘O", "⌃⌥Left", "⌘-", "⇧G", "⌃X ⌃S", ""]);
-  bound = [{ keys: "cmd-z", action: "t3-tabs.undo" }];
-  assert.deepEqual([undoLabel("t3-tabs.undo"), undoLabel("t3-files.undo")], ["⌘Z to undo", "Undo"]);
+  bound = [{ keys: "cmd-z", action: "t4-tabs.undo" }];
+  assert.deepEqual([undoLabel("t4-tabs.undo"), undoLabel("t4-files.undo")], ["⌘Z to undo", "Undo"]);
 }
 
 console.log("ok: a label reads its key only when it opens, fades in and out, and goes with the pointer; so does a kept hover.");

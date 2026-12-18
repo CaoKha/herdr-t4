@@ -18,7 +18,7 @@ all = [{ tab: 'b', terminal: 't4', cwd: '/beside' }];
 assert.equal(c.api.workFolder(), '/beside');
 all = [];
 assert.equal(c.api.workFolder(), '/space', 'no terminal: the space folder');
-// A panel head asks on every draw (t3-chrome's probeReview): one read of the panes answers it, each read copying every pane.
+// A panel head asks on every draw (t4-chrome's probeReview): one read of the panes answers it, each read copying every pane.
 f = { space: 's', tab: 'b', terminal: 't2', cwd: '/old' }; all = [{ tab: 'b', terminal: 't2', cwd: '/repo/sub' }];
 reads.panes = 0;
 assert.equal(c.api.workFolder(), '/repo/sub');

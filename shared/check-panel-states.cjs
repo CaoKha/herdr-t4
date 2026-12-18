@@ -50,9 +50,9 @@ const cx = { notify() {}, stop_propagation() {} };
 
 // Loading stands still: the caller's own arc, announced as a status. A turning one repaints the window every frame.
 {
-  const loading = loadingState("mods/t3-x", t, "page-loading", "Loading files…");
+  const loading = loadingState("mods/t4-x", t, "page-loading", "Loading files…");
   const arc = kit.walk(loading).find((n) => n.kind === "svg");
-  assert.deepEqual([arc.source, "spin" in arc.style, loading.style.role, strings(loading)], ["mods/t3-x/icons/loader-circle.svg", false, "status", ["Loading files…"]]);
+  assert.deepEqual([arc.source, "spin" in arc.style, loading.style.role, strings(loading)], ["mods/t4-x/icons/loader-circle.svg", false, "status", ["Loading files…"]]);
 }
 
 console.log("ok: a failed page's bar lights and retries; loading stands still.");
