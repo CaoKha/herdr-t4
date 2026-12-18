@@ -98,6 +98,19 @@ for f in $(find shared mods extras/mods -name 'check*.cjs'); do
   out=$(cd "$app" && node -r "$src/scripts/render-guard.cjs" "$src/$f" 2>&1) || { echo "FAIL $f"; echo "$out" | tail -20; fail=1; }
 done
 
+# The chat's host: its type check and its tests against fake agents (chat/tests/host).
+if [ -d chat/node_modules ]; then
+  out=$(cd chat && npm run -s typecheck 2>&1) || { echo "FAIL chat typecheck"; echo "$out" | tail -20; fail=1; }
+  out=$(cd chat && npm test 2>&1) || {
+    echo "FAIL chat tests"
+    failed=$(echo "$out" | sed -n '/^✖ failing tests:/,$p')
+    echo "${failed:-$(echo "$out" | tail -20)}" | head -40
+    fail=1
+  }
+else
+  echo "FAIL chat/node_modules is missing: run (cd chat && npm ci)"; fail=1
+fi
+
 scripts/check-update.sh || fail=1
 scripts/check-demo.sh || fail=1
 
