@@ -133,7 +133,7 @@ chat_skip() {
   if [ -f "$app/mods/new-chat/main.js" ]; then chat_note="chat: kept at its installed version, $1"; else chat_note="chat: not installed, $1"; fi
 }
 if [ -f "$app/mods/chat/.herdr-chat" ] || [ -f "$app/mods/new-chat/.herdr-chat" ]; then
-  chat_note="chat: herdr-chat's own install has it, left as it is"
+  chat_note="chat: herdr-chat's own install has it, left as it is; for this layout's, run its install.sh --uninstall, then update.sh again"
 # The node itself, not a version manager's shim: a shim picks its version by the folder a chat starts in.
 elif ! node=$(command -v node) || ! node=$("$node" -e 'const [a, b] = process.versions.node.split(".").map(Number); if (a < 24 || (a === 24 && b < 2)) process.exit(1); process.stdout.write(process.execPath)' 2>/dev/null); then
   chat_skip "it needs Node 24.2 or newer on PATH"
