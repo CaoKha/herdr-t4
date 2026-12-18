@@ -11,6 +11,7 @@
 - **Code and pictures** in pull requests and issues: fenced code coloured for its language, `diff` blocks coloured as GitHub does, a review thread's code coloured for its file's language with its added and removed lines marked, pictures shown in place, and Markdown tables of screenshots laid out as tables.
 - **Send to agent** in Review: pick diff lines (click a line number, shift-click another), add a note and press Send to agent (`cmd-enter`). The tab's agent gets the file, the lines and your note pasted into its input, never sent.
 - **Review on other machines**: the panel's Review, Pull requests' Review and the Review bar work on a space reached over ssh, through the `jin.review` installed there.
+- **Chat**: with [herdr-chat](https://github.com/ChmaraX/herdr-chat) installed, right-click an agent between turns → **Continue as chat** to use Claude Code, Codex, Pi, Antigravity or omp in a chat on the same conversation, and `/tui` in it to go back. See [Chat](docs/user/guide.md).
 - **New tab menu**: the tab bar's `+` opens a terminal or any agent installed where the space is (Claude Code, Codex, Pi…). `cmd-t` is still a terminal at once.
 - **Usage limits**: the gauge in the sidebar's footer shows what's left of Claude Code's, Codex's and Pi's plan limits — Pi's being OpenCode Go's session, weekly and monthly ones — and when each resets, as T3 Code does.
 - **Text size** in the layout's settings: panels, lists, menus, tabs and code views at 12 to 18 px. Terminals keep their own size.

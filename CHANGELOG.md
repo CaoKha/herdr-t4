@@ -2,6 +2,7 @@
 
 ## 2026-12-18
 
+- With [herdr-chat](https://github.com/ChmaraX/herdr-chat) installed, right-click a Claude Code, Codex, Pi, Antigravity or omp agent between turns → **Continue as chat** to carry on its conversation in a chat in the same pane; `/tui` in the chat goes back. A chat is one agent and one pane in Agents, Go to, the tab bar and its header, a click on its row goes to the chat, and closing it asks first. An update now keeps herdr-chat's launcher key and Continue as chat working.
 - The layout is now `herdr-t4`, not `herdr-t3`: its layout files are `layouts/herdr-t4.json` and `layouts/herdr-t4.svg`, its mods are `mods/t4-*`, its key section is `layout:herdr-t4`, and its shared keys and mod names use `t4` (also `extras/mods/t4-theme-export`). Update installs the `herdr-t4` names beside the old ones; delete the old `layouts/herdr-t3.*`, `mods/t3-*` folders and `layout:herdr-t3` keys by hand. Pins, actions, layout settings, remembered projects and the old theme-export block start from their defaults, since their keys changed (ADR 0008); copy the theme and focus ring color into the new layout if you want them kept.
 
 ## 2026-12-17

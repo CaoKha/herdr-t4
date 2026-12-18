@@ -27,6 +27,10 @@ An agent that is not a sub-agent.
 A terminal program that doesn't report a state, such as lazygit or vite.
 _Avoid_: tool, app
 
+**Chat** (from herdr-chat, installed apart):
+An agent drawn as a conversation in a `chat` mod pane, its host terminal in a hidden pane of the same tab.
+_Avoid_: chat mode, chat view
+
 **Machine**:
 A computer managed by `hc machine`: this one, or a remote one reached over ssh.
 _Avoid_: host, server
