@@ -119,21 +119,26 @@ prepare_replacement() {
 
 # Keep the theme, valid stack selections, focus ring color and blocks for installed extras.
 # The Review bar keeps its props and goes right before tabs-end. Its companion page goes in panel-body.
+# herdr-chat's installer floats a new-chat block that takes its commands (Continue as chat, its launcher key).
 review_extra=false
 theme_export=false
+chat_extra=false
 if [ -d "$app/mods/pulls-review" ]; then review_extra=true; fi
 if [ -d "$app/mods/t4-theme-export" ]; then theme_export=true; fi
+if [ -d "$app/mods/new-chat" ]; then chat_extra=true; fi
 require_object "$src/layouts/herdr-t4.json" "$src/layouts/herdr-t4.json"
-jq -e --slurpfile old "$layout_input" --argjson review_extra "$review_extra" --argjson theme_export "$theme_export" '
+jq -e --slurpfile old "$layout_input" --argjson review_extra "$review_extra" --argjson theme_export "$theme_export" --argjson chat_extra "$chat_extra" '
     $old[0] as $old
   | [$old | .. | objects | .focus? | objects | .color][0] as $c
   | ([$old | .. | objects | select((.id | strings) and .active) | {(.id): .active}] | add // {}) as $active
   | ([$old | .. | objects | select(.content?.mod? == "pulls-review")][0]) as $review
   | ([$old | .. | objects | select(.content?.mod? == "t4-theme-export")][0]) as $export
+  | [$old.floating[]? | select(.content?.mod? == "new-chat")] as $chat
   | (if $old.theme then .theme = $old.theme else . end)
   | (.. | objects | .focus? | objects | .color) |= ($c // .)
   | (if $review_extra and $review then (.. | objects | select(.id? == "tabs-row") | .children) |= ((map(.id) | index("tabs-end")) as $i | .[0:$i] + [$review] + .[$i:]) else . end)
   | (if $theme_export and $export then (.. | objects | select(.id? == "work") | .children) |= (. + [$export]) else . end)
+  | (if $chat_extra and ($chat | length) > 0 then .floating = ((.floating // []) + $chat) else . end)
   | (if $review_extra then (.. | objects | select(.id? == "panel-body") | .children) |= (. + [{ id: "review", type: "block", content: { mod: "review" } }]) else . end)
   | (.. | objects | select((.id | strings) and .type == "stack")) |= (
       $active[.id] as $choice | if $choice and any(.children[]?; .id == $choice) then .active = $choice else . end

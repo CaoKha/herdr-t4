@@ -137,6 +137,22 @@ unique='[.. | objects | .id? | strings] | length == (unique | length)'
 is "$pages" "$layout" files,panel-empty,pulls,issues,review
 is "$unique" "$layout" true
 
+# herdr-chat's commands block stays while new-chat is installed, once however often the update runs, and goes with it.
+chat="$tmp/chat-home"
+cp -R "$app/." "$chat"
+commands='{"id":"new-chat-commands","edge":"bottom","align":"start","content":{"mod":"new-chat","props":{"role":"commands"}}}'
+jq --argjson c "$commands" '.floating += [$c]' "$chat/layouts/herdr-t4.json" > "$tmp/chat-layout.json"
+cp "$tmp/chat-layout.json" "$chat/layouts/herdr-t4.json"
+mkdir -p "$chat/mods/new-chat"
+touch "$chat/mods/new-chat/main.js"
+HERDR_APP_HOME="$chat" "$src/scripts/update.sh" >/dev/null
+HERDR_APP_HOME="$chat" "$src/scripts/update.sh" >/dev/null
+is '[.floating[].id] | join(",")' "$chat/layouts/herdr-t4.json" tabs-keys,new-chat-commands
+is '.floating[1]' "$chat/layouts/herdr-t4.json" "$(printf '%s\n' "$commands" | jq -cS .)"
+rm -rf "$chat/mods/new-chat"
+HERDR_APP_HOME="$chat" "$src/scripts/update.sh" >/dev/null
+is '[.floating[].id] | join(",")' "$chat/layouts/herdr-t4.json" tabs-keys
+
 # rsync --delete would remove the installed entry, so the copied source must have one too.
 bad_src="$tmp/bad-source"
 bad_src_home="$tmp/bad-source-home"
