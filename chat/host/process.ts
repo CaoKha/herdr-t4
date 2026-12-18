@@ -2,14 +2,15 @@
 // and Linux; Win32_Process through PowerShell, taskkill and resolved commands on Windows (winproc.ts).
 // One backend, chosen once by platform.ts IS_WIN: callers never ask which OS it is.
 import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import type { ChildProcess, ExecFileOptions, ExecFileSyncOptions, SpawnOptions } from "node:child_process";
 import { IS_WIN } from "./platform.ts";
 import { splitCommandLine, winKillTree, winProcesses, winProcessesAsync, winResolveCommand, type WinProc } from "./winproc.ts";
 
 /**
- * A process from the table (processTable). program: the program's path (`ps` comm; Windows: its executable);
- * script: the first argument after it, for an interpreter's script. `ps` has no argv, only one line of it, so a
- * script path with a space is cut there. Windows has no process groups: pgid and tpgid are 0.
+ * A process from the table (processTable). program: the program's path (Linux: argv[0]; macOS: `ps` comm; Windows: its
+ * executable); script: the first argument after it, for an interpreter's script. macOS's `ps` has no argv, only one
+ * line of it, so a script path with a space is cut there. Windows has no process groups: pgid and tpgid are 0.
  */
 export type Proc = { pid: number; ppid: number; pgid: number; tpgid: number; program: string; script: string };
 /** A process's command line, as arguments (`ps` splits at spaces; Windows as its C runtime does). */
@@ -35,6 +36,21 @@ type Backend = {
   /** An argv that runs `command args` with `env` set (the hand-off's TUI): `env K=V …` where there's an env program. */
   withEnv(env: Record<string, string>, command: string, args: string[]): string[];
 };
+
+/**
+ * A process's argv from Linux's /proc, whole (`ps` cuts it at spaces, and its comm there is a thread's name, as Node's
+ * `node-MainThread`, not the program), else null: macOS, a process gone, or one with no argv (a kernel thread).
+ */
+function procArgv(pid: number): string[] | null {
+  let raw: string;
+  try {
+    raw = readFileSync(`/proc/${pid}/cmdline`, "utf8");
+  } catch {
+    return null;
+  }
+  const argv = raw.replace(/\0+$/, "").split("\0");
+  return argv[0] ? argv : null;
+}
 
 const posix: Backend = {
   resolve: (command, args) => ({ command, args }),
@@ -81,11 +97,16 @@ const posix: Backend = {
     for (const l of comms.split("\n")) {
       const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+) (.*)$/.exec(l);
       if (!m) continue;
-      const pid = Number(m[1]), program = m[5]!.trim();
+      const pid = Number(m[1]), comm = m[5]!.trim();
+      const argv = procArgv(pid);
+      if (argv) {
+        out.push({ pid, ppid: Number(m[2]), pgid: Number(m[3]), tpgid: Number(m[4]), program: argv[0]!, script: argv[1] ?? "" });
+        continue;
+      }
       // A program that set its title (`process.title = "pi"`) has it as both comm and args.
       const line = args.get(pid) ?? "";
-      const rest = line.startsWith(program) ? line.slice(program.length) : line.replace(/^\S+/, "");
-      out.push({ pid, ppid: Number(m[2]), pgid: Number(m[3]), tpgid: Number(m[4]), program, script: rest.trim().split(/\s+/)[0] ?? "" });
+      const rest = line.startsWith(comm) ? line.slice(comm.length) : line.replace(/^\S+/, "");
+      out.push({ pid, ppid: Number(m[2]), pgid: Number(m[3]), tpgid: Number(m[4]), program: comm, script: rest.trim().split(/\s+/)[0] ?? "" });
     }
     return out;
   },

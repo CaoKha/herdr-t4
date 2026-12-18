@@ -37,9 +37,6 @@ const idle = join(d, "pi.cjs");
 writeFileSync(idle, `${record} setInterval(() => {}, 1000);\n`);
 // Windows: no process groups or job control to test, and symlinks need admin rights (tests skipped below).
 const POSIX_ONLY = process.platform === "win32" && "POSIX only: process groups, job control and symlinked programs";
-// Upstream ran these on macOS only. On Linux, host/process.ts's walk fails several of their cases (a program run by a
-// path with a space, two Pis under one command, a job-control helper counted as busy): they run as todo there.
-const LINUX_TODO = process.platform === "linux" && "fails on Linux: host/process.ts's process walk";
 mkdirSync(join(d, "My Tools"));
 if (!POSIX_ONLY) {
   symlinkSync(HOST_NODE, join(d, "My Tools", "pi"));
@@ -95,7 +92,7 @@ const gone = async (pid: number) => {
 };
 const comm = (pid: number) => spawnSync("ps", ["-o", "comm=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim();
 
-test("tui-session --terminal: the agent its terminal's command started, in the terminal's foreground group only", { skip: POSIX_ONLY, todo: LINUX_TODO }, async (t) => {
+test("tui-session --terminal: the agent its terminal's command started, in the terminal's foreground group only", { skip: POSIX_ONLY }, async (t) => {
   t.after(cleanup);
 
   // viewer: a Pi with its title, two levels down (sh → sh → pi), and a viewer naming a pi.cjs beside it.
@@ -120,7 +117,8 @@ test("tui-session --terminal: the agent its terminal's command started, in the t
   assert.match(ask("two", fg.sh, s).error ?? "", /2 Pi processes under the terminal's command \(pids \d+, \d+\): not sure which is the TUI, so none is stopped/);
 
   // job: a Pi in a job of its own (job control: a background or stopped job) isn't the TUI on screen.
-  s = `set -m; ${node} ${q(titled)} & wait`;
+  // bash: dash, Linux's sh, turns job control off without a tty, as these terminals have none.
+  s = `exec /bin/bash -c "set -m; ${node} ${q(titled)} & wait"`;
   fg = await terminal(s, 1);
   assert.match(ask("job", fg.sh, s).error ?? "", /no Pi process in the terminal \(its foreground is \/bin\/sh, and none runs under it\)/);
 
@@ -141,7 +139,7 @@ test("tui-session --terminal: the agent its terminal's command started, in the t
   assert.match(r.error ?? "", /no Pi process in the terminal \(its foreground, 999999, is gone\)/);
 });
 
-test("tui-busy: once the agent is gone, what its terminal's command went on to run, not the shell's helpers or the agent's leftovers", { skip: POSIX_ONLY, todo: LINUX_TODO }, async (t) => {
+test("tui-busy: once the agent is gone, what its terminal's command went on to run, not the shell's helpers or the agent's leftovers", { skip: POSIX_ONLY }, async (t) => {
   t.after(cleanup);
   const stop = async (name: string, script: string, count = 1) => {
     const fg = await terminal(script, count);
@@ -166,7 +164,7 @@ test("tui-busy: once the agent is gone, what its terminal's command went on to r
 
   // idle: the shell, after `exec`, at its prompt with a helper in a job of its own (as `zsh -i` starts its rc's
   // `… &`); and a Pi that left a child behind (reparented, no longer the shell's).
-  s = `${node} ${q(leaver)}; exec /bin/sh -c 'set -m; /bin/sleep 600 & echo "$! helper" >> "$TUC_PIDS"; echo > "$TUC_PIDS.helper"; wait'`;
+  s = `${node} ${q(leaver)}; exec /bin/bash -c 'set -m; /bin/sleep 600 & echo "$! helper" >> "$TUC_PIDS"; echo > "$TUC_PIDS.helper"; wait'`;
   fg = await stop("idle", s, 2);
   for (let i = 0; i < 100 && !existsSync(`${fg.pids}.helper`); i++) await new Promise((r) => setTimeout(r, 50));
   assert.ok(existsSync(`${fg.pids}.helper`), "the shell started its helper");
