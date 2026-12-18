@@ -34,6 +34,7 @@ let target = {}, calls = [], closed = [], state = {}, opened = 0, zoom = 1, view
 let terms = [{ address: "t1", labels: {} }], agentList = [], keyList = [], machineList = [{ name: null, layout: "ready" }];
 let spaceList = [{ id: "s1", active: true, folder: "/work/p1", tabs: [{ id: "b1" }] }];
 let paneList = [{ pane: "p1", tab: "b1", terminal: "t1", cwd: "/work/s1" }];
+let layoutDoc = {};
 let focusState = {}, keyReads = 0;
 let now = Date.now();
 // tip.js's keyLabel, as on a Mac: what every key hint in the layout is written with.
@@ -51,7 +52,7 @@ const context = vm.createContext({
   View: class {}, div: el, svg: (path) => { const n = el(); n.style.path = path; return n; }, image: (path) => { const n = el(); n.style.path = path; return n; }, v_flex: el, h_flex: el,
   run: (name, args) => calls.push(args === undefined ? [name] : [name, args]), props: () => target, closeOverlay: (id) => { closed.push(id); }, openOverlay: (spec) => { calls.push(["overlay", spec]); return `o${++opened}`; },
   window: { viewport_size: () => view, mouse_position: () => mouse },
-  theme: () => theme, keys: () => { keyReads++; return keyList; }, settings: () => ({ zoom }), zoom: () => zoom, monoFont: () => "JetBrains Mono", terminals: () => [...terms], agents: () => [...agentList], spaces: () => spaceList, panes: () => paneList, machines: () => machineList, focused: () => focusState, exec: async () => ({ code: 1 }),
+  theme: () => theme, keys: () => { keyReads++; return keyList; }, settings: () => ({ zoom }), zoom: () => zoom, monoFont: () => "JetBrains Mono", terminals: () => [...terms], agents: () => [...agentList], spaces: () => spaceList, panes: () => paneList, machines: () => machineList, layout: () => layoutDoc, focused: () => focusState, exec: async () => ({ code: 1 }),
   shared: (k) => state[k], setShared: (k, v) => { state[k] = v; }, hc: async () => ({ code: 0 }), notify() {},
   knownAgents: async () => [{ name: "Claude Code", run: ["claude"], installed: true, icon: "agents/claude.svg" }, { name: "Codex", run: ["codex"], installed: false }],
   keyLabel: (k) => tipScope.keyLabel(k),
@@ -178,6 +179,33 @@ assert.deepEqual(choose({ tab: "space", target: { id: "s1" } }, "Close"), [["spa
   assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue on this computer"), [["t4-tabs.continue:t1:"]], "back from there");
   spaceList.pop();
   machineList = [{ name: null, layout: "ready" }];
+  // Continue as chat: once herdr-chat's commands block floats in the layout, for an agent it takes, between turns, here.
+  layoutDoc = { floating: [{ id: "new-chat-commands", content: { mod: "new-chat", props: { role: "commands" } } }] };
+  for (const app of ["claude-code", "codex", "pi", "antigravity", "omp"]) {
+    agent({ app, space: "s1" });
+    assert.equal(labels()[0], "Continue as chat", app);
+  }
+  assert.deepEqual(groups()[0], 0, "a destination");
+  assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue as chat"), [["new-chat.continue:t1"]]);
+  assert.equal(items({ tab: "pane", target: { pane: "p1", terminal: "t1" } }, null)[0][0], "Continue as chat", "its pane's menu too");
+  machineList = [{ name: null, layout: "ready" }, { name: "vps", layout: "ready" }];
+  agent({ app: "claude-code", space: "s1" });
+  assert.deepEqual(labels().slice(0, 2), ["Continue on vps", "Continue as chat"]);
+  machineList = [{ name: null, layout: "ready" }];
+  spaceList.push({ id: "s2", machine: "vps", tabs: [] });
+  for (const more of [{ status: "working" }, { status: "blocked" }, { app: "devin" }, { space: "s2" }]) {
+    agent({ app: "pi", space: "s1", ...more });
+    assert.ok(!labels().includes("Continue as chat"), `not ${JSON.stringify(more)}`);
+  }
+  spaceList.pop();
+  agent({ app: "pi", space: "s1" });
+  terms[0].parent = "t0";
+  assert.ok(!labels().includes("Continue as chat"), "not one with a parent, ended or not");
+  agent({ app: "pi", space: "s1" }, { "herdr-chat.chat": "c-1" });
+  assert.ok(!labels().includes("Continue as chat"), "not a chat already");
+  layoutDoc = {};
+  agent({ app: "pi", space: "s1" });
+  assert.ok(!labels().includes("Continue as chat"), "not without herdr-chat");
   // A herdr-chat chat: its chat pane is the agent's pane, its host's hidden one beside it.
   agent({ pane: "ph" }, { "herdr-chat.chat": "c-1" });
   paneList.push({ pane: "pc", tab: "b1", terminal: null, mod: "chat" }, { pane: "ph", tab: "b1", terminal: "t1" });
