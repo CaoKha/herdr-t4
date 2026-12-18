@@ -16,6 +16,7 @@ import { prunePins, setPinned, endedIn } from "./pins.js";
 import { ui, zoom } from "./layout-settings.js";
 import { FADE } from "./tip.js";
 import { detailsGone } from "./details.js";
+import { withChatFocus } from "./chat.js";
 const SORTS = [
   { id: "priority", label: "Priority", icon: "clock" },
   { id: "grouped", label: "Grouped by space", icon: "layers" },
@@ -176,7 +177,7 @@ export default class Agents extends View {
 
   // What every look owes, drawn or not: each agent's history, the done being read, and ended agents' pins and folds dropped.
   observe() {
-    const every = agents(), all = terminals(), sp = spaces(), now = Date.now();
+    const all = terminals(), every = withChatFocus(agents(), panes(), all, focused()?.pane), sp = spaces(), now = Date.now();
     const pins = this.prune(all);
     this.track(every, sp, now);
     this.hold(every);

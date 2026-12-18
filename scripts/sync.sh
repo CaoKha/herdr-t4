@@ -25,6 +25,7 @@ share motion mods/t4-agents mods/t4-spaces mods/t4-actions mods/t4-pulls mods/t4
 share focus extras/mods/review mods/t4-agents mods/t4-tabs mods/t4-pane mods/t4-chrome mods/t4-spaces mods/t4-actions mods/t4-home mods/t4-new-menu mods/t4-picker mods/t4-files extras/mods/pulls-review extras/mods/asciicn-wallpaper mods/t4-pulls mods/t4-issues
 share list mods/t4-chrome mods/t4-tabs mods/t4-agents mods/t4-pane mods/t4-actions mods/t4-menu mods/t4-new-menu mods/t4-picker mods/t4-files extras/mods/pulls-review extras/mods/review extras/mods/asciicn-wallpaper mods/t4-issues mods/t4-pulls
 share zoom mods/t4-agents mods/t4-tabs mods/t4-picker
+share chat mods/t4-agents mods/t4-tabs mods/t4-picker
 share space-arrival mods/t4-agents mods/t4-tabs mods/t4-picker mods/t4-menu mods/t4-spaces mods/t4-new-menu mods/t4-actions
 share sidebar mods/t4-chrome mods/t4-tabs mods/t4-spaces mods/t4-agents
 share layout-settings mods/t4-actions mods/t4-agents mods/t4-chrome mods/t4-files mods/t4-home mods/t4-issues mods/t4-menu mods/t4-new-menu mods/t4-pane mods/t4-picker mods/t4-pulls mods/t4-spaces mods/t4-tabs extras/mods/pulls-review extras/mods/review extras/mods/asciicn-wallpaper
