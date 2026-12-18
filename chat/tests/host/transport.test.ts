@@ -108,9 +108,10 @@ test("same records: the WebSocket client gets what the JSONL client gets, and it
     assert.equal(res.data.disposition, "started");
     await tcp.waitFor((x) => idle(x) && x.items.some((i) => i.kind === "tool"), 15_000, "the turn ends");
     const wsTurnOf = () => withoutPings(ws!.records.slice(wsFrom)).filter((r) => r.t !== "res");
-    const tcpTurn = withoutPings(tcp.records.slice(tcpFrom));
-    await ws.until(() => wsTurnOf().length >= tcpTurn.length, 5000, "the WebSocket client catches up");
-    const wsTurn = wsTurnOf();
+    const tcpTurnOf = () => withoutPings(tcp.records.slice(tcpFrom));
+    // A record after idle (the turn's usage) can reach either client first: compare once both have it.
+    await ws.until(() => wsTurnOf().length === tcpTurnOf().length, 5000, "the WebSocket client catches up");
+    const wsTurn = wsTurnOf(), tcpTurn = tcpTurnOf();
     const kinds = wsTurn.flatMap((r) => (r.upsert ?? []).map((i: Rec) => i.kind));
     assert.ok(kinds.includes("tool") && kinds.at(-1) === "assistant", `the turn's items came over the WebSocket: ${kinds}`);
     assert.deepEqual(wsTurn.map(withoutSeq), tcpTurn.map(withoutSeq));
