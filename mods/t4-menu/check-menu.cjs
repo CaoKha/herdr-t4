@@ -56,7 +56,7 @@ const context = vm.createContext({
   knownAgents: async () => [{ name: "Claude Code", run: ["claude"], installed: true, icon: "agents/claude.svg" }, { name: "Codex", run: ["codex"], installed: false }],
   keyLabel: (k) => tipScope.keyLabel(k),
 });
-const src = ["store.js", "color.js", "pins.js", "space-arrival.js", "name.js", "program.js", "known-agents.js", "list.js", "menu-row.js", "git.js", "project.js", "main.js"].map((f) => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n")
+const src = ["store.js", "color.js", "pins.js", "space-arrival.js", "name.js", "program.js", "known-agents.js", "list.js", "menu-row.js", "git.js", "project.js", "chat.js", "main.js"].map((f) => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n")
   .replace(/^import .*;\r?\n/gm, "").replace("export default class", "globalThis.Menu = class").replace(/^export /gm, "");
 vm.runInContext(src, context);
 // Timers run when the test says time has passed.
@@ -178,6 +178,14 @@ assert.deepEqual(choose({ tab: "space", target: { id: "s1" } }, "Close"), [["spa
   assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue on this computer"), [["t4-tabs.continue:t1:"]], "back from there");
   spaceList.pop();
   machineList = [{ name: null, layout: "ready" }];
+  // A herdr-chat chat: its chat pane is the agent's pane, its host's hidden one beside it.
+  agent({ pane: "ph" }, { "herdr-chat.chat": "c-1" });
+  paneList.push({ pane: "pc", tab: "b1", terminal: null, mod: "chat" }, { pane: "ph", tab: "b1", terminal: "t1" });
+  paneList.splice(0, 1);
+  assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Close pane"), [["t4-tabs.close-pane:pc"]], "its chat pane, not the hidden one");
+  assert.deepEqual(JSON.parse(JSON.stringify(items({ tab: "pane", target: { pane: "pc", terminal: "t1" } }, null).map((it) => it[0]))),
+    ["Split right", "Split down", "Zoom pane", "Copy address", "Close pane"], "a chat's header: no right-clicks to send");
+  paneList = [{ pane: "p1", tab: "b1", terminal: "t1", cwd: "/work/s1" }];
   agent();
   // A sub-agent kept in the tab beside its parent: no pin or rename of its own, and it can go back.
   agentList = [{ address: "t1", pane: "p1", tab: "b1", status: "working" }, { address: "t2", pane: "p2", tab: "b1", status: "done", focused: true }];

@@ -7,13 +7,13 @@ const vm = require("node:vm");
 let paneList = [], termList = [], ran = [];
 const src = ["chat.js", "zoom.js"].map((f) => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n")
   .replace(/^import .*;\r?\n/gm, "").replace(/^export (function|const) /gm, "$1 ")
-  + "\nglobalThis.chat = { chatPaneOf, withChatFocus, focusAgent };";
+  + "\nglobalThis.chat = { chatPaneOf, withChatFocus, focusAgent, shownPanes };";
 const context = vm.createContext({
   panes: () => paneList, terminals: () => termList, spaces: () => [], prepareSpace() {},
   run: (name, args) => ran.push([name, args]),
 });
 vm.runInContext(src, context);
-const { chatPaneOf, withChatFocus, focusAgent } = context.chat;
+const { chatPaneOf, withChatFocus, focusAgent, shownPanes } = context.chat;
 
 const host = { address: "t2", labels: { "herdr-chat.chat": "c-1" } };
 termList = [{ address: "t1", labels: {} }, host];
@@ -43,3 +43,11 @@ assert.deepEqual(JSON.parse(JSON.stringify(ran)), [["pane.focus", { pane: "p3" }
 ran = [];
 focusAgent("t1");
 assert.deepEqual(JSON.parse(JSON.stringify(ran)), [["agent.focus", { terminal: "t1" }]]);
+
+// As the person sees them: no hidden host pane, and the chat pane stands for its agent with its own id, focus and zoom.
+const seen = shownPanes([tab()[0], { pane: "p2", terminal: "t2", tab: "b", focused: false, zoomed: false, status: "done", title: "pi" }, { pane: "p3", terminal: null, mod: "chat", tab: "b", focused: true, zoomed: true, title: "Chat" }], termList);
+assert.deepEqual(JSON.parse(JSON.stringify(seen.map((p) => [p.pane, p.terminal, p.mod ?? null, p.status ?? null, p.focused, p.zoomed ?? null]))),
+  [["p1", "t1", null, null, false, null], ["p3", "t2", null, "done", true, true]]);
+// Two chats in a tab: the hosts still go, and each chat stays a mod pane.
+const two = shownPanes([...tab(), { pane: "p4", terminal: null, mod: "chat", tab: "b" }], termList);
+assert.deepEqual(two.map((p) => [p.pane, p.mod ?? null]), [["p1", null], ["p3", "chat"], ["p4", "chat"]]);

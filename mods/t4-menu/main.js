@@ -15,6 +15,7 @@ import { keyLabel } from "./tip.js";
 import { ui } from "./layout-settings.js";
 import { git } from "./git.js";
 import { placeOf } from "./project.js";
+import { shownPanes } from "./chat.js";
 
 // A space's checkout: "main" (a repo's own), "linked" (a worktree), or null.
 async function checkout(folder, on) {
@@ -42,7 +43,8 @@ function paneAncestors(byAddress, byAgent) {
   };
 }
 
-const terminalPane = (address) => panes().find((p) => p.terminal === address);
+// A chat's agent: its chat pane, not its host's hidden one.
+const terminalPane = (address) => shownPanes(panes(), terminals()).find((p) => p.terminal === address);
 
 // New tab goes through t4-tabs, which opens it where the space is now.
 // The key acts on the space in view alone, so it shows only there.
@@ -106,7 +108,7 @@ function items(p, git, agents = null) {
       const toProgram = term?.labels?.["herdr.right-click"] === "program";
       // A terminal shown outside a tab (a layout terminal block, a window) has
       // no pane to split, zoom or close: its pane is the block's id.
-      const tabbed = panes().find((pane) => pane.pane === tg.pane && (!tg.terminal || pane.terminal === tg.terminal));
+      const tabbed = shownPanes(panes(), all).find((pane) => pane.pane === tg.pane && (!tg.terminal || pane.terminal === tg.terminal));
       return grouped(
         tabbed
           ? [
@@ -118,7 +120,7 @@ function items(p, git, agents = null) {
           : [],
         [
           ...(term ? [["Copy address", "copy", { text: term.address }]] : []),
-          ...(term
+          ...(term && !tabbed?.chat
             ? [
                 toProgram
                   ? ["Use Herdr right-click menu", "terminal.right_click", { terminal: term.address, to: "menu" }]

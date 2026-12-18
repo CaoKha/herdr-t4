@@ -820,6 +820,32 @@ async function check() {
     assert.deepEqual([f.calls, f.overlays.length], [[], 0], "with nothing focused, nothing to close");
   }
 
+  {
+    // A herdr-chat chat is its chat pane, the host's hidden pane beside it: closing it stops a running agent, so it asks first,
+    // alone in its space too, where Herdr, counting the hidden pane, wouldn't.
+    const f = fixture();
+    f.spaces().splice(0, Infinity, { id: "s", active: true, tabs: [{ id: "o", name: "Other", named: true, active: true }, { id: "a", name: "Chat", named: true }] });
+    f.terminals().splice(0, Infinity, { address: "t9", state: "live", labels: { "herdr-chat.chat": "c-1" } });
+    f.panes().splice(0, Infinity, { pane: "pc", tab: "a", mod: "chat", focused: true }, { pane: "ph", tab: "a", terminal: "t9" });
+    Object.assign(f.shown, { tab: "o", pane: undefined });
+    const view = f.navigation();
+    view.advance();
+    f.spaces()[0].tabs.forEach(c => { c.active = c.id === "a"; });
+    Object.assign(f.shown, { tab: "a", pane: "pc" });
+    view.advance();
+    f.answerHc(() => ({ code: 0, stdout: JSON.stringify({ pid: 1, foreground: { pid: 1, name: "node" } }) }));
+    f.calls.length = 0;
+    await view.handle("close-pane:pc", f.cx);
+    assert.deepEqual(plain(f.overlays.pop().props.command), { name: "t4-tabs.close-pane-now:pc" }, "a running chat asks");
+    assert.deepEqual(f.calls, []);
+    // Its tab's only pane: the tab it came from shows first, so Herdr's neighbour never does.
+    await view.handle("close-pane-now:pc", f.cx);
+    assert.deepEqual(f.calls, [["tab.select", { id: "o" }], ["pane.close", { pane: "pc" }]]);
+    f.spaces()[0].tabs.splice(0, 1);
+    await view.handle("close-pane:pc", f.cx);
+    assert.ok(f.overlays.pop(), "the space's last pane asks too");
+  }
+
   // Another window on the core finds Home by its own name, and nothing that only looks like it.
   {
     const f = fixture(), list = f.spaces(), tabs = f.navigation();

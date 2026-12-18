@@ -2,6 +2,7 @@ import { checking, exec, spaces, panes, agents, terminals, machines, run, openOv
 import { namer, programOf, isSubAgent } from "./name.js";
 import { subAgents, terminalByAddress } from "./tree.js";
 import { focusAgent, focusPane } from "./zoom.js";
+import { shownPanes } from "./chat.js";
 import { agentStep } from "./agent-step.js";
 import { newTab, placeOf } from "./project.js";
 import { lookAgents } from "./known-agents.js";
@@ -271,7 +272,7 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     const space = spaces().find(s => s.tabs.some(c => c.id === id));
     // A key pressed out of habit doesn't take Home and what's there with it.
     if (!space || space.id === homeId()) return null;
-    const tab = space.tabs.find(c => c.id === id), mine = panes().filter(p => p.tab === id);
+    const tab = space.tabs.find(c => c.id === id), mine = onScreen().filter(p => p.tab === id);
     const live = mine.filter(p => p.terminal), terminals = new Set(live.map(p => p.terminal));
     return { space: space.id, tab, mine, live, terminals, closesSpace: space.tabs.length === 1 };
   }
@@ -311,8 +312,10 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     else if (!askTabClose(now, idle, cx)) run("tab.close", { id });
   }
 
+  const onScreen = () => shownPanes(panes(), terminals());
+
   async function closePaneNow(pane) {
-    const ps = panes(), tab = ps.find(p => p.pane === pane)?.tab;
+    const ps = onScreen(), tab = ps.find(p => p.pane === pane)?.tab;
     if (ps.filter(p => p.tab === tab).length === 1) await leave(tab);
     run("pane.close", { pane });
   }
@@ -366,14 +369,14 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
   }
 
   async function closePane(pane, cx) {
-    const ps = panes(), p = ps.find(p => p.pane === pane);
+    const ps = onScreen(), p = ps.find(p => p.pane === pane);
     if (!p) return;
     const space = spaces().find(s => s.tabs.some(c => c.id === p.tab)), tabs = space?.tabs.map(c => c.id) ?? [];
     const last = ps.filter(q => tabs.includes(q.tab)).length === 1, inHome = space?.id === homeId();
     // Home's last pane stays: a key doesn't empty Home.
     if (inHome && last) return;
-    // A space's last pane closes the space, and Herdr asks that itself.
-    if (!p.terminal || last || await atPrompt(p.terminal)) return closePaneNow(pane);
+    // A space's last pane closes the space, and Herdr asks that itself; not a chat's, as Herdr counts its host's hidden pane.
+    if (!p.terminal || (last && !p.chat) || await atPrompt(p.terminal)) return closePaneNow(pane);
     ask([namer()(p)], "", `t4-tabs.close-pane-now:${pane}`, cx);
   }
 
@@ -381,7 +384,7 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
   // the bar keeps; where a close lands reads from it.
   // shortcut: it's gone after a restart, so Herdr's pick stands until a tab has been shown; upgrade if that matters.
   function advance() {
-    const all = spaces(), ps = panes(), every = agents();
+    const all = spaces(), terms = terminals(), ps = shownPanes(panes(), terms), every = agents();
     knowHome(all);
     // An agent started in Home (in its shell) makes that space an ordinary one, named for its folder, where it is: nothing
     // moves, so nothing flickers. Going Home next makes a new Home (docs/adr/0005).
@@ -414,7 +417,6 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     wasHome = isHome;
     // For the closes this mod doesn't make, which leave() can't go ahead of: the tab's menu, the program ending. Herdr has
     // already picked the neighbour, and it may have been shown.
-    const terms = terminals();
     const byAddress = terminalByAddress(terms);
     const byAgent = new Map(every.map(a => [a.address, a]));
     if (was && !alive(was.tab) && !isHome) {

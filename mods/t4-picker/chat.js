@@ -11,6 +11,19 @@ export function chatPaneOf(address, ps, all) {
   return chats.length === 1 ? chats[0] : null;
 }
 
+/** `ps` (panes()) as the person sees them: no chat host's hidden pane, and a chat pane stands for its host's agent (its name,
+ *  status and program) with its own pane id, focus and zoom, marked `chat`. */
+export function shownPanes(ps, all) {
+  const hosts = new Set(all.filter(isChatHost).map((t) => t.address));
+  return ps.filter((p) => !hosts.has(p.terminal)).map((p) => {
+    if (p.mod !== "chat") return p;
+    const host = ps.filter((q) => q.tab === p.tab && hosts.has(q.terminal)), chats = ps.filter((q) => q.tab === p.tab && q.mod === "chat");
+    if (host.length !== 1 || chats.length !== 1) return p;
+    const { mod: _, ...agent } = host[0];
+    return { ...agent, chat: true, pane: p.pane, focused: p.focused, zoomed: p.zoomed, movable: p.movable };
+  });
+}
+
 /** `list` (agents()) with a chat's agent focused while its chat pane is the window's `focusedPane`: Herdr focuses only the
  *  host's own, hidden, pane. */
 export const withChatFocus = (list, ps, all, focusedPane) =>

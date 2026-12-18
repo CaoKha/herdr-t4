@@ -60,7 +60,7 @@ function load(...files) {
   return mod;
 }
 const take = () => JSON.parse(JSON.stringify(calls.splice(0)));
-const parts = ["store.js", "name.js", "tree.js", "color.js", "status-mark.js", "tip.js", "focus.js", "list.js", "menu-row.js", "program.js", "menu.js", "main.js"].map((f) => path.join(__dirname, f));
+const parts = ["store.js", "chat.js", "name.js", "tree.js", "color.js", "status-mark.js", "tip.js", "focus.js", "list.js", "menu-row.js", "program.js", "menu.js", "main.js"].map((f) => path.join(__dirname, f));
 const header = load(...parts);
 // Pane headers never schedule timers on render.
 const repeats = (draw) => { const before = ticks.length; draw(); return ticks.length - before; };
