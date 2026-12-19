@@ -7,13 +7,22 @@ const vm = require("node:vm");
 let paneList = [], termList = [], ran = [];
 const src = ["chat.js", "zoom.js"].map((f) => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n")
   .replace(/^import .*;\r?\n/gm, "").replace(/^export (function|const) /gm, "$1 ")
-  + "\nglobalThis.chat = { chatPaneOf, withChatFocus, focusAgent, shownPanes };";
+  + "\nglobalThis.chat = { chatPaneOf, withChatFocus, focusAgent, shownPanes, chatFor };";
 const context = vm.createContext({
   panes: () => paneList, terminals: () => termList, spaces: () => [], prepareSpace() {},
   run: (name, args) => ran.push([name, args]),
 });
 vm.runInContext(src, context);
-const { chatPaneOf, withChatFocus, focusAgent, shownPanes } = context.chat;
+const { chatPaneOf, withChatFocus, focusAgent, shownPanes, chatFor } = context.chat;
+
+// New tab's agent rows open a chat by default: here, with the chat installed, for an agent it has; else its terminal UI.
+const withChat = { floating: [{ content: { mod: "new-chat", props: { role: "commands" } } }] }, here = { machine: null };
+assert.equal(chatFor({ key: "claude-code" }, here, withChat, "chat"), "claude");
+assert.equal(chatFor({ key: "devin" }, here, withChat, undefined), "devin", "the default is Chat");
+assert.equal(chatFor({ key: "claude-code" }, here, withChat, "terminal"), null, "the setting says Terminal");
+assert.equal(chatFor({ key: "claude-code" }, { machine: "vps" }, withChat, "chat"), null, "another machine's space");
+assert.equal(chatFor({ key: "claude-code" }, here, {}, "chat"), null, "no chat installed");
+assert.equal(chatFor({ key: "gemini" }, here, withChat, "chat"), null, "an agent the chat doesn't have");
 
 const host = { address: "t2", labels: { "herdr-chat.chat": "c-1" } };
 termList = [{ address: "t1", labels: {} }, host];

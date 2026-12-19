@@ -29,7 +29,7 @@
 import { View, div } from "gpui-kit";
 import { fps_monitor } from "gpui-fps";
 import { v_flex, h_flex, Popup } from "gpui-base";
-import { agents, appHome, closeOverlay, readTextFile, focused, hc, home, nextCommand, notify, openOverlay, panes, props, run, settings, setShared, shared, spaces, terminals, theme, updates, window as appWindow } from "herdr";
+import { agents, appHome, closeOverlay, readTextFile, focused, hc, home, layout, nextCommand, notify, openOverlay, panes, props, run, settings, setShared, shared, spaces, terminals, theme, updates, window as appWindow } from "herdr";
 import { modPanes, readDoc } from "./place.js";
 import { getDoc, hideHost, locate } from "./hostpane.js";
 import { SHORTCUTS, actionName, chordOf, errors as keyErrors, keyHint, loadShortcuts, shortcuts, withKey } from "./shortcuts.js";
@@ -53,6 +53,9 @@ import { CodeView, OutputView, owners } from "./codeview.js";
 import { Viewer, readSvgSize } from "./viewer.js";
 import { TermBar } from "./termbar.js";
 import { DEFAULT_PROVIDER, MOD, PROVIDERS, PROVIDER_NAMES, alpha, baseName, hexId, homeRel, icon, message, monoFont, plural, relTime, spansText, skillsOf, uiScale, spinner, tildePath, typedText } from "./util.js";
+
+// The layout's space panel has a Files page (panel-body's `files` slot).
+const hasFilesPanel = (node) => node?.id === "panel-body" ? (node.children ?? []).some((c) => c.id === "files") : (node?.children ?? []).some(hasFilesPanel);
 
 const COL_MAX = 800;
 const TIMELINE_MIN = 120; // px of chat a tall dialog card leaves on screen (its list scrolls instead)
@@ -1668,12 +1671,19 @@ export default class HerdrChat extends View {
     return /^(\/|[A-Za-z]:[\\/])/.test(path) ? path : `${this.cwd ?? this.store.state.cwd}/${path}`;
   }
 
-  // A file a tool touched, in an editor (files.js).
+  // A file a tool touched: in the layout's Files panel when it has one (t4-tabs), else in an editor (files.js).
   openFile(path, line, cx) {
     const me = this.myPane();
     // Absolute: /…, or C:\… on Windows. A network path (\\server\…) is refused in openFile.
     const abs = this.absPath(path);
     this.lastOpen = { path: abs, line, at: Date.now(), how: null };
+    // The chat's paths are this computer's; a space over ssh shows another's in Files.
+    const space = this.place?.space;
+    if (space && hasFilesPanel(layout()) && !spaces().find((s) => s.id === space)?.machine) {
+      run(`t4-tabs.open-file:${encodeURIComponent(space)}:${encodeURIComponent(abs)}`);
+      this.lastOpen.how = "files";
+      return;
+    }
     cx.spawn(async (cx) => {
       try {
         const r = await openFile({ path: abs, line, cwd: this.cwd ?? this.store.state.cwd, pane: me?.pane, tab: me?.tab, space: this.place?.space });
@@ -1690,8 +1700,8 @@ export default class HerdrChat extends View {
     });
   }
 
-  // A link clicked in markdown the chat draws (links.js): a web page in the browser, a local file in the
-  // editor, as a tool card's path. Anything else is refused out loud, not dropped.
+  // A link clicked in markdown the chat draws (links.js): a web page in the browser, a local file where a
+  // tool card's path opens. Anything else is refused out loud, not dropped.
   openLink(url, cx) {
     const to = linkTarget(url);
     if (to.kind === "web") cx.open_url(to.url);

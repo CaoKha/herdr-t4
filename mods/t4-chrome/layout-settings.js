@@ -5,7 +5,8 @@ import { KEY } from "./store.js";
 
 export const SETTINGS = KEY.settings;
 // homeMod: the mod Home is, by its folder's name; null, a terminal. textSize: the text size in px; null, Herdr's interface size.
-const DEFAULTS = { homeMod: "t4-home", textSize: null };
+// newAgent: what New tab's agent rows open, "chat" or "terminal" (its terminal UI).
+const DEFAULTS = { homeMod: "t4-home", textSize: null, newAgent: "chat" };
 export const t4Settings = () => ({ ...DEFAULTS, ...shared(SETTINGS) });
 
 // T3's sizes are written at 13px text. Settings' Text size, else Herdr's ui_font_size, scales them (docs/internals/t4-tokens.md

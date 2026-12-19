@@ -1,10 +1,10 @@
-import { checking, exec, spaces, panes, agents, terminals, machines, run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home, settings } from "herdr";
+import { checking, exec, spaces, panes, agents, terminals, machines, run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home, settings, layout } from "herdr";
 import { namer, programOf, isSubAgent } from "./name.js";
 import { subAgents, terminalByAddress } from "./tree.js";
 import { focusAgent, focusPane } from "./zoom.js";
-import { shownPanes } from "./chat.js";
+import { chatFor, shownPanes } from "./chat.js";
 import { agentStep } from "./agent-step.js";
-import { newTab, placeOf } from "./project.js";
+import { newChat, newTab, placeOf } from "./project.js";
 import { lookAgents } from "./known-agents.js";
 import { rememberProjects, shortFolder } from "./projects.js";
 import { t4Settings } from "./layout-settings.js";
@@ -543,7 +543,8 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
       else if (command === "next" || command === "prev") step(command);
       // New work doesn't start in Home, and with no space open there is none to start it in: New picks its space.
       // `new:<space>` names the space (New's pick, a menu's New tab); bare, the one in view.
-      // `new-agent:<space>:<agent>` (New tab's menu, each part URI-encoded): that installed agent, started there the same way.
+      // `new-agent:<space>:<agent>` (New tab's menu, each part URI-encoded): that installed agent, started there the same way,
+      // in a chat unless the layout's settings say Terminal (chatFor).
       else if (command === "new" || command.startsWith("new:") || command.startsWith("new-agent:")) {
         const agent = command.startsWith("new-agent:"), [rawId = "", rawName = ""] = agent ? command.slice("new-agent:".length).split(":") : [command.slice("new:".length)];
         const all = spaces(), id = agent ? decodeURIComponent(rawId) : rawId, space = all.find(s => id ? s.id === id : s.active);
@@ -561,7 +562,8 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
           }
           const live = spaces().find(s => s.id === space.id);
           if (!live) return;
-          newTab(live, program);
+          const chat = program && chatFor(program, live, layout(), t4Settings().newAgent);
+          if (chat) newChat(live, chat); else newTab(live, program);
         }
       }
       // `continue:<agent>:<machine>` (an agent's menu, each part URI-encoded, "" this computer). Not awaited: it takes seconds.

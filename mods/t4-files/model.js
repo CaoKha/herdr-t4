@@ -15,6 +15,12 @@ const insidePath = (child, parent) => {
   return Boolean(c && p) && (c === p || c.startsWith(p === "/" ? "/" : `${p}/`));
 };
 
+// Absolute `path`, its `.` and `..` resolved, from `root`; null when it isn't below it.
+export const relIn = (path, root) => {
+  const p = `/${path.split("/").reduce((out, s) => s === ".." ? out.slice(0, -1) : s && s !== "." ? [...out, s] : out, []).join("/")}`;
+  return insidePath(p, root) && p.slice(normPath(root).length).replace(/^\//, "") || null;
+};
+
 /**
  * The folder Files roots its tree at: keep a non-home `sp.folder` while the space's live terminal cwd stays inside it,
  * else keep the previous non-home anchor (`prevRoot`) while live stays inside it (e.g. started in `~`, then `cd ~/repo/src`),

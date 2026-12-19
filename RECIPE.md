@@ -117,12 +117,13 @@ Home is a quiet place to go: `cmd-shift-h` or the brand bar's mark goes there.
 
 Home is one local hidden space, in no Project, shared across machines, created on demand, found only by its remembered id or the exact name `Home\u200b`, and left out of every list. It holds one mod (`t4-home` by default) or a shell; if that shell starts an agent, the space becomes an ordinary one in place and the next Home is fresh.
 
-Layout Settings (footer sliders or `cmd-shift-,`) has two pages: Home has Home shows, Text has Text size:
+Layout Settings (footer sliders or `cmd-shift-,`) has three pages: Home has Home shows, Text has Text size, Agents has New agents open as:
 
 | Preference | Choices and effect |
 | --- | --- |
 | Home shows | Default, Terminal, installed mods with `"home": true` in `mod.json`, sorted by title else folder name; include selected mod even if no longer self-offered |
 | Text size | Default (Herdr's `ui_font_size`, 13), 12–18 px; every T3 text size and the rows that fit text scale by it, terminals and the window's bars don't ([t4-tokens](docs/internals/t4-tokens.md#text-size)) |
+| New agents open as | Chat (default) or Terminal: what a `+` menu agent row opens; a chat (`new-chat.chat:<agent>:<space>:<folder>`) only on this computer with the chat installed, else the terminal UI |
 
 ### Optional asciicn wallpaper Home
 

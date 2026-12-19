@@ -1,6 +1,16 @@
 // herdr-chat's chats, when it's installed: a chat's agent is a host terminal in a hidden pane of its tab, which panes() lists
 // like any other, and a "chat" mod pane draws it.
 
+// Herdr's program key → the chat's agent id (new-chat's HERDR_AGENTS: keep the two the same).
+export const CHAT_AGENT = { pi: "pi", claude: "claude", "claude-code": "claude", codex: "codex", agy: "agy", antigravity: "agy", omp: "omp", "oh-my-pi": "omp", devin: "devin" };
+
+/** Whether the chat is installed: layout document `doc` floats the new-chat block that takes its commands. */
+export const chatInstalled = (doc) => (doc?.floating ?? []).some((f) => f?.content?.mod === "new-chat");
+
+/** The chat agent New tab's row for `program` opens in `space`, or null for its terminal UI: the setting `as` (newAgent) says
+ *  Terminal, the chat isn't installed, it has no chat, or the space is another machine's (chats run on this computer only). */
+export const chatFor = (program, space, doc, as) => (as !== "terminal" && !space?.machine && chatInstalled(doc) && CHAT_AGENT[program?.key]) || null;
+
 export const isChatHost = (t) => Boolean(t?.labels?.["herdr-chat.chat"]);
 
 /** The "chat" pane that draws chat host `address`, or null. Two chats in one tab: null, as panes() doesn't say whose is whose. */

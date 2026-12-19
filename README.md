@@ -12,7 +12,7 @@
 - **Send to agent** in Review: pick diff lines (click a line number, shift-click another), add a note and press Send to agent (`cmd-enter`). The tab's agent gets the file, the lines and your note pasted into its input, never sent.
 - **Review on other machines**: the panel's Review, Pull requests' Review and the Review bar work on a space reached over ssh, through the `jin.review` installed there.
 - **Chat**: right-click an agent between turns → **Continue as chat** to use Claude Code, Codex, Pi, Antigravity or omp in a chat on the same conversation, and **Continue as terminal** on the chat to go back. `cmd-i` starts a new chat. See [Chat](docs/user/guide.md).
-- **New tab menu**: the tab bar's `+` opens a terminal or any agent installed where the space is (Claude Code, Codex, Pi…). `cmd-t` is still a terminal at once.
+- **New tab menu**: the tab bar's `+` opens a terminal or any agent installed where the space is (Claude Code, Codex, Pi…), in a chat when it has one; Settings → Agents switches that to the terminal UI. `cmd-t` is still a terminal at once.
 - **Usage limits**: the gauge in the sidebar's footer shows what's left of Claude Code's, Codex's and Pi's plan limits — Pi's being OpenCode Go's session, weekly and monthly ones — and when each resets, as T3 Code does.
 - **Text size** in the layout's settings: panels, lists, menus, tabs and code views at 12 to 18 px. Terminals keep their own size.
 - **Linux keys**: the layout's keys are on `ctrl-alt` instead of `cmd`, which is the desktop's Super key there (`ctrl-alt-b` for the sidebar, `ctrl-alt-p` for Go to…). See [Keys](docs/user/guide.md#keys).

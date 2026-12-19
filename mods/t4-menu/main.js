@@ -15,7 +15,7 @@ import { keyLabel } from "./tip.js";
 import { ui } from "./layout-settings.js";
 import { git } from "./git.js";
 import { placeOf } from "./project.js";
-import { chatPaneOf, isChatHost, shownPanes } from "./chat.js";
+import { CHAT_AGENT, chatInstalled, chatPaneOf, isChatHost, shownPanes } from "./chat.js";
 
 // A space's checkout: "main" (a repo's own), "linked" (a worktree), or null.
 async function checkout(folder, on) {
@@ -51,9 +51,6 @@ const terminalPane = (address) => shownPanes(panes(), terminals()).find((p) => p
 const startTab = (sp) => run(`t4-tabs.new:${sp.id}`);
 const newTabKey = (sp) => sp?.active ? shortcut("t4-tabs.new") : "";
 
-// The agents whose terminal UI a chat can take over (not Devin's), by Herdr's app or program key.
-const CHAT_AGENTS = new Set(["claude-code", "claude", "pi", "codex", "antigravity", "agy", "omp", "oh-my-pi"]);
-
 // A top-level agent between turns, in the agent's menu and its pane's, so they're there with the sidebar hidden too. Continue
 // on: a Claude Code one, to each other machine whose core answers (t4-tabs continue.js). Continue as chat (once the layout
 // floats the new-chat block that takes the command) and back as terminal (the chat's own pane does it): on this computer,
@@ -68,7 +65,8 @@ function continueItems(address) {
   if (isChatHost(k)) return local && chatPaneOf(address, panes(), all) ? [["Continue as terminal", "terminal", { chat: k.labels["herdr-chat.chat"] }]] : [];
   const there = a.app !== "claude-code" ? [] : machines().filter((m) => m.layout === "ready" && m.name !== here)
     .map((m) => [`Continue on ${m.name ?? "this computer"}`, "continue", { address, machine: m.name ?? "" }]);
-  const chat = local && (layout()?.floating ?? []).some((f) => f?.content?.mod === "new-chat") && [a.app, a.program?.key].some((key) => CHAT_AGENTS.has(key));
+  // A chat can take over any of its agents' terminal UIs but Devin's.
+  const chat = local && chatInstalled(layout()) && [a.app, a.program?.key].some((key) => CHAT_AGENT[key] && CHAT_AGENT[key] !== "devin");
   return [...there, ...(chat ? [["Continue as chat", "chat", { address }]] : [])];
 }
 

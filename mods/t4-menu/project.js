@@ -154,6 +154,12 @@ export const newTab = (s, program = null) => {
   return run("tab.new", { space: s.id, folder: placeOf(s, panes()), ...(program ? { name: program.name, argv: program.run } : {}) });
 };
 
+// A chat with `agent` (a new-chat id) in a new tab where the space is now, opened by new-chat as its own launcher opens one.
+export const newChat = (s, agent) => {
+  prepareSpace(s.id);
+  run(`new-chat.chat:${agent}:${encodeURIComponent(s.id)}:${encodeURIComponent(placeOf(s, panes()) ?? "")}`);
+};
+
 // Shared KEY.spaceIcons: [machine, folder] -> the copy's path or null, so every mod shows what one found.
 // shortcut: folders with an icon that no space uses any more stay listed; prune them if the list ever grows noticeably.
 const looked = () => (globalThis.t4ProjectLooked ??= new Map()); // [machine, folder] -> when any copy last looked

@@ -2,7 +2,7 @@
 // One copy serves every space, here or on another machine, each one's state kept by its id.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Editor, TextView } from "gpui-base";
-import { checking, spaces, panes, home, nextCommand, exec, readTextFile, theme, settings, shared, setShared, appHome, window, props } from "herdr";
+import { checking, spaces, panes, home, nextCommand, exec, readTextFile, notify, theme, settings, shared, setShared, appHome, window, props } from "herdr";
 import * as fs from "fs/promises";
 import { Buffer } from "buffer";
 import { panelState, surfacesFor, closeSurface, openFile, navigateFolder, resetFilesTabs } from "./panel.js";
@@ -19,7 +19,7 @@ import { opener, popupOpen, hang } from "./trigger.js";
 import { tip, hoverKept, glow } from "./tip.js";
 import { MENU_W, menuHeight } from "./menu-row.js";
 import { LIST, join, parseListing } from "./file-listing.js";
-import { IGNORED, PROBE, REMOTE_SEARCH, REMOTE_MAX, parentOf, nameOf, ancestors, filesRoot, parseIgnored, markIgnored, folderEntries, terms, narrows,
+import { IGNORED, PROBE, REMOTE_SEARCH, REMOTE_MAX, parentOf, nameOf, ancestors, filesRoot, relIn, parseIgnored, markIgnored, folderEntries, terms, narrows,
   filterPaths, rankPaths, kindOf, readProblem, failedRead, ticket } from "./model.js";
 import { languageOf, codeStyle, codeEditor } from "./code.js";
 import { compactField } from "./field.js";
@@ -33,7 +33,7 @@ const RESULTS = 200, REMOTE_IMAGE = 512 * 1024, TEXT_MAX = 1024 * 1024;
 // shortcut: a folder past it stays closed; list more in batches if a big repo wants it all.
 const EXPAND_MAX = 200;
 const LOCAL_EVERY = 5000, REMOTE_EVERY = 10000, SLOWEST = 60000;
-const TREE_WAIT = 150;
+const TREE_WAIT = 150, ASK_MS = 10000;
 // Herdr runs each exec with two pipes and leaves a GUI app at launchd's 256 open files, so listing every folder Expand all opened
 // at once fails with "Too many open files". Reads go READ_AT_ONCE at a time, across every space this copy reads.
 const READ_AT_ONCE = 8;
@@ -209,6 +209,19 @@ export default class Files extends View {
     }
     const st = sp && panel.open && panel.page === "files" ? this.stateFor(sp, ps ?? panes(), cx, drawing) : null;
     if (st?.flushReset && !drawing) st.flushReset();
+    // A file another mod asked for (t4-tabs `open-file:`), once this space's Files shows; writes wait out the draw.
+    const ask = st ? shared(KEY.openFile) : null;
+    if (ask?.space === sp.id && ask.n !== this.asked) {
+      this.asked = ask.n;
+      cx.timer.after(0, (cx) => {
+        setShared(KEY.openFile, null);
+        // One left from before (the space changed first, a restart) is dropped, not opened late.
+        if (Date.now() - ask.n > ASK_MS) return;
+        const now = this.states.get(ask.space), rel = now && relIn(ask.path, now.root);
+        if (rel) this.pick(now, rel, cx);
+        else notify({ title: "Not in Files", body: `${ask.path} isn't in this space's folder${now?.root ? ` (${now.root})` : ""}.`, level: "warning" });
+      });
+    }
     const cur = st ? surfacesFor(sp.id, panel.pages) : null;
     const tab = st && !st.flushReset ? (cur.tabs.find(t => t.id === cur.active) ?? null) : null, key = tabKey(tab);
     const file = tab?.folder ? null : tab?.path ?? null, folder = tab?.folder ? tab.path ?? "" : null;

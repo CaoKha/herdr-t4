@@ -11,12 +11,15 @@ import { menuRow } from "./menu-row.js";
 const SECTIONS = [
   { id: "home", title: "Home", icon: "mods/t4-chrome/icons/house.svg" },
   { id: "text", title: "Text", icon: "mods/t4-chrome/icons/type.svg" },
+  { id: "agents", title: "Agents", icon: "mods/t4-chrome/icons/bot.svg" },
 ];
 // A row's value is t4.settings' `key`.
 const ROWS = [
   { section: "home", key: "homeMod", title: "Home shows", about: "A terminal, or a mod that offers itself with \"home\": true in its mod.json.", options: (view) => view.homeMods },
   { section: "text", key: "textSize", title: "Text size", about: "The layout's panels, lists and menus; the terminals keep their own. Default is Herdr's interface size.",
     options: () => [[null, "Default"], ...[12, 13, 14, 15, 16, 18].map((n) => [n, `${n} px`])] },
+  { section: "agents", key: "newAgent", title: "New agents open as", about: "An agent picked in a tab's + menu: in a chat, or in its terminal UI. On another machine, or without the chat installed, it's always its terminal UI.",
+    options: () => [["chat", "Chat"], ["terminal", "Terminal"]] },
 ];
 // Home as a shell, not a mod (homeMod null): an agent started there turns that space into an ordinary one (t4-tabs/navigation.js).
 const TERMINAL = [null, "Terminal"];

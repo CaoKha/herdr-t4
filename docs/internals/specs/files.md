@@ -130,3 +130,5 @@ Only a missing file returns `null`; an empty file returns `""`. Binary and inval
 ## Commands
 
 `t4-files.open:<path>`, `t4-files.search:<words>`, `t4-files.close`.
+
+A hidden Files hears no command, so a chat's file link goes through `t4-tabs.open-file:<space>:<absolute path>` (only from a space on this machine): t4-tabs writes `t4.openFile` and shows the Files page, and Files opens it once that space's Files shows, relative to its root, or says it is outside the root. A request older than 10 s is dropped, so one left by a space switch or a restart doesn't open late. The line a link names is dropped.
