@@ -7,7 +7,7 @@ const kit = require("./check-kit.js");
 const element = kit.elements();
 
 // A host the checks play: its registry entry, its terminals, hc's answer, and the sockets the pane opens.
-const host = { entry: null, terms: [], hc: { code: 0, stdout: '{"address":"t1"}', stderr: "" }, runs: [], sockets: [], doc: null, panes: [], focused: null, active: true };
+const host = { watches: [], entry: null, terms: [], hc: { code: 0, stdout: '{"address":"t1"}', stderr: "" }, runs: [], sockets: [], doc: null, panes: [], focused: null, active: true };
 function socket() {
   const s = { written: [], queue: [], waiting: null, closed: false };
   s.push = (m) => { if (s.waiting) { s.waiting.ok(m); s.waiting = null; } else s.queue.push(m); };
@@ -35,14 +35,14 @@ const context = vm.createContext({
   theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [], window: () => ({ active: host.active }), closeOverlay() {},
   // What `hc connect` answers doc.get with; the watch and the sweep run only when a check starts them.
   exec: async (cmd, args) => host.exec ? host.exec(cmd, args) : ({ code: 0, stdout: `{"jsonrpc":"2.0","id":1,"result":{}}\n${JSON.stringify({ jsonrpc: "2.0", id: 2, result: { value: host.doc, version: 1 } })}\n`, stderr: "" }),
-  checking: () => true, panes: () => host.panes, localStorage: {},
+  checking: () => true, panes: () => host.panes, localStorage: {}, watchFolder: () => new Promise((ok, no) => host.watches.push(Object.assign(ok, { no }))),
   knownAgents: async () => [{ key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: false, tile: null, color: null, run: ["claude"], installed: true }],
   Date, Math, Object, Array, String, Number, Boolean, JSON, Map, Set, Symbol, Promise, Error,
 });
 const scrolled = [];
 const read = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
-vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { commands, continueAsChat, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, slashMatches, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
-const { commands, continueAsChat, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, slashMatches, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
+vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { keepKeys, commands, continueAsChat, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, slashMatches, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
+const { keepKeys, commands, continueAsChat, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, slashMatches, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
@@ -99,6 +99,7 @@ const cx = {
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
 const tick = async (n = 1) => { for (let i = 0; i < n; i++) { const s = sleeping; sleeping = []; s.forEach((ok) => ok()); await settle(); } };
 const hostTerm = { address: "t1", state: "live", labels: { "t4-chat.chat": "c-1" } };
+
 let last = null;
 function pane(entry = null, terms = []) {
   last?.close();
@@ -110,6 +111,56 @@ function pane(entry = null, terms = []) {
 }
 
 (async () => {
+  // Herdr drops the bindings a mod added whenever keys.json is written: a copy puts the chat's back when it starts and after
+  // each write (at once, then twice later; a burst's last write only), seen by the home's path or through its link, or in
+  // a batch too big to list; not after other changes, a refused watch or a reclaimed one, as each rebind adds them again.
+  {
+    const binds = [];
+    const kcx = { ...cx, bind_keys: (b) => binds.push(b.map((k) => k.keystroke).join()) };
+    kcx.spawn = (f) => { Promise.resolve(f(kcx)).catch((e) => failed.push(e)); };
+    host.exec = async () => ({ code: 0, stdout: "/real/app\n", stderr: "" });
+    const write = async (batch) => { host.watches.shift()(batch); await settle(); await tick(2); return binds.length; };
+    kcx.spawn(keepKeys);
+    await settle();
+    assert.equal(binds.length, 1, "bound at once");
+    assert.ok(binds[0].startsWith("enter,"), "Enter sends");
+    await tick(2);
+    assert.equal(binds.length, 3, "and twice later, as an update may rebuild the keymap while a copy starts");
+    assert.equal(await write(["/real/app/data/herdr-t4/chats/c-1.json"]), 3, "another file");
+    assert.equal(await write(["/app/keys.json"]), 6, "the home's path");
+    assert.equal(await write(["/real/app/keys.json"]), 9, "its real path");
+    assert.equal(await write(["/real/app"]), 12, "too many changes to list");
+    assert.equal(await write(["/app"]), 15);
+    host.watches.shift()(["/app/keys.json"]);
+    await settle();
+    host.watches.shift()(["/app/keys.json"]);
+    await settle();
+    await tick(2);
+    assert.equal(binds.length, 19, "a burst: its first write's at once, then its last's three");
+    assert.equal(await write([]), 19, "reclaimed: no rebind");
+    assert.equal(host.watches.length, 1, "watched again at once");
+    host.watches.shift()([]);
+    await settle();
+    assert.deepEqual([host.watches.length, sleeping.length], [0, 1], "reclaimed again at once: later");
+    await tick();
+    host.watches.shift().no(new Error("too many folders"));
+    await settle();
+    assert.deepEqual([host.watches.length, sleeping.length], [0, 1], "a refused watch: asked again later");
+    await tick();
+    assert.deepEqual([binds.length, host.watches.length], [19, 1], "and no rebind");
+    host.exec = null;
+    host.watches = [];
+  }
+  // A chat pane keeps the keys too, as the layout's commands block isn't there in another layout.
+  {
+    let bound = 0;
+    const bind = cx.bind_keys;
+    cx.bind_keys = (b) => (bound++, bind(b));
+    pane();
+    cx.bind_keys = bind;
+    assert.equal(bound, 1);
+  }
+
   // The host runs the agent's path update recorded.
   host.agents = '{"claude":"/opt/bin/claude"}';
   pane();
