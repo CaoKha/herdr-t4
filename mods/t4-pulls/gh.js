@@ -20,7 +20,9 @@ export async function listPRs({ repo, branch }) {
   return { branch: branch ? r.branch?.nodes ?? [] : null, defaultBranch: r.defaultBranchRef?.name ?? null, open: r.open?.nodes ?? [], openTotal: r.open?.totalCount ?? 0 };
 }
 
-const DETAIL = `query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+const DETAIL = `query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) {
+  mergeCommitAllowed squashMergeAllowed viewerDefaultMergeMethod viewerPermission
+  pullRequest(number: $number) {
   ${CARD} body bodyHTML headRefOid baseRefOid mergeable mergeStateStatus reviewDecision viewerCanUpdate
   latestOpinionatedReviews(first: 50) { nodes { state author { login } } }
   commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { nodes { __typename
@@ -38,9 +40,11 @@ const settled = (p) => p.then((d) => ({ d, e: null }), (e) => ({ d: null, e }));
 export async function prDetail(repo, number) {
   const vars = { ...ownerName(repo), number };
   const [data, asked, talk] = await Promise.all([gql(DETAIL, vars), settled(gql(REQUESTS, vars)), settled(conversation(repo, number))]);
-  const pr = data?.repository?.pullRequest;
+  const repoData = data?.repository, pr = repoData?.pullRequest;
   if (!pr) throw new Error(`GitHub: #${number} isn't there, or this gh login can't read it.`);
-  return { ...pr, reviewRequests: asked.d?.repository?.pullRequest?.reviewRequests ?? null, reviewersError: asked.e?.message ?? null,
+  return { ...pr, mergeCommitAllowed: repoData.mergeCommitAllowed, squashMergeAllowed: repoData.squashMergeAllowed, viewerDefaultMergeMethod: repoData.viewerDefaultMergeMethod,
+    viewerPermission: repoData.viewerPermission,
+    reviewRequests: asked.d?.repository?.pullRequest?.reviewRequests ?? null, reviewersError: asked.e?.message ?? null,
     comments: talk.d?.comments ?? [], reviews: talk.d?.reviews ?? [], threads: talk.d?.threads ?? [], conversationTruncated: Boolean(talk.d?.truncated),
     conversationError: talk.e?.message ?? null };
 }
@@ -96,12 +100,14 @@ export async function reviewerCandidates(repo) {
 }
 
 /**
- * The one write `w` asks for: a `reply` to a review thread, `resolve` or `reopen` it, a new `comment` on PR `number`, or a
- * `reviewer` (a login, or a team's `org/slug`) asked to review (`request`) or no longer (`unrequest`). What the person typed
- * only ever goes as a raw `-f` field, which gh never reads as a number, a boolean or `@file`. Never retried.
+ * The one write `w` asks for: a `reply` to a review thread, `resolve` or `reopen` it, a new `comment` on PR `number`, a
+ * `reviewer` (a login, or a team's `org/slug`) asked to review (`request`) or no longer (`unrequest`), or a `merge` of
+ * `number` with `method` (`merge` or `squash`) while its head is still `sha`. What the person typed only ever goes as a raw
+ * `-f` field, which gh never reads as a number, a boolean or `@file`. Never retried.
  */
 export async function writePR(repo, number, w) {
   if (w.kind === "comment") return gh(["api", `repos/${repo}/issues/${number}/comments`, "--method", "POST", "-f", `body=${w.body}`]);
+  if (w.kind === "merge") return gh(["api", `repos/${repo}/pulls/${number}/merge`, "--method", "PUT", "-f", `merge_method=${w.method}`, "-f", `sha=${w.sha}`]);
   if (w.kind === "request" || w.kind === "unrequest") {
     const team = w.reviewer.includes("/") ? w.reviewer.split("/")[1] : null;
     // DELETE requires `reviewers`, even empty: `reviewers[]` alone is gh's empty array.

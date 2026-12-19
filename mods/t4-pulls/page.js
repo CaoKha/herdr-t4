@@ -27,9 +27,10 @@ export const SECTIONS_KEY = "sections.open";
 /** How long ago an ISO time was, as the sidebar says it (ago.js). */
 export const since = (iso, now) => ago(Date.parse(iso), now);
 
-/** What a failed write says: the provider's words, and for text sent, that it may still have landed. */
+/** What a failed write says: the provider's words, and for text sent or a merge, that it may still have landed. */
 export const writeError = (kind, message) => kind === "comment" || kind === "reply"
-  ? `${message} It may have gone through: refresh before sending it again.` : message;
+  ? `${message} It may have gone through: refresh before sending it again.`
+  : kind === "merge" ? `${message} It may have gone through: refresh to see whether it did.` : message;
 
 // One draft per subject (a PR, an issue) for a new comment, one per thread for a reply.
 export const draftKey = (subject, thread = null) => `${subject}${thread ? `:${thread}` : ""}`;

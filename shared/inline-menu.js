@@ -22,7 +22,13 @@ export function inlineMenu(view, t, id, { label, icon, text, wide, up = false, d
   const open = view.menu?.id === id;
   if (open) view.menu.items = items;
   const button = trigger(view, t, id, { label, icon, text, wide, size: "xs", open, disabled, onOpen: (b) => { view.menu = open ? null : { id, at: b ? -1 : 0, items }; } }, extra);
-  return Popup.new(`${id}-popup`, button).anchor(up ? "bottom_right" : "top_right").when(open, (el) => el.content(v_flex().id(`${id}-menu`).w(MENU_W).when(up, (m) => m.mb(4)).when(!up, (m) => m.mt(4)).p(4).rounded(8)
+  return menuPopup(view, t, id, button, items, open, up);
+}
+
+/** The in-view menu `id` under `trigger`'s right edge (4 below, 4 above with `up`), as inlineMenu draws it: for a split whose
+ *  arrow toggles `view.menu` itself. */
+export function menuPopup(view, t, id, trigger, items, open, up = false) {
+  return Popup.new(`${id}-popup`, trigger).anchor(up ? "bottom_right" : "top_right").when(open, (el) => el.content(v_flex().id(`${id}-menu`).w(MENU_W).when(up, (m) => m.mb(4)).when(!up, (m) => m.mt(4)).p(4).rounded(8)
     .bg(t.popover).border_1().border_color(t.border).shadow_lg().text_size(ui(14))
     // A press here isn't a press elsewhere in the page.
     .on_mouse_down("left", keepPress)
