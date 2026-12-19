@@ -103,17 +103,27 @@ for f in $(find shared mods extras/mods -name 'check*.cjs'); do
   out=$(cd "$app" && node -r "$src/scripts/render-guard.cjs" "$src/$f" 2>&1) || { echo "FAIL $f"; echo "$out" | tail -20; fail=1; }
 done
 
-# The chat's hosts, the vendored one (chat/) and its rewrite (chat-host/): their type checks and tests.
-for d in chat chat-host; do
-  if [ ! -d "$d/node_modules" ]; then echo "FAIL $d/node_modules is missing: run (cd $d && npm ci)"; fail=1; continue; fi
-  out=$(cd "$d" && npm run -s typecheck 2>&1) || { echo "FAIL $d typecheck"; echo "$out" | tail -20; fail=1; }
-  out=$(cd "$d" && npm test 2>&1) || {
-    echo "FAIL $d tests"
+# The vendored chat's host (chat/): its type check and its tests against fake agents.
+if [ -d chat/node_modules ]; then
+  out=$(cd chat && npm run -s typecheck 2>&1) || { echo "FAIL chat typecheck"; echo "$out" | tail -20; fail=1; }
+  out=$(cd chat && npm test 2>&1) || {
+    echo "FAIL chat tests"
     failed=$(echo "$out" | sed -n '/^✖ failing tests:/,$p')
     echo "${failed:-$(echo "$out" | tail -20)}" | head -40
     fail=1
   }
-done
+else
+  echo "FAIL chat/node_modules is missing: run (cd chat && npm ci)"; fail=1
+fi
+
+# The new chat's host (chat-host/, Rust): its lints and tests.
+cargo=$(command -v cargo || echo "$HOME/.cargo/bin/cargo")
+if [ -x "$cargo" ]; then
+  out=$(cd chat-host && "$cargo" clippy -q --all-targets -- -D warnings 2>&1) || { echo "FAIL chat-host clippy"; echo "$out" | tail -20; fail=1; }
+  out=$(cd chat-host && "$cargo" test -q 2>&1) || { echo "FAIL chat-host tests"; echo "$out" | grep -E "panicked|FAILED|left|right" | head -40; fail=1; }
+else
+  echo "FAIL cargo is missing: install Rust (rustup.rs) to check chat-host"; fail=1
+fi
 
 scripts/check-update.sh || fail=1
 scripts/check-demo.sh || fail=1
