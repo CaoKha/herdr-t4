@@ -35,6 +35,12 @@ export async function start({ chat, agent, cwd, session = null }) {
   return JSON.parse(r.stdout).address;
 }
 
+/** Runs `$3…` in folder `$2` once process `$1` (the chat's host) has ended, so two programs never write one session. */
+export const AFTER_HOST = `pid=$1 dir=$2; shift 2
+echo "Waiting for the chat to close…"
+while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+cd "$dir" && exec "$@"`;
+
 /** Whether the terminal at `address` still runs the host of `chat`: a core restart reuses addresses. */
 export const runsHost = (address, chat) => terminals().some((t) => t.address === address && t.state === "live" && t.labels?.["t4-chat.chat"] === chat);
 

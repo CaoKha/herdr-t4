@@ -57,14 +57,16 @@ const newTabKey = (sp) => sp?.active ? shortcut("t4-tabs.new") : "";
 // where chats run; a chat hands an agent with a parent, even an ended one, to a dialog instead of its pane. A sub-agent
 // started as a t4-chat opens as one, working or not, while it runs here.
 function continueItems(address) {
-  const all = terminals(), every = agents();
+  const all = terminals(), every = withChats(agents(), panes(), spaces(), null);
   const byAddress = new Map(all.map((k) => [k.address, k])), byAgent = new Map(every.map((x) => [x.address, x]));
   const a = byAgent.get(address), k = byAddress.get(address);
   if (isSubAgentChat(k)) return k.state === "live" && !address.includes("/") && !chatPaneOf(address, panes(), all) ? [["Open as chat", "open-chat", { address }]] : [];
   if (!a || a.status === "working" || a.status === "blocked" || paneAncestors(byAddress, byAgent)(address)) return [];
   const here = spaces().find((s) => s.id === a.space)?.machine ?? null;
   const local = !here && !k?.parent;
-  if (isChatHost(k)) return local && chatPaneOf(address, panes(), all) ? [["Continue as terminal", "terminal", { chat: k.labels["herdr-chat.chat"] }]] : [];
+  // A t4-chat's own pane takes the command, else herdr-chat's.
+  const t4 = k?.labels?.["t4-chat.chat"];
+  if (isChatHost(k)) return local && chatPaneOf(address, panes(), all) ? [["Continue as terminal", "terminal", { command: t4 ? `t4-chat.to-terminal:${t4}` : `chat.to-terminal:${k.labels["herdr-chat.chat"]}` }]] : [];
   const there = a.app !== "claude-code" ? [] : machines().filter((m) => m.layout === "ready" && m.name !== here)
     .map((m) => [`Continue on ${m.name ?? "this computer"}`, "continue", { address, machine: m.name ?? "" }]);
   // A chat can take over any of its agents' terminal UIs but Devin's.
@@ -263,7 +265,7 @@ export default class Menu extends View {
     else if (it[1] === "copy") cx.write_to_clipboard(it[2].text);
     else if (it[1] === "chat") run(`new-chat.continue:${it[2].address}`);
     else if (it[1] === "open-chat") run(`t4-chat.open:${it[2].address}`);
-    else if (it[1] === "terminal") run(`chat.to-terminal:${it[2].chat}`);
+    else if (it[1] === "terminal") run(it[2].command);
     else if (it[1] === "continue") run(`t4-tabs.continue:${encodeURIComponent(it[2].address)}:${encodeURIComponent(it[2].machine)}`);
     else if (it[1] === "new-agent") run(`t4-tabs.new-agent:${encodeURIComponent(it[2].space)}:${encodeURIComponent(it[2].program.name)}`);
     else if (it[1] === "tab.new") { const sp = spaces().find((s) => it[2].space ? s.id === it[2].space : s.active); if (sp) startTab(sp); }

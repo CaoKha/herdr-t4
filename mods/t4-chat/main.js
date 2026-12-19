@@ -13,7 +13,7 @@ import { checking, focused, hc, home, knownAgents, nextCommand, notify, panes, p
 import { randomUUID } from "crypto";
 import { apply, emptyChat } from "./records.js";
 import { connect } from "./link.js";
-import { nextStep, outputPath, registry, runsHost, start } from "./host.js";
+import { AFTER_HOST, nextStep, outputPath, registry, runsHost, start } from "./host.js";
 import { linkTarget } from "./handoff.js";
 import { button } from "./button.js";
 import { ui } from "./layout-settings.js";
@@ -27,6 +27,8 @@ const HERDR_KEYS = { agy: ["antigravity", "agy"], claude: ["claude-code", "claud
 const AGENTS = { agy: "Antigravity", claude: "Claude Code", codex: "Codex", devin: "Devin", omp: "omp", pi: "Pi" };
 // How often the pane looks for its host while it starts.
 const POLL = 200;
+// How long Continue as terminal waits for the terminal UI's pane once it asked for it.
+const SPLIT_WITHIN = 5000;
 // How often the pane tells the layout what its agent does, and looks for itself in the layout document (after a few quick
 // tries, slower: the document may never have it, as with no core to ask); how often the commands block looks for hosts
 // whose chat closed.
@@ -121,6 +123,8 @@ export default class Chat extends View {
     this.closed = false;
     /** @type {import("./host.js").Stand} */
     this.stand = { phase: "new" };
+    /** Continue as terminal is under way: the chat takes nothing more. */
+    this.leaving = false;
     /** A Start again that waits for the host to end first. */
     this.restart = false;
     /** The person sent: the chat follows to its end even when they had scrolled up. */
@@ -149,8 +153,13 @@ export default class Chat extends View {
       const a = list.find((x) => keys.includes(x.key));
       if (a) this.program = { key: a.key, name: a.name, icon: a.icon, tint: a.tint, tile: a.tile, color: a.color, shell: false, agent: true };
     }, () => {});
-    cx.spawn(async () => {
-      for (;;) if ((await nextCommand()) === "focus") this.input.focus();
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const c = await nextCommand();
+        if (c === "focus") this.input.focus();
+        // Continue as terminal (t4-menu): every copy hears it, this chat's own pane acts, once.
+        else if (c === `to-terminal:${this.id}` && !this.leaving) cx.spawn((cx) => this.toTerminal(cx));
+      }
     });
   }
 
@@ -247,7 +256,7 @@ export default class Chat extends View {
 
   submit(how, cx) {
     const text = this.input.value().trim();
-    if (!text || !this.link) return;
+    if (!text || !this.link || this.leaving) return;
     const ask = inputAsk(this.chat);
     this.send(ask ? { t: "answer", id: ask.id, answer: { text } } : { t: "send", text, how });
     this.input.set_value("");
@@ -351,6 +360,41 @@ export default class Chat extends View {
       title: this.chat.state?.title ?? AGENTS[this.agent] ?? "Chat", agent: this.agent, program: this.program }, ps);
   }
 
+  /** The agent's terminal UI, on the chat's conversation, takes the chat's pane for good: the host stops the agent, names
+   *  its command and ends; the terminal UI starts beside the chat once it has. Says why when it can't. */
+  async toTerminal(cx) {
+    const say = (body) => notify({ title: "Continue as terminal", body, level: "error" });
+    const entry = await registry(this.id), at = panes().find((p) => p.pane === this.pane);
+    if (this.subagent || !this.link || !entry?.pid) return say("The chat's agent isn't running.");
+    if (!at) return say("The chat's pane isn't in the layout yet: try again in a moment.");
+    this.leaving = true;
+    this.chat.handoff = null;
+    cx.notify();
+    this.send({ t: "handoff" });
+    // The host answers, or ends without one.
+    while (!this.chat.handoff && this.link) await cx.sleep(POLL);
+    const argv = this.chat.handoff;
+    if (!argv?.length) {
+      this.leaving = false;
+      cx.notify();
+      return say("The chat's host ended without handing its agent over.");
+    }
+    const before = new Set(panes().map((p) => p.pane));
+    run("pane.split", { direction: "right", pane: at.pane, argv: ["/bin/sh", "-c", AFTER_HOST, "sh", String(entry.pid), this.cwd, ...argv] });
+    let mine = null;
+    for (let i = 0; i < SPLIT_WITHIN / POLL && !mine; i++) {
+      mine = panes().find((p) => !before.has(p.pane) && p.tab === at.tab && p.terminal);
+      if (!mine) await cx.sleep(POLL);
+    }
+    if (!mine) {
+      this.leaving = false;
+      cx.notify();
+      return say("The terminal UI didn't open beside the chat. Start again continues the conversation here.");
+    }
+    run("pane.focus", { pane: mine.pane });
+    run("pane.close", { pane: at.pane });
+  }
+
   close() {
     this.closed = true;
     this.link?.close();
@@ -385,13 +429,13 @@ export default class Chat extends View {
   header(t) {
     const s = this.chat.status, state = this.chat.state, stand = this.stand;
     const linked = stand.phase === "linked", exited = linked && s.phase === "exited";
-    const what = stand.phase === "failed" ? stand.error
+    const what = this.leaving ? "Opening the terminal UI…" : stand.phase === "failed" ? stand.error
       : { new: "Starting…", starting: "Starting…", dropped: "Connecting…", ended: this.subagent ? "The sub-agent ended" : "The chat's host ended" }[stand.phase]
       ?? { starting: "Starting…", waiting: "Waiting for the terminal UI to close…", idle: null, busy: null }[s.phase]
       ?? (s.phase === "exited" ? (s.why ? `Exited: ${s.why}` : `Exited (${s.code ?? "signal"})`) : null);
     return h_flex().h(40).flex_none().px(12).gap(8).items_center().border_b_1().border_color(t.border).text_size(ui(13))
       .child(div().font_medium().truncate().child(state?.title ?? this.chat.agent ?? AGENTS[this.agent] ?? "Chat"))
       .child(div().flex_1().min_w(0).truncate().text_color(stand.phase === "failed" || exited ? t.ansi1 : t.dim).child(what ?? ""))
-      .when(!this.subagent && (stand.phase === "ended" || stand.phase === "failed" || exited), (h) => h.child(button(t, "t4-chat-again", { variant: "outline", size: "xs", text: "Start again", disabled: this.restart, act: (cx) => this.again(cx) })));
+      .when(!this.subagent && !this.leaving && (stand.phase === "ended" || stand.phase === "failed" || exited), (h) => h.child(button(t, "t4-chat-again", { variant: "outline", size: "xs", text: "Start again", disabled: this.restart, act: (cx) => this.again(cx) })));
   }
 }

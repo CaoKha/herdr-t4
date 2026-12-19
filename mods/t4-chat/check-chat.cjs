@@ -172,6 +172,44 @@ function pane(entry = null, terms = []) {
   await settle();
   assert.equal(host.sockets[0].written.at(-1), "closed");
 
+  // Continue as terminal: the host hands its agent over, then its terminal UI takes the chat's pane, starting once the
+  // host has gone; the pin goes with it.
+  p = pane({ port: 5, token: "tk", terminal: "t1", pid: 42 }, [hostTerm]);
+  await tick(2);
+  p.pane = "p2";
+  host.panes = [{ pane: "p2", tab: "a", mod: "t4-chat" }];
+  ran.length = 0;
+  const going = p.toTerminal(cx);
+  await settle();
+  assert.deepEqual(host.sockets[0].written.at(-1), { t: "handoff" });
+  // Meanwhile it says so, and takes no message.
+  p.input.set_value("more?");
+  p.submit("send", cx);
+  assert.deepEqual(plain([host.sockets[0].written.at(-1), p.input.value(), kit.strings(p.header({ border: "#333", dim: "#888", ansi1: "#f00" })).includes("Opening the terminal UI…")]), [{ t: "handoff" }, "more?", true]);
+  p.input.set_value("");
+  host.sockets[0].push('{"t":"handoff","argv":["claude","--resume","s-1"]}');
+  for (let i = 0; i < 5 && !ran.length; i++) await tick(1);
+  host.panes.push({ pane: "p3", tab: "a", terminal: "t3" });
+  await tick(1);
+  await going;
+  assert.deepEqual(plain([ran[0][1].argv.slice(3), ...ran.slice(1)]), [["sh", "42", "/w", "claude", "--resume", "s-1"],
+    ["pane.focus", { pane: "p3" }], ["pane.close", { pane: "p2" }]]);
+  // A host that never answers: the chat stays, and says so.
+  p = pane({ port: 5, token: "tk", terminal: "t1", pid: 42 }, [hostTerm]);
+  await tick(2);
+  p.pane = "p2";
+  host.panes = [{ pane: "p2", tab: "a", mod: "t4-chat" }];
+  ran.length = 0;
+  notes.length = 0;
+  const lost = p.toTerminal(cx);
+  await settle();
+  host.sockets[0].drop();
+  await tick(2);
+  await lost;
+  assert.deepEqual(plain([notes, ran, p.leaving]), [["Continue as terminal"], [], false]);
+  notes.length = 0;
+  host.panes = [];
+
   // What a row says, and the context used.
   assert.deepEqual(plain([toolLabel(null), toolLabel("Bash"), toolLabel({ name: "Edit", title: "Edit a.rs", edits: true }), toolLabel({ name: "Read", title: null })]),
     ["Tool", "Bash", "Edit a.rs", "Read"]);

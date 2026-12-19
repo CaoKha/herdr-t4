@@ -219,6 +219,19 @@ assert.deepEqual(choose({ tab: "space", target: { id: "s1" } }, "Close"), [["spa
   assert.deepEqual(labels().filter((l) => l.startsWith("Continue")), ["Continue as terminal"]);
   assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue as terminal"), [["chat.to-terminal:c-1"]]);
   assert.equal(items({ tab: "pane", target: { pane: "pc", terminal: "t1" } }, null)[0][0], "Continue as terminal", "its pane's menu too");
+  // A t4-chat's: no agent of Herdr's, only the record its pane publishes, its word there.
+  const herdrAgents = agentList;
+  agentList = [];
+  Object.assign(terms[0], { labels: { "t4-chat.chat": "c-2" } });
+  paneList[0].mod = "t4-chat";
+  state["t4-chat.chats"] = { pc: { tab: "b1", host: "t1", status: "idle", agent: "claude" } };
+  assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue as terminal"), [["t4-chat.to-terminal:c-2"]]);
+  state["t4-chat.chats"].pc.status = "working";
+  assert.ok(!labels().includes("Continue as terminal"), "not while it works");
+  delete state["t4-chat.chats"];
+  agentList = herdrAgents;
+  Object.assign(terms[0], { labels: { "herdr-chat.chat": "c-1" } });
+  paneList[0].mod = "chat";
   agentList[0].status = "working";
   assert.ok(!labels().includes("Continue as terminal"), "not while it works");
   machineList = [{ name: null, layout: "ready" }];
