@@ -24,6 +24,7 @@
 //   widget:<key>, status:hide|show:<key>, queue:edit|move|remove:<message id> (a queued row),
 //   status:toggle-hidden, statuses (the +N popover), plan (opens or closes the plan strip's steps),
 //   handoff:return|show|close|cancel (the hand-off banner), conflict:go|take
+//   · to-terminal:<chat> (Continue as terminal, Herdr T4's menu: every copy gets it, the chat's own pane acts)
 
 import { View, div } from "gpui-kit";
 import { fps_monitor } from "gpui-fps";
@@ -35,6 +36,7 @@ import { SHORTCUTS, actionName, chordOf, errors as keyErrors, keyHint, loadShort
 import { keepKeys } from "./keymap.js";
 import { Connection, NotTaken, readConfig, readRegistry, registeredHost, runsHost } from "./connection.js";
 import { Store } from "./store.js";
+import { toTerminal, withProgram } from "./as-terminal.js";
 import { Timeline } from "./timeline.js";
 import { lineOf, planProgress, row, samePlan, toolOutput } from "./cards.js";
 import { buildRows, cardLive, defaultOpen, groupCards } from "./rows.js";
@@ -1891,6 +1893,7 @@ export default class HerdrChat extends View {
     else if (c.startsWith("wheel:")) this.wheel(Number(c.slice(6)), cx);
     else if (c === "outside") this.outside(cx);
     else if (c.startsWith("shortcut:")) this.shortcut(c.slice(9), cx);
+    else if (c.startsWith("to-terminal:")) { if (c.slice(12) === this.chat && !this.sub) this.continueAsTerminal(cx); }
     else if (c.startsWith("type:")) { this.composer.set(this.composer.value + c.slice(5)); this.updateMenu(cx); } // E2E: when the window drops keys
   }
 
@@ -1914,7 +1917,7 @@ export default class HerdrChat extends View {
   // terminal once the agent is idle ("/login"), so the person lands on that screen.
   startHandoff(mode, name, cx, utilityArgv, input) {
     if (this.sub) return this.flash(`/${name} isn't available in a sub-agent's chat: its parent drives this session (/transcript shows the host's terminal)`, cx);
-    if (this.handoff) return this.flash(`${this.providerName()}'s terminal is already open`, cx);
+    if (this.handoff || this.leaving) return this.flash(`${this.providerName()}'s terminal is already open`, cx);
     this.handoff = { mode, name, terminal: null, at: Date.now(), overlay: null };
     this.debug.mark();
     cx.spawn(async (cx) => {
@@ -1949,6 +1952,28 @@ export default class HerdrChat extends View {
       }
       this.debug.mark();
       cx.notify();
+    });
+  }
+
+  continueAsTerminal(cx) {
+    const fail = (e) => notify({ title: "Couldn't continue as terminal", body: String(e?.message ?? e), level: "error" });
+    if (this.handoff || this.leaving || this.store.state.phase === "handoff") return fail(`${this.providerName()}'s terminal UI is already open`);
+    const pane = this.myPane();
+    if (!pane) return fail("this chat isn't in a pane of its own");
+    this.leaving = true; // until the host's phase says so: no second hand-off (this one, /tui) on the session
+    cx.spawn(async (cx) => {
+      try {
+        const [cfg, entry] = await Promise.all([readConfig(), readRegistry(this.chat)]);
+        if (!entry?.pid) throw new Error("the chat's host isn't running");
+        await toTerminal({
+          handoff: () => this.req("handoff", {}, cx, { timeout: 20000 }), resume: () => this.fire("resume", {}, cx),
+          run, panes, sleep: (ms) => cx.sleep(ms),
+        }, { pane, pid: entry.pid, cwd: this.cwd ?? this.store.state.cwd ?? "/" }, cfg.agent(this.providerId()).tui);
+      } catch (e) {
+        fail(e);
+      } finally {
+        this.leaving = false;
+      }
     });
   }
 
@@ -2470,17 +2495,6 @@ function pickerDump(pk) {
 function oneLine(text) {
   const t = (text ?? "").replace(/\s+/g, " ").trim();
   return t.length > 140 ? t.slice(0, 139).trimEnd() + "…" : t;
-}
-
-// An argv with its program replaced (settings `<agent>.tui`), keeping an
-// `env K=V…` prefix (Pi's hand-off: `env HERDR_CHAT_HANDOFF=… pi --session <f>`).
-function withProgram(argv, prog) {
-  let i = 0;
-  if (/(^|\/)env$/.test(argv[0] ?? "")) {
-    i = 1;
-    while (i < argv.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[i])) i++;
-  }
-  return [...argv.slice(0, i), ...prog, ...argv.slice(i + 1)];
 }
 
 // Per-key choices that outlive the chat: statuses hidden from the footer,

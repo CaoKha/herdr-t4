@@ -15,7 +15,7 @@ import { keyLabel } from "./tip.js";
 import { ui } from "./layout-settings.js";
 import { git } from "./git.js";
 import { placeOf } from "./project.js";
-import { isChatHost, shownPanes } from "./chat.js";
+import { chatPaneOf, isChatHost, shownPanes } from "./chat.js";
 
 // A space's checkout: "main" (a repo's own), "linked" (a worktree), or null.
 async function checkout(folder, on) {
@@ -51,22 +51,24 @@ const terminalPane = (address) => shownPanes(panes(), terminals()).find((p) => p
 const startTab = (sp) => run(`t4-tabs.new:${sp.id}`);
 const newTabKey = (sp) => sp?.active ? shortcut("t4-tabs.new") : "";
 
-// The agents whose terminal UI herdr-chat can hand over to a chat (not Devin's), by Herdr's app or program key.
+// The agents whose terminal UI a chat can take over (not Devin's), by Herdr's app or program key.
 const CHAT_AGENTS = new Set(["claude-code", "claude", "pi", "codex", "antigravity", "agy", "omp", "oh-my-pi"]);
 
-// A top-level agent between turns. Continue on: a Claude Code one, to each other machine whose core answers (t4-tabs
-// continue.js). Continue as chat: one herdr-chat takes, on this computer, where its chats run; its installer floats the
-// new-chat block that takes the command. In the agent's menu and its pane's, so they're there with the sidebar hidden too.
+// A top-level agent between turns, in the agent's menu and its pane's, so they're there with the sidebar hidden too. Continue
+// on: a Claude Code one, to each other machine whose core answers (t4-tabs continue.js). Continue as chat (once the layout
+// floats the new-chat block that takes the command) and back as terminal (the chat's own pane does it): on this computer,
+// where chats run; a chat hands an agent with a parent, even an ended one, to a dialog instead of its pane.
 function continueItems(address) {
   const all = terminals(), every = agents();
   const byAddress = new Map(all.map((k) => [k.address, k])), byAgent = new Map(every.map((x) => [x.address, x]));
-  const a = byAgent.get(address);
-  if (!a || a.status === "working" || a.status === "blocked" || isChatHost(byAddress.get(address)) || paneAncestors(byAddress, byAgent)(address)) return [];
+  const a = byAgent.get(address), k = byAddress.get(address);
+  if (!a || a.status === "working" || a.status === "blocked" || paneAncestors(byAddress, byAgent)(address)) return [];
   const here = spaces().find((s) => s.id === a.space)?.machine ?? null;
+  const local = !here && !k?.parent;
+  if (isChatHost(k)) return local && chatPaneOf(address, panes(), all) ? [["Continue as terminal", "terminal", { chat: k.labels["herdr-chat.chat"] }]] : [];
   const there = a.app !== "claude-code" ? [] : machines().filter((m) => m.layout === "ready" && m.name !== here)
     .map((m) => [`Continue on ${m.name ?? "this computer"}`, "continue", { address, machine: m.name ?? "" }]);
-  // herdr-chat hands any agent with a parent, even an ended one, to a chat dialog instead of its pane.
-  const chat = !here && !byAddress.get(address)?.parent && (layout()?.floating ?? []).some((f) => f?.content?.mod === "new-chat") && [a.app, a.program?.key].some((k) => CHAT_AGENTS.has(k));
+  const chat = local && (layout()?.floating ?? []).some((f) => f?.content?.mod === "new-chat") && [a.app, a.program?.key].some((key) => CHAT_AGENTS.has(key));
   return [...there, ...(chat ? [["Continue as chat", "chat", { address }]] : [])];
 }
 
@@ -259,6 +261,7 @@ export default class Menu extends View {
     else if (it[1] === "pane.close") run(`t4-tabs.close-pane:${it[2].pane}`);
     else if (it[1] === "copy") cx.write_to_clipboard(it[2].text);
     else if (it[1] === "chat") run(`new-chat.continue:${it[2].address}`);
+    else if (it[1] === "terminal") run(`chat.to-terminal:${it[2].chat}`);
     else if (it[1] === "continue") run(`t4-tabs.continue:${encodeURIComponent(it[2].address)}:${encodeURIComponent(it[2].machine)}`);
     else if (it[1] === "new-agent") run(`t4-tabs.new-agent:${encodeURIComponent(it[2].space)}:${encodeURIComponent(it[2].program.name)}`);
     else if (it[1] === "tab.new") { const sp = spaces().find((s) => it[2].space ? s.id === it[2].space : s.active); if (sp) startTab(sp); }

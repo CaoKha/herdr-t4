@@ -179,7 +179,7 @@ assert.deepEqual(choose({ tab: "space", target: { id: "s1" } }, "Close"), [["spa
   assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue on this computer"), [["t4-tabs.continue:t1:"]], "back from there");
   spaceList.pop();
   machineList = [{ name: null, layout: "ready" }];
-  // Continue as chat: once herdr-chat's commands block floats in the layout, for an agent it takes, between turns, here.
+  // Continue as chat: once the new-chat commands block floats in the layout, for an agent it takes, between turns, here.
   layoutDoc = { floating: [{ id: "new-chat-commands", content: { mod: "new-chat", props: { role: "commands" } } }] };
   for (const app of ["claude-code", "codex", "pi", "antigravity", "omp"]) {
     agent({ app, space: "s1" });
@@ -205,14 +205,24 @@ assert.deepEqual(choose({ tab: "space", target: { id: "s1" } }, "Close"), [["spa
   assert.ok(!labels().includes("Continue as chat"), "not a chat already");
   layoutDoc = {};
   agent({ app: "pi", space: "s1" });
-  assert.ok(!labels().includes("Continue as chat"), "not without herdr-chat");
-  // A herdr-chat chat: its chat pane is the agent's pane, its host's hidden one beside it.
+  assert.ok(!labels().includes("Continue as chat"), "not without the chat");
+  // A chat: its chat pane is the agent's pane, its host's hidden one beside it.
   agent({ pane: "ph" }, { "herdr-chat.chat": "c-1" });
   paneList.push({ pane: "pc", tab: "b1", terminal: null, mod: "chat" }, { pane: "ph", tab: "b1", terminal: "t1" });
   paneList.splice(0, 1);
   assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Close pane"), [["t4-tabs.close-pane:pc"]], "its chat pane, not the hidden one");
   assert.deepEqual(JSON.parse(JSON.stringify(items({ tab: "pane", target: { pane: "pc", terminal: "t1" } }, null).map((it) => it[0]))),
-    ["Split right", "Split down", "Zoom pane", "Copy address", "Close pane"], "a chat's header: no right-clicks to send");
+    ["Continue as terminal", "Split right", "Split down", "Zoom pane", "Copy address", "Close pane"], "a chat's header: no right-clicks to send");
+  // And back: Continue as terminal, between turns, in both menus, with or without the new-chat block; never Continue as chat or on.
+  machineList = [{ name: null, layout: "ready" }, { name: "vps", layout: "ready" }];
+  agentList[0].app = "claude-code";
+  assert.deepEqual(labels().filter((l) => l.startsWith("Continue")), ["Continue as terminal"]);
+  assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue as terminal"), [["chat.to-terminal:c-1"]]);
+  assert.equal(items({ tab: "pane", target: { pane: "pc", terminal: "t1" } }, null)[0][0], "Continue as terminal", "its pane's menu too");
+  agentList[0].status = "working";
+  assert.ok(!labels().includes("Continue as terminal"), "not while it works");
+  machineList = [{ name: null, layout: "ready" }];
+  layoutDoc = {};
   paneList = [{ pane: "p1", tab: "b1", terminal: "t1", cwd: "/work/s1" }];
   agent();
   // A sub-agent kept in the tab beside its parent: no pin or rename of its own, and it can go back.
