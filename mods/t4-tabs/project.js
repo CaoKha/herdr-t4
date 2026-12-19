@@ -154,10 +154,10 @@ export const newTab = (s, program = null) => {
   return run("tab.new", { space: s.id, folder: placeOf(s, panes()), ...(program ? { name: program.name, argv: program.run } : {}) });
 };
 
-// A chat with `agent` (a new-chat id) in a new tab where the space is now, opened by new-chat as its own launcher opens one.
+// A chat with `agent` (a t4-chat id) in a new tab where the space is now.
 export const newChat = (s, agent) => {
   prepareSpace(s.id);
-  run(`new-chat.chat:${agent}:${encodeURIComponent(s.id)}:${encodeURIComponent(placeOf(s, panes()) ?? "")}`);
+  run(`t4-chat.new:${agent}:${encodeURIComponent(s.id)}:${encodeURIComponent(placeOf(s, panes()) ?? "")}`);
 };
 
 // Shared KEY.spaceIcons: [machine, folder] -> the copy's path or null, so every mod shows what one found.

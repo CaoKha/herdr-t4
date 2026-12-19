@@ -3,8 +3,9 @@
 //
 // As a pane (props {chat, agent, cwd, subagent?}): the chat, which also tells the layout what its agent does (place.js); a
 // sub-agent's only reaches the host its parent started. As the layout's empty floating block (props {role: "commands"}),
-// the commands another mod or a key runs while no chat is open: `t4-chat.dev-new:<agent>` (agy, claude, codex, devin, omp
-// or pi) opens a chat in a new tab, for the focused terminal's folder, else the space's; `t4-chat.open:<address>` opens a
+// the commands another mod or a key runs while no chat is open: `t4-chat.new:<agent>[:<space>:<folder>]` (agy, claude, codex,
+// devin, omp or pi; space and folder URI-encoded: a tab's + menu) opens a chat in a new tab, there, else in the focused
+// terminal's space and folder; `t4-chat.open:<address>` opens a
 // sub-agent's chat (the agent menu's Open as chat); and it ends the hosts whose chat pane closed.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, TextareaState } from "gpui-base";
@@ -22,7 +23,7 @@ import { answerOf, composer, inputAsk } from "./chat-composer.js";
 import { chatPanes, chatWord, orphans, readDoc, report } from "./place.js";
 
 /** Herdr's own keys for an agent, where they aren't its program's name. */
-const HERDR_KEYS = { agy: ["antigravity", "agy"], omp: ["omp", "oh-my-pi"] };
+const HERDR_KEYS = { agy: ["antigravity", "agy"], claude: ["claude-code", "claude"], omp: ["omp", "oh-my-pi"] };
 const AGENTS = { agy: "Antigravity", claude: "Claude Code", codex: "Codex", devin: "Devin", omp: "omp", pi: "Pi" };
 // How often the pane looks for its host while it starts.
 const POLL = 200;
@@ -43,16 +44,18 @@ const KEYS = [
 ];
 let keysBound = false;
 
-/** A chat with `agent` in a new tab, in the focused terminal's folder, else the space's. */
-function openChat(agent) {
+/** A chat with `agent` in a new tab of space `at.space`, in `at.cwd`, else in the focused terminal's space and folder; the
+ *  space's own folder when neither has one. */
+function openChat(agent, at = null) {
   if (!AGENTS[agent]) throw new Error(`no chat for ${agent}: agy, claude, codex, devin, omp or pi`);
   const f = focused();
-  const space = spaces().find((s) => s.id === f?.space);
+  const space = spaces().find((s) => s.id === (at ? at.space : f?.space));
+  if (at && !space) throw new Error("That space is closed.");
   if (space?.machine) throw new Error(`This space is on ${space.machine}: chats run on this computer only.`);
-  const cwd = f?.cwd || space?.folder;
+  const cwd = (at ? at.cwd : f?.cwd) || space?.folder;
   if (!cwd) throw new Error("No folder for the chat: focus a terminal or a space with a folder.");
   const chat = `c-${randomUUID().replace(/-/g, "").slice(0, 12)}`;
-  run("tab.new", { mod: "t4-chat", props: { chat, agent, cwd } });
+  run("tab.new", { ...(space ? { space: space.id } : {}), mod: "t4-chat", props: { chat, agent, cwd } });
 }
 
 /** A sub-agent's chat (chat-host `run`), by its terminal's labels: in a new tab of a space on this computer, reaching the
@@ -80,7 +83,10 @@ async function commands() {
   for (;;) {
     const c = await nextCommand();
     try {
-      if (c.startsWith("dev-new:")) openChat(c.slice(8));
+      if (c.startsWith("new:")) {
+        const [agent, space, folder] = c.slice(4).split(":").map(decodeURIComponent);
+        openChat(agent, space ? { space, cwd: folder || null } : null);
+      }
       else if (c.startsWith("open:")) openSubAgent(c.slice(5));
     } catch (e) {
       notify({ title: c.startsWith("open:") ? "Open as chat" : "New chat", body: String(e?.message ?? e), level: "error" });

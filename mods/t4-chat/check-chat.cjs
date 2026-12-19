@@ -30,7 +30,7 @@ const context = vm.createContext({
   TextView: { markdown: (id, text) => element("markdown", text).id(id) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
   ScrollHandle: { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 0 }), content_size: () => ({ height: 0 }), scroll_to_item: (i) => scrolled.push(i) }) },
   TextareaState: { new: () => ({ text: "", set_auto_grow() {}, on() {}, value() { return this.text; }, set_value(v) { this.text = v; }, focus() {} }) },
-  nextCommand: () => new Promise(() => {}), props: () => props, focused: () => host.focused, spaces: () => host.spaces ?? [], run: (n, a) => { ran.push([n, a ?? null]); }, notify: (n) => { notes.push(n.title); }, randomUUID: () => "0",
+  nextCommand: () => host.commands?.length ? Promise.resolve(host.commands.shift()) : new Promise(() => {}), props: () => props, focused: () => host.focused, spaces: () => host.spaces ?? [], run: (n, a) => { ran.push([n, a ?? null]); }, notify: (n) => { notes.push(n.title); }, randomUUID: () => "0",
   theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [], window: () => ({ active: host.active }), closeOverlay() {},
   // What `hc connect` answers doc.get with; the watch and the sweep run only when a check starts them.
   exec: async () => ({ code: 0, stdout: `{"jsonrpc":"2.0","id":1,"result":{}}\n${JSON.stringify({ jsonrpc: "2.0", id: 2, result: { value: host.doc, version: 1 } })}\n`, stderr: "" }),
@@ -40,8 +40,8 @@ const context = vm.createContext({
 });
 const scrolled = [];
 const read = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
-vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
-const { openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
+vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { commands, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
+const { commands, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
@@ -339,6 +339,24 @@ function pane(entry = null, terms = []) {
   assert.deepEqual(plain(orphans(host.doc, hosts, missing, 2 * ORPHAN_AFTER)), ["t6", "t7"]);
   orphans(host.doc, [hosts[0]], missing, ORPHAN_AFTER);
   assert.equal(missing.size, 0, "ended hosts are forgotten");
+
+  // New chat: in the space and folder the + menu names, else the focused terminal's; never another machine's space.
+  host.spaces = [{ id: "s1", folder: "/w" }, { id: "s2", machine: "box", folder: "/r" }];
+  host.focused = { space: "s1", cwd: "/w/f" };
+  ran.length = 0;
+  openChat("codex", { space: "s1", cwd: null });
+  openChat("pi");
+  assert.deepEqual(plain(ran.map(([n, a]) => [n, a.space, a.props.agent, a.props.cwd])), [["tab.new", "s1", "codex", "/w"], ["tab.new", "s1", "pi", "/w/f"]]);
+  assert.throws(() => openChat("pi", { space: "s2", cwd: "/r" }), /on box/);
+  assert.throws(() => openChat("gemini"), /no chat for gemini/);
+  assert.throws(() => openChat("pi", { space: "gone", cwd: "/w" }), /closed/);
+  // The + menu's command, its space and folder URI-encoded.
+  ran.length = 0;
+  host.commands = ["new:codex:s1:%2Fw%2Fa%3Ab"];
+  commands();
+  await settle();
+  assert.deepEqual(plain(ran.map(([n, a]) => [n, a.space, a.props.agent, a.props.cwd])), [["tab.new", "s1", "codex", "/w/a:b"]]);
+  host.spaces = null;
 
   // Open as chat: a sub-agent's chat in a new tab, by its terminal's labels, reaching its host.
   host.terms = [{ ...sub, cwd: "/w/sub", labels: { ...sub.labels, "t4-chat.agent": "claude" } }, { address: "t9", state: "live", labels: {} }];

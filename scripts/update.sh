@@ -152,6 +152,15 @@ if [ "$remove_chat" = true ]; then
   keys_input="$staging/keys-input.json"
 fi
 
+# New chat's key, which older versions bound: a tab's + menu starts chats now. Only the binding they shipped goes.
+retired='def retired: .key as $k | ($k == "cmd-i" or $k == "ctrl-alt-i") and .value == "mod.open:new-chat";'
+removed_keys="$removed_keys$(jq -r "$retired"'.["layout:herdr-t4"]? | objects | to_entries[] | select(retired)
+  | "\nremoved: \(.key) = \(.value) in layout:herdr-t4 (a tab'"'"'s + menu starts a chat now)"' "$keys_input")"
+removed_keys=${removed_keys#"
+"}
+jq "$retired"'if (.["layout:herdr-t4"]? | type) == "object" then .["layout:herdr-t4"] |= with_entries(select(retired | not)) else . end' "$keys_input" > "$staging/keys-retired.json"
+keys_input="$staging/keys-retired.json"
+
 # The repo's bindings win in sections it owns. Keep the user's other bindings and report the differences.
 if ! jq -e --slurpfile new "$src_keys" '
   reduce ($new[0] | to_entries[]) as $e (.; .[$e.key] = ((.[$e.key] // {}) + $e.value))
@@ -254,8 +263,8 @@ if [ "$remove_chat" = false ]; then
   if [ -x "$host_home/$host_sum/t4-chat-host" ]; then
     host=true
   elif ! cargo=$(command -v cargo || command -v "$HOME/.cargo/bin/cargo"); then
-    # A home without Rust goes without, unsaid: its sub-agents stay on herdr-chat's host.
-    :
+    if [ -e "$host_home/current" ]; then host_note="chat host: the one installed before stays, Rust's cargo isn't on PATH to build this one"
+    else host_note="chat host: not built, Rust's cargo isn't on PATH: a tab's + menu starts terminal UIs, and sub-agents stay on herdr-chat's host"; fi
   elif echo "chat host: building it with cargo" >&2 && "$cargo" build --release --locked --quiet --manifest-path "$src/chat-host/Cargo.toml" --target-dir "$host_target" >&2; then
     host=true
   else

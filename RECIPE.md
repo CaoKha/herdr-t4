@@ -123,7 +123,7 @@ Layout Settings (footer sliders or `cmd-shift-,`) has three pages: Home has Home
 | --- | --- |
 | Home shows | Default, Terminal, installed mods with `"home": true` in `mod.json`, sorted by title else folder name; include selected mod even if no longer self-offered |
 | Text size | Default (Herdr's `ui_font_size`, 13), 12–18 px; every T3 text size and the rows that fit text scale by it, terminals and the window's bars don't ([t4-tokens](docs/internals/t4-tokens.md#text-size)) |
-| New agents open as | Chat (default) or Terminal: what a `+` menu agent row opens; a chat (`new-chat.chat:<agent>:<space>:<folder>`) only on this computer with the chat installed, else the terminal UI |
+| New agents open as | Chat (default) or Terminal: what a `+` menu agent row opens; a chat (`t4-chat.new:<agent>:<space>:<folder>`) only on this computer with the chat installed, else the terminal UI |
 
 ### Optional asciicn wallpaper Home
 

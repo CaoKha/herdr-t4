@@ -67,7 +67,7 @@ reject_preflight() {
 mkdir -p "$app/mods/t4-tabs" "$app/mods/mine" "$app/mods/pulls-review" "$app/layouts" "$app/themes"
 touch "$app/mods/t4-tabs/stale.js" "$app/mods/t4-tabs/check-old.cjs" "$app/mods/t4-tabs/jsconfig.json" "$app/mods/mine/main.js" "$app/themes/t3-code-dark.json"
 echo '{"open":"herdr"}' > "$app/mods/pulls-review/config.json"
-echo '{"global":{"a":"b"},"layout:herdr-t4":{"cmd-p":"old","cmd-x":"mine"}}' > "$app/keys.json"
+echo '{"global":{"a":"b"},"layout:herdr-t4":{"cmd-p":"old","cmd-x":"mine","cmd-i":"mod.open:new-chat","cmd-k":"mod.open:new-chat"}}' > "$app/keys.json"
 chmod 640 "$app/keys.json"
 review='{"id":"my-review","type":"block","size":{"px":0},"window_drag":true,"content":{"mod":"pulls-review","props":{"block":"my-review","toggle":false}}}'
 jq --argjson review "$review" '.theme = "win98" | (.. | objects | .focus? | objects | .color) = "accent"
@@ -154,6 +154,9 @@ is '.["layout:herdr-t4"]["cmd-x"]' "$app/keys.json" mine
 is '.["mod:t4-picker"]["cmd-w"]' "$app/keys.json" overlay.close
 case "$out" in *"replaced: cmd-p = old"*) ;; *) echo "FAIL check-update: no word of the replaced key"; exit 1 ;; esac
 case "$out" in *"kept, not in the repo: cmd-x = mine"*) ;; *) echo "FAIL check-update: no word of the kept key"; exit 1 ;; esac
+# New chat's old key goes, and says so; the person's own binding to it stays.
+is '.["layout:herdr-t4"] | [has("cmd-i"), .["cmd-k"]]' "$app/keys.json" '[false,"mod.open:new-chat"]'
+case "$out" in *"removed: cmd-i = mod.open:new-chat in layout:herdr-t4"*) ;; *) echo "FAIL check-update: no word of the removed key"; exit 1 ;; esac
 
 # Linux takes keys.linux.json: the same commands on ctrl-alt, merged the same way.
 linux="$tmp/linux-home"
@@ -289,7 +292,6 @@ printf '%s\n' "$out" | grep -F 'chat: off; update.sh --with-chat brings it back'
 HERDR_APP_HOME="$app" "$src/scripts/update.sh" --with-chat >/dev/null
 ok test -f "$app/mods/new-chat/main.js"
 is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands,t4-chat-commands
-is '.["layout:herdr-t4"]["cmd-i"]' "$app/keys.json" mod.open:new-chat
 out=$(update)
 ok test -f "$app/mods/new-chat/main.js"
 

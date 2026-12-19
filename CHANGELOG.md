@@ -4,11 +4,12 @@
 
 - A file link or a tool's file in a chat opens in the Files panel, not in an editor. A file outside the space's folder gets a notice instead. Without the panel (another layout) or in a space over ssh, it still opens in an editor.
 - An agent picked in a tab's `+` menu opens in a chat (Claude Code, Codex, Pi, Antigravity, omp, Devin), in that space's folder. Settings → Agents → New agents open as: Terminal brings back its terminal UI. A space on another machine still gets the terminal UI.
-- The chat comes with the layout: update installs it when Node 24.2 or newer, `npm` and herdr-core's `hc` are on PATH, and says why when it can't. If herdr-chat's own install is there, update leaves it alone: run its `install.sh --uninstall`, then update again. `cmd-i` (`ctrl-alt-i` on Linux) opens New chat.
+- The chat comes with the layout: update installs it when Node 24.2 or newer, `npm` and herdr-core's `hc` are on PATH, and says why when it can't. If herdr-chat's own install is there, update leaves it alone: run its `install.sh --uninstall`, then update again.
 - **Continue as chat** on an agent you haven't sent a message yet starts a fresh chat in its place. A pinned agent stays pinned when it goes to a chat and back.
 - **Continue as terminal**, in a chat's menu and its pane's: the agent's terminal UI takes the chat's place for good, on the same conversation. `/tui` in the chat still opens the terminal UI in a window and comes back to the chat.
 - With Rust's `cargo` installed, update also builds the host of the new chat being written beside this one; the chat sub-agents use it. The first build takes a minute or two.
 - With the new chat's host built, the chat sub-agents (`claude-chat`, `pi-chat`, `codex-chat`, `agy-chat`, `omp-chat`, `devin-chat`) run on it: right-click one → **Open as chat** opens it in a new tab, working or not. It stays its parent's: closing that tab doesn't ask or stop it.
+- A tab's `+` menu opens an agent in the new chat, which needs its host: update builds it when Rust's `cargo` is on PATH, and says when it can't. `cmd-i` (`ctrl-alt-i` on Linux) no longer opens New chat, and update takes that binding out: the `+` menu does that job.
 - Update no longer writes a note in your agents' instructions: each chat sub-agent's template tells an agent to prefer it. Update takes out the note an earlier one wrote, once (that needs `node`).
 - Update also sets up chat sub-agents: `pi-chat`, `claude-chat` and the rest for `hc run`, and Pi's lock extension. `update.sh --without-chat` takes the chat out with its keys (each one said), its templates, and Pi's extension unless it was changed; later updates keep it out until `update.sh --with-chat`.
 

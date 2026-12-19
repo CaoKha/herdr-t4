@@ -5,11 +5,12 @@
 import { shared } from "herdr";
 import { KEY } from "./store.js";
 
-// Herdr's program key → the chat's agent id (new-chat's HERDR_AGENTS: keep the two the same).
+// Herdr's program key → the chat's agent id (t4-chat's AGENTS and HERDR_KEYS: keep them the same).
 export const CHAT_AGENT = { pi: "pi", claude: "claude", "claude-code": "claude", codex: "codex", agy: "agy", antigravity: "agy", omp: "omp", "oh-my-pi": "omp", devin: "devin" };
 
-/** Whether the chat is installed: layout document `doc` floats the new-chat block that takes its commands. */
-export const chatInstalled = (doc) => (doc?.floating ?? []).some((f) => f?.content?.mod === "new-chat");
+/** Whether the chat is installed: layout document `doc` floats the block that takes its commands, t4-chat's or (`mod`)
+ *  herdr-chat's new-chat. */
+export const chatInstalled = (doc, mod = "t4-chat") => (doc?.floating ?? []).some((f) => f?.content?.mod === mod);
 
 /** The chat agent New tab's row for `program` opens in `space`, or null for its terminal UI: the setting `as` (newAgent) says
  *  Terminal, the chat isn't installed, it has no chat, or the space is another machine's (chats run on this computer only). */

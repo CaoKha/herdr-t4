@@ -68,7 +68,7 @@ function continueItems(address) {
   const there = a.app !== "claude-code" ? [] : machines().filter((m) => m.layout === "ready" && m.name !== here)
     .map((m) => [`Continue on ${m.name ?? "this computer"}`, "continue", { address, machine: m.name ?? "" }]);
   // A chat can take over any of its agents' terminal UIs but Devin's.
-  const chat = local && chatInstalled(layout()) && [a.app, a.program?.key].some((key) => CHAT_AGENT[key] && CHAT_AGENT[key] !== "devin");
+  const chat = local && chatInstalled(layout(), "new-chat") && [a.app, a.program?.key].some((key) => CHAT_AGENT[key] && CHAT_AGENT[key] !== "devin");
   return [...there, ...(chat ? [["Continue as chat", "chat", { address }]] : [])];
 }
 

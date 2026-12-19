@@ -17,7 +17,7 @@ vm.runInContext(src, context);
 const { chatPaneOf, withChatFocus, withChats, focusAgent, shownPanes, chatFor } = context.chat;
 
 // New tab's agent rows open a chat by default: here, with the chat installed, for an agent it has; else its terminal UI.
-const withChat = { floating: [{ content: { mod: "new-chat", props: { role: "commands" } } }] }, here = { machine: null };
+const withChat = { floating: [{ content: { mod: "t4-chat", props: { role: "commands" } } }] }, here = { machine: null };
 assert.equal(chatFor({ key: "claude-code" }, here, withChat, "chat"), "claude");
 assert.equal(chatFor({ key: "devin" }, here, withChat, undefined), "devin", "the default is Chat");
 assert.equal(chatFor({ key: "claude-code" }, here, withChat, "terminal"), null, "the setting says Terminal");
