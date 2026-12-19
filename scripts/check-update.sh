@@ -173,11 +173,12 @@ ok test ! -e "$app/data/herdr-t4/chat/donor"
 ok test "$("$host" build | jq -r .build)" = "$(jq -r .build "$cfg")"
 is '[.host, .node, .hc, .build] | map(type) | unique' "$cfg" '["string"]'
 is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands,t4-chat-commands
-# Sub-agents: an hc template per agent on PATH naming the current build (one that isn't the chat's is left alone), the
-# note in each agent's instructions, once however often it runs, and Pi's lock extension.
+# Sub-agents: an hc template per agent on PATH naming the current build, the new chat's host for the agents it runs (one
+# that isn't the chat's is left alone), the note in each agent's instructions, once however often it runs, and Pi's lock
+# extension.
 tpl="$XDG_CONFIG_HOME/herdr-core/templates"
 # (Templates are the person's, one set: the last home updated is the one they name.)
-ok grep -qxE "command: env 'HERDR_APP_HOME=.*' '.*/data/herdr-t4/chat/current/bin/herdr-chat-subagent' --provider pi" "$tpl/pi-chat.md"
+ok grep -qxE "command: env 'HERDR_APP_HOME=.*' '.*/data/herdr-t4/chat-host/current/t4-chat-host' run --agent pi --program '$tmp/bin/pi' --hc '$tmp/bin/hc'" "$tpl/pi-chat.md"
 ok test "$(cat "$tpl/claude-chat.md")" = mine
 ok test "$(readlink "$app/data/herdr-t4/chat/current")" = "$(basename "$(dirname "$(dirname "$host")")")"
 ok cmp -s "$src/chat/extension/herdr-chat-lock.ts" "$HOME/.pi/agent/extensions/herdr-chat-lock.ts"
@@ -200,6 +201,11 @@ mkdir -p "$host_home/hold1" "$host_home/hold2" "$app/data/herdr-t4/chats"
 sh -c 'sleep 60; :' t4-chat-host serve &
 t4_host=$!
 echo "{\"pid\":$t4_host,\"exe\":\"/real$host_home/hold2/t4-chat-host\"}" > "$app/data/herdr-t4/chats/c-live.json"
+# A sub-agent's host (`run`) is one too.
+mkdir -p "$host_home/hold3"
+sh -c 'sleep 60; :' t4-chat-host run &
+t4_sub=$!
+echo "{\"pid\":$t4_sub,\"exe\":\"$host_home/hold3/t4-chat-host\"}" > "$app/data/herdr-t4/chats/c-sub.json"
 echo "{\"pid\":$$,\"exe\":\"$host_home/hold1/t4-chat-host\"}" > "$app/data/herdr-t4/chats/c-crashed.json"
 # An agent the shell running this doesn't find keeps the path recorded before, while that path is there.
 printf '%s\n' '#!/bin/sh' > "$tmp/elsewhere-zz"
@@ -207,11 +213,12 @@ chmod +x "$tmp/elsewhere-zz"
 jq --arg p "$tmp/elsewhere-zz" '.devin = $p | .agy = "/nowhere/agy"' "$cfg" > "$tmp/cfg.json" && cp "$tmp/cfg.json" "$cfg"
 PATH="$tmp/bin:$(dirname "$(command -v node)"):/usr/bin:/bin" HERDR_APP_HOME="$app" "$src/scripts/update.sh" >/dev/null
 is .devin "$cfg" "$tmp/elsewhere-zz"
+ok grep -qxE "command: env 'HERDR_APP_HOME=.*' '.*/data/herdr-t4/chat/current/bin/herdr-chat-subagent' --provider devin" "$tpl/devin-chat.md"
 is 'has("agy")' "$cfg" false
 ok test "$(jq -r .host "$cfg")" = "$host"
 ok test ! -e "$app/data/herdr-t4/chat/old1-1"
 ok test -d "$app/data/herdr-t4/chat/old2-1"
-ok test "$(host_builds)" = "$built""hold2 "
+ok test "$(host_builds)" = "$built""hold2 hold3 "
 ok test "$(readlink "$host_home/current")" = "${built% }"
 ok test "$(wc -l < "$CARGO_LOG")" -eq "$builds"
 is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands,t4-chat-commands
@@ -236,7 +243,10 @@ kill "$fake_host"
 # The new chat's running host stops it too.
 if HERDR_APP_HOME="$app" "$src/scripts/update.sh" --without-chat 2>/dev/null; then echo "FAIL check-update: a running new chat didn't stop --without-chat"; fail=1; fi
 diff -qr "$before" "$app" >/dev/null || { echo "FAIL check-update: the install changed despite a running new chat"; fail=1; }
-kill "$t4_host"
+kill "$t4_host"; wait "$t4_host" 2>/dev/null || :
+# And a sub-agent's.
+if HERDR_APP_HOME="$app" "$src/scripts/update.sh" --without-chat 2>/dev/null; then echo "FAIL check-update: a running sub-agent didn't stop --without-chat"; fail=1; fi
+kill "$t4_sub"
 # Then all an install put in goes, keys too (the person's own to new-chat as well, each said); their template, a template
 # another home installed, a Pi extension that isn't this version's, and settings stay.
 sed "s|HERDR_APP_HOME=$app'|HERDR_APP_HOME=/other'|" "$tpl/pi-chat.md" > "$tpl/codex-chat.md"

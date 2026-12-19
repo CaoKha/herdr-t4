@@ -16,6 +16,8 @@ export const chatInstalled = (doc) => (doc?.floating ?? []).some((f) => f?.conte
 export const chatFor = (program, space, doc, as) => (as !== "terminal" && !space?.machine && chatInstalled(doc) && CHAT_AGENT[program?.key]) || null;
 
 export const isChatHost = (t) => Boolean(t?.labels?.["herdr-chat.chat"] || t?.labels?.["t4-chat.chat"]);
+/** A t4-chat host another agent started with `hc run` (chat-host `run`): its parent ends it, never the chat pane that shows it. */
+export const isSubAgentChat = (t) => t?.labels?.["t4-chat.role"] === "subagent";
 const isChatPane = (p) => p.mod === "chat";
 // The chats whose pane is still there: the record of one whose view never closed outlives it.
 const t4Chats = (ps) => Object.entries(shared(KEY.chats) ?? {}).filter(([pane]) => ps.some((p) => p.pane === pane)).map(([pane, c]) => ({ ...c, pane }));

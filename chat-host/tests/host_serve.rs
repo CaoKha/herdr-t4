@@ -263,3 +263,48 @@ async fn hc_send_reaches_the_agent_and_the_terminal_shows_status_and_transcript(
         assert!(out.contains(part), "{part:?} in {out:?}");
     }
 }
+
+#[tokio::test]
+async fn a_sub_agent_makes_its_own_chat_in_its_folder_and_labels_its_terminal() {
+    let dir = Dir::new();
+    let hc = dir.0.join("hc");
+    std::fs::write(&hc, "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$(dirname \"$0\")/labelled\"\n").expect("a fake hc");
+    std::fs::set_permissions(&hc, std::os::unix::fs::PermissionsExt::from_mode(0o755)).expect("an executable hc");
+    let fake = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fake-claude.sh");
+    let mut host = Command::new(env!("CARGO_BIN_EXE_t4-chat-host"))
+        .args(["run", "--agent", "claude"])
+        .arg("--program")
+        .arg(fake)
+        .arg("--hc")
+        .arg(&hc)
+        .current_dir(&dir.0)
+        .env("HERDR_APP_HOME", dir.0.join("app"))
+        .env("HC_TERMINAL_ID", "t9")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .expect("the host starts");
+    let chats = dir.0.join("app/data/herdr-t4/chats");
+    let (chat, entry) = timeout(WAIT, async {
+        loop {
+            let found = std::fs::read_dir(&chats).into_iter().flatten().flatten().find_map(|f| {
+                let chat = f.path().file_name()?.to_str()?.strip_suffix(".json")?.to_owned();
+                let entry: Value = serde_json::from_slice(&std::fs::read(f.path()).ok()?).ok()?;
+                entry["port"].is_u64().then_some((chat, entry))
+            });
+            if let Some(found) = found {
+                return found;
+            }
+            sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("a registry entry in time");
+    let labelled = std::fs::read_to_string(dir.0.join("labelled")).expect("it labelled its terminal");
+    assert_eq!(labelled.lines().collect::<Vec<_>>(), ["label", "t9", &format!("t4-chat.chat={chat}"), "t4-chat.role=subagent", "t4-chat.agent=claude"]);
+    let mut client = Client::connect(&entry, entry["token"].as_str().expect("a token")).await;
+    client.until(|r| r["t"] == "snapshot").await;
+    client.send(json!({ "t": "close" })).await;
+    assert_eq!(timeout(WAIT, host.wait()).await.expect("it exits").expect("a status").code(), Some(0));
+}

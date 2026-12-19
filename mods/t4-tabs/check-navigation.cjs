@@ -868,6 +868,13 @@ async function check() {
     f.labelled.length = 0;
     await view.handle(asked.slice("t4-tabs.".length), f.cx);
     assert.deepEqual([f.calls.at(-1), f.labelled.at(-1)], [["tab.close", { id: "a", confirmed: true }], ["kill", "t9"]], "and so does its tab's");
+    // A sub-agent's chat: its parent runs it, so closing the chat or its tab ends nothing and asks nothing.
+    f.terminals()[0].labels["t4-chat.role"] = "subagent";
+    f.labelled.length = 0;
+    const asks = f.overlays.length;
+    await view.handle("close-pane:pc", f.cx);
+    await view.handle("close-tab:a", f.cx);
+    assert.deepEqual([f.overlays.length, f.calls.slice(-2), f.labelled], [asks, [["pane.close", { pane: "pc" }], ["tab.close", { id: "a" }]], []]);
   }
 
   // Another window on the core finds Home by its own name, and nothing that only looks like it.

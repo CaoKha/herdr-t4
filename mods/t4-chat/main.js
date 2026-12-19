@@ -1,10 +1,11 @@
 // t4-chat: a chat with an agent, drawn from what its host (chat-host/) sends, and the person's messages and answers sent
 // back. The host owns the chat; this pane draws its copy (records.js) and starts the host when none runs.
 //
-// As a pane (props {chat, agent, cwd}): the chat, which also tells the layout what its agent does (place.js). As the
-// layout's empty floating block (props {role: "commands"}), the commands another mod or a key runs while no chat is open:
-// `t4-chat.dev-new:<agent>` (claude or pi) opens a chat in a new tab, for the focused terminal's folder, else the space's;
-// and it ends the hosts whose chat pane closed. Nothing points the person here yet.
+// As a pane (props {chat, agent, cwd, subagent?}): the chat, which also tells the layout what its agent does (place.js); a
+// sub-agent's only reaches the host its parent started. As the layout's empty floating block (props {role: "commands"}),
+// the commands another mod or a key runs while no chat is open: `t4-chat.dev-new:<agent>` (claude or pi) opens a chat in
+// a new tab, for the focused terminal's folder, else the space's; `t4-chat.open:<address>` opens a sub-agent's chat (the
+// agent menu's Open as chat); and it ends the hosts whose chat pane closed.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, TextareaState } from "gpui-base";
 import { checking, focused, hc, home, knownAgents, nextCommand, notify, panes, props, run, spaces, terminals, theme, window } from "herdr";
@@ -52,6 +53,17 @@ function openChat(agent) {
   run("tab.new", { mod: "t4-chat", props: { chat, agent, cwd } });
 }
 
+/** A sub-agent's chat (chat-host `run`), by its terminal's labels: in a new tab of a space on this computer, reaching the
+ *  host that runs it. */
+function openSubAgent(address) {
+  const k = terminals().find((t) => t.address === address);
+  const chat = k?.labels?.["t4-chat.chat"], agent = k?.labels?.["t4-chat.agent"];
+  if (!chat || !AGENTS[agent] || address.includes("/")) throw new Error(`${address} isn't a sub-agent's chat on this computer.`);
+  const space = spaces().find((s) => s.id === focused()?.space);
+  if (space?.machine) throw new Error(`This space is on ${space.machine}: chats run on this computer only.`);
+  run("tab.new", { mod: "t4-chat", props: { chat, agent, cwd: k.cwd, subagent: true } });
+}
+
 /** Ends the hosts whose chat pane closed (place.js orphans). An app that quits leaves its panes: their hosts live on. */
 async function sweep(cx) {
   const missing = new Map();
@@ -67,8 +79,9 @@ async function commands() {
     const c = await nextCommand();
     try {
       if (c.startsWith("dev-new:")) openChat(c.slice(8));
+      else if (c.startsWith("open:")) openSubAgent(c.slice(5));
     } catch (e) {
-      notify({ title: "New chat", body: String(e?.message ?? e), level: "error" });
+      notify({ title: c.startsWith("open:") ? "Open as chat" : "New chat", body: String(e?.message ?? e), level: "error" });
     }
   }
 }
@@ -86,6 +99,7 @@ export default class Chat extends View {
     this.id = p.chat;
     this.agent = p.agent;
     this.cwd = p.cwd;
+    this.subagent = Boolean(p.subagent);
     this.chat = emptyChat();
     this.link = null;
     /** This chat's pane, once the layout document names it, and what the layout was last told of its agent. */
@@ -137,7 +151,7 @@ export default class Chat extends View {
     while (open()) {
       const entry = await registry(this.id);
       if (!open()) return;
-      const step = nextStep(entry, this.stand, { now: Date.now(), hostAt: (a) => runsHost(a, this.id) });
+      const step = nextStep(entry, this.stand, { now: Date.now(), hostAt: (a) => runsHost(a, this.id), own: !this.subagent });
       if (step === "connect") await this.linked(entry, open, cx);
       else if (step === "start") await this.start(entry, cx);
       else if (step === "failed") this.set({ phase: "failed", error: "The chat's host didn't start." }, cx);
@@ -357,17 +371,18 @@ export default class Chat extends View {
     return root;
   }
 
-  /** The chat's title and where it stands; Start again once its host ended or failed, or its agent exited. */
+  /** The chat's title and where it stands; Start again once its host ended or failed, or its agent exited, but for a
+   *  sub-agent's, which its parent started. */
   header(t) {
     const s = this.chat.status, state = this.chat.state, stand = this.stand;
     const linked = stand.phase === "linked", exited = linked && s.phase === "exited";
     const what = stand.phase === "failed" ? stand.error
-      : { new: "Starting…", starting: "Starting…", dropped: "Connecting…", ended: "The chat's host ended" }[stand.phase]
+      : { new: "Starting…", starting: "Starting…", dropped: "Connecting…", ended: this.subagent ? "The sub-agent ended" : "The chat's host ended" }[stand.phase]
       ?? { starting: "Starting…", waiting: "Waiting for the terminal UI to close…", idle: null, busy: null }[s.phase]
       ?? (s.phase === "exited" ? (s.why ? `Exited: ${s.why}` : `Exited (${s.code ?? "signal"})`) : null);
     return h_flex().h(40).flex_none().px(12).gap(8).items_center().border_b_1().border_color(t.border).text_size(ui(13))
       .child(div().font_medium().truncate().child(state?.title ?? this.chat.agent ?? AGENTS[this.agent] ?? "Chat"))
       .child(div().flex_1().min_w(0).truncate().text_color(stand.phase === "failed" || exited ? t.ansi1 : t.dim).child(what ?? ""))
-      .when(stand.phase === "ended" || stand.phase === "failed" || exited, (h) => h.child(button(t, "t4-chat-again", { variant: "outline", size: "xs", text: "Start again", disabled: this.restart, act: (cx) => this.again(cx) })));
+      .when(!this.subagent && (stand.phase === "ended" || stand.phase === "failed" || exited), (h) => h.child(button(t, "t4-chat-again", { variant: "outline", size: "xs", text: "Start again", disabled: this.restart, act: (cx) => this.again(cx) })));
   }
 }

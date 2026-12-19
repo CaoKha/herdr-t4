@@ -54,7 +54,7 @@ impl FromStr for Agent {
 
 impl Agent {
     /// The id Herdr knows the agent by, which is also its program's name.
-    fn id(self) -> &'static str {
+    pub fn id(self) -> &'static str {
         match self {
             Self::Claude => "claude",
             Self::Pi => "pi",

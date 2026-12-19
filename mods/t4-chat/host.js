@@ -46,16 +46,16 @@ export const runsHost = (address, chat) => terminals().some((t) => t.address ===
  * The pane's next step, from the chat's registry `entry` and where the pane stands: connect to the host that runs, start
  * one (only before it ever reached one), wait for the one it started, or stop: the host ended, or its start failed. A
  * host runs while its terminal does (one killed outright leaves its port in the registry); a registry with no terminal
- * is a host started outside Herdr, trusted by its port.
+ * is a host started outside Herdr, trusted by its port. A pane that doesn't `own` its chat (a sub-agent's) never starts one.
  * @param {{ port?: number, terminal?: string | null } | null} entry @param {Stand} stand
- * @param {{ now: number, hostAt: (address: string) => boolean }} o
+ * @param {{ now: number, hostAt: (address: string) => boolean, own?: boolean }} o
  * @returns {"connect" | "start" | "wait" | "ended" | "failed"}
  */
-export function nextStep(entry, stand, { now, hostAt }) {
+export function nextStep(entry, stand, { now, hostAt, own = true }) {
   if (entry?.port && (!entry.terminal || hostAt(entry.terminal))) return "connect";
   if (stand.phase === "starting") {
     const age = now - stand.at;
     return age < START_WITHIN && (age < LISTED_WITHIN || hostAt(stand.address)) ? "wait" : "failed";
   }
-  return stand.phase === "new" ? "start" : "ended";
+  return stand.phase === "new" && own ? "start" : "ended";
 }

@@ -2,7 +2,7 @@ import { checking, exec, spaces, panes, agents, terminals, machines, run, openOv
 import { namer, programOf, isSubAgent } from "./name.js";
 import { subAgents, terminalByAddress } from "./tree.js";
 import { focusAgent, focusPane } from "./zoom.js";
-import { chatFor, shownPanes, withChats } from "./chat.js";
+import { chatFor, isSubAgentChat, shownPanes, withChats } from "./chat.js";
 import { agentStep } from "./agent-step.js";
 import { newChat, newTab, placeOf } from "./project.js";
 import { lookAgents } from "./known-agents.js";
@@ -272,9 +272,9 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     const space = spaces().find(s => s.tabs.some(c => c.id === id));
     // A key pressed out of habit doesn't take Home and what's there with it.
     if (!space || space.id === homeId()) return null;
-    const tab = space.tabs.find(c => c.id === id), mine = onScreen().filter(p => p.tab === id);
-    const live = mine.filter(p => p.terminal), terminals = new Set(live.map(p => p.terminal));
-    return { space: space.id, tab, mine, live, terminals, closesSpace: space.tabs.length === 1 };
+    const tab = space.tabs.find(c => c.id === id), mine = onScreen().filter(p => p.tab === id), all = terminals();
+    const live = mine.filter(p => runsHere(p, all)), ends = new Set(live.map(p => p.terminal));
+    return { space: space.id, tab, mine, live, terminals: ends, closesSpace: space.tabs.length === 1 };
   }
 
   function askTabClose(scope, idle, cx) {
@@ -315,11 +315,16 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
   }
 
   const onScreen = () => shownPanes(panes(), terminals());
+  // A sub-agent's chat shows a program its parent runs: closing the chat ends nothing.
+  const runsHere = (p, all) => Boolean(p.terminal) && !isSubAgentChat(all.find(k => k.address === p.terminal));
   // A t4-chat's host has no pane to close with its chat (docs/adr/0024): a close the person confirmed ends it now, not at
   // the chat's sweep.
   const endChats = (ps) => {
     const all = terminals();
-    for (const p of ps) if (p.chat && all.find(k => k.address === p.terminal)?.labels?.["t4-chat.chat"]) hc(["kill", p.terminal]);
+    for (const p of ps) {
+      const k = all.find(k => k.address === p.terminal);
+      if (p.chat && k?.labels?.["t4-chat.chat"] && !isSubAgentChat(k)) hc(["kill", p.terminal]);
+    }
   };
 
   async function closePaneNow(pane) {
@@ -386,7 +391,7 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     if (inHome && last) return;
     // A space's last pane closes the space, and Herdr asks that itself; not a chat's: Herdr counts herdr-chat's hidden host
     // pane, and sees no program in a t4-chat's.
-    if (!p.terminal || (last && !p.chat) || await atPrompt(p.terminal)) return closePaneNow(pane);
+    if (!runsHere(p, terminals()) || (last && !p.chat) || await atPrompt(p.terminal)) return closePaneNow(pane);
     ask([namer()(p)], "", `t4-tabs.close-pane-now:${pane}`, cx);
   }
 

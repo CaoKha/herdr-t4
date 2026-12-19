@@ -40,7 +40,8 @@ export function chatPanes(doc) {
 export function orphans(doc, terms, missing, now) {
   if (!doc?.spaces) return [];
   const open = new Set(chatPanes(doc).map((c) => c.chat));
-  const hosts = terms.filter((t) => t.state === "live" && t.labels?.["t4-chat.chat"] && !t.address.includes("/"));
+  // A sub-agent's host is its parent's to end.
+  const hosts = terms.filter((t) => t.state === "live" && t.labels?.["t4-chat.chat"] && t.labels["t4-chat.role"] !== "subagent" && !t.address.includes("/"));
   for (const address of missing.keys()) if (!hosts.some((h) => h.address === address)) missing.delete(address);
   const out = [];
   for (const h of hosts) {

@@ -234,6 +234,17 @@ assert.deepEqual(choose({ tab: "space", target: { id: "s1" } }, "Close"), [["spa
   // One with no pane (a sub-agent the parent still holds): only its address.
   terms = [{ address: "t1", state: "live", status: "working", labels: {} }, { address: "t3", parent: "t1", state: "live", status: "done", labels: {} }];
   assert.deepEqual(JSON.parse(JSON.stringify(items({ tab: "agent", target: { address: "t3" } }, null).map((it) => it[0]))), ["Copy address", "Send back to t1"]);
+  // One started as a t4-chat (chat-host run): it opens as a chat, working or not, until a pane shows it.
+  Object.assign(terms[1], { status: "working", labels: { "t4-chat.chat": "c-5", "t4-chat.role": "subagent", "t4-chat.agent": "claude" } });
+  const t3 = () => JSON.parse(JSON.stringify(items({ tab: "agent", target: { address: "t3" } }, null).map((it) => it[0])));
+  assert.deepEqual(t3(), ["Open as chat", "Copy address", "Send back to t1"]);
+  assert.deepEqual(choose({ tab: "agent", target: { address: "t3" } }, "Open as chat"), [["t4-chat.open:t3"]]);
+  paneList.push({ pane: "pc", tab: "b1", terminal: null, mod: "t4-chat" });
+  state["t4-chat.chats"] = { pc: { tab: "b1", host: "t3" } };
+  assert.ok(!t3().includes("Open as chat"), "a pane shows it");
+  delete state["t4-chat.chats"]; paneList.pop();
+  terms[1].state = "exited";
+  assert.ok(!t3().includes("Open as chat"), "not once it ended");
   terms = [{ address: "t1", labels: {} }]; agentList = [];
 
   // Rename / Rename tab rules aligned with shared/name.js.

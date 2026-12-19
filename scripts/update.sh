@@ -97,14 +97,15 @@ if [ "$theirs" = false ] && { [ "$want_chat" = false ] || { [ -z "$want_chat" ] 
 # binary it started with. Its chats' registry is data/herdr-t4/chats.
 host_home="$app/data/herdr-t4/chat-host"
 t4_chats="$app/data/herdr-t4/chats"
-# The builds the new chat's running hosts run, one name per line: a registry's pid running `t4-chat-host serve`. By
+# The builds the new chat's running hosts run, one name per line: a registry's pid running `t4-chat-host serve` (or
+# `run`, a sub-agent's). By
 # name: the registry's path is the real one, and this home's may go through a symlink.
 t4_hosts_running() {
   for f in "$t4_chats"/*.json; do
     [ -f "$f" ] || continue
     jq -r 'select(.pid and .exe) | "\(.pid) \(.exe)"' "$f" 2>/dev/null || :
   done | while read -r pid exe; do
-    ! ps -o args= -p "$pid" 2>/dev/null | grep -q 't4-chat-host serve' || basename "$(dirname "$exe")"
+    ! ps -o args= -p "$pid" 2>/dev/null | grep -qE 't4-chat-host (serve|run)' || basename "$(dirname "$exe")"
   done
 }
 # A chat's host still running: its registry's pid runs the host (a crash leaves the pid, which another program may get).
@@ -253,7 +254,7 @@ if [ "$remove_chat" = false ]; then
   if [ -x "$host_home/$host_sum/t4-chat-host" ]; then
     host=true
   elif ! cargo=$(command -v cargo || command -v "$HOME/.cargo/bin/cargo"); then
-    # Nothing uses it yet: a home without Rust goes without, unsaid.
+    # A home without Rust goes without, unsaid: its sub-agents stay on herdr-chat's host.
     :
   elif echo "chat host: building it with cargo" >&2 && "$cargo" build --release --locked --quiet --manifest-path "$src/chat-host/Cargo.toml" --target-dir "$host_target" >&2; then
     host=true
@@ -416,10 +417,13 @@ if [ "$chat" = true ]; then
     f="$tpl_dir/$a-chat.md"
     if [ -f "$f" ] && ! grep -qx 'installed-by: herdr-chat' "$f"; then continue; fi
     case $a in (pi) name=Pi ;; (claude) name="Claude Code" ;; (codex) name=Codex ;; (agy) name=Antigravity ;; (devin) name=Devin ;; (*) name=$a ;; esac
+    # The new chat's host, once one is installed (this run's or an earlier one's), runs the agents it knows.
+    command="'$chat_home/current/bin/herdr-chat-subagent' --provider $a"
+    case $a in (claude|pi) [ ! -x "$host_home/current/t4-chat-host" ] || command="'$host_home/current/t4-chat-host' run --agent $a --program '$(printf '%s' "$agents" | jq -r --arg a "$a" '.[$a]')' --hc '$hc'" ;; esac
     { mkdir -p "$tpl_dir" && cat > "$f"; } 2>/dev/null <<EOF || chat_say "couldn't write $f"
 ---
 description: $name as a sub-agent the person can open as a chat in Herdr (its row in the agents list). Give it the task in hc run.
-command: env 'HERDR_APP_HOME=$app' '$chat_home/current/bin/herdr-chat-subagent' --provider $a
+command: env 'HERDR_APP_HOME=$app' $command
 installed-by: herdr-chat
 ---
 You are a sub-agent: another agent started you with hc run and gave you the task below. Stay within it. The person may also write to you here.

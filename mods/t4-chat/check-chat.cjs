@@ -40,8 +40,8 @@ const context = vm.createContext({
 });
 const scrolled = [];
 const read = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
-vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
-const { linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
+vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
+const { openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
@@ -79,6 +79,8 @@ assert.equal(step(null, { phase: "starting", address: "t1", at: 99000 }, () => f
 assert.equal(step(null, { phase: "starting", address: "t1", at: 90000 }), "wait");
 assert.equal(step(null, { phase: "starting", address: "t1", at: 90000 }, () => false), "failed", "its terminal ended");
 assert.equal(step(null, { phase: "starting", address: "t1", at: 0 }), "failed", "too long");
+// A sub-agent's chat only reaches the host its parent started.
+assert.equal(nextStep({ port: null, session: "s" }, { phase: "new" }, { now: 0, hostAt: () => true, own: false }), "ended");
 
 // The pane, driven: each sleep waits for the check to let it go.
 let sleeping = [];
@@ -323,9 +325,11 @@ function pane(entry = null, terms = []) {
   assert.deepEqual(plain(chatPanes(await readDoc())), [{ chat: "c-1", pane: "p2", tab: "a" }, { chat: "c-2", pane: "p3", tab: "b" }]);
 
   // A host whose chat has no pane is ended once it has been so for ORPHAN_AFTER; one whose pane comes back, a document that
-  // can't be read, another machine's host (its chat is in its own document), one that ended or another terminal ends nothing.
+  // can't be read, another machine's host (its chat is in its own document), a sub-agent's (its parent's to end), one that
+  // ended or another terminal ends nothing.
   const hostOf = (address, chat, state = "live") => ({ address, state, labels: { "t4-chat.chat": chat } });
-  const missing = new Map(), hosts = [hostOf("t5", "c-1"), hostOf("t6", "c-9"), hostOf("t7", "c-8"), hostOf("box/t5", "c-7"), hostOf("t4", "c-6", "exited"), { address: "t9", state: "live", labels: {} }];
+  const sub = { address: "t3", state: "live", labels: { "t4-chat.chat": "c-5", "t4-chat.role": "subagent" } };
+  const missing = new Map(), hosts = [hostOf("t5", "c-1"), hostOf("t6", "c-9"), hostOf("t7", "c-8"), hostOf("box/t5", "c-7"), hostOf("t4", "c-6", "exited"), sub, { address: "t9", state: "live", labels: {} }];
   assert.deepEqual(plain(orphans(host.doc, hosts, missing, 0)), []);
   assert.deepEqual(plain(orphans(null, hosts, missing, ORPHAN_AFTER)), [], "no document");
   const back = { spaces: [...host.doc.spaces, { id: "s2", tabs: [{ id: "d", root: node("p8", { mod: "t4-chat", props: { chat: "c-8" } }) }] }] };
@@ -335,6 +339,16 @@ function pane(entry = null, terms = []) {
   assert.deepEqual(plain(orphans(host.doc, hosts, missing, 2 * ORPHAN_AFTER)), ["t6", "t7"]);
   orphans(host.doc, [hosts[0]], missing, ORPHAN_AFTER);
   assert.equal(missing.size, 0, "ended hosts are forgotten");
+
+  // Open as chat: a sub-agent's chat in a new tab, by its terminal's labels, reaching its host.
+  host.terms = [{ ...sub, cwd: "/w/sub", labels: { ...sub.labels, "t4-chat.agent": "claude" } }, { address: "t9", state: "live", labels: {} }];
+  ran.length = 0;
+  openSubAgent("t3");
+  assert.deepEqual(plain(ran), [["tab.new", { mod: "t4-chat", props: { chat: "c-5", agent: "claude", cwd: "/w/sub", subagent: true } }]]);
+  assert.throws(() => openSubAgent("t9"), /isn't a sub-agent's chat/);
+  host.terms[0].address = "box/t3";
+  assert.throws(() => openSubAgent("box/t3"), /on this computer/, "another machine's");
+  host.terms = [];
 
   // The agent's word: an ask or a bad exit needs the person, busy works; no host, no word.
   const words = [[{ phase: "failed" }, {}], [{ phase: "starting" }, {}], [{ phase: "linked" }, { phase: "exited", code: 1 }], [{ phase: "linked" }, { phase: "exited", code: 0 }],
