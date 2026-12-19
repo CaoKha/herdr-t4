@@ -2,6 +2,7 @@
 //! and the host's commands into lines for its input.
 use crate::timeline::{ItemId, Timeline};
 use serde::Serialize;
+use std::time::Instant;
 use tokio::sync::oneshot;
 
 /// How many commands wait for the agent's shell before the host waits too.
@@ -10,11 +11,11 @@ pub const COMMANDS_WAITING: usize = 64;
 /// An answer to an ask. One the ask didn't offer (a pick past its choices, answers to a permission) leaves it open.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
-    /// A permission's choice, by its place in the list.
+    /// A permission's choice or a choose's option, by its place in the list.
     Pick(usize),
     /// A question ask's answers, one per question in order.
     Answers(Vec<Picked>),
-    /// To a permission, a no with the person's reason.
+    /// An input's text; to a permission, a no with the person's reason.
     Text(String),
     /// Closed without an answer.
     Dismiss,
@@ -93,4 +94,10 @@ pub trait Adapter: Send + 'static {
     fn set(&mut self, setting: Setting, value: String, tl: &mut Timeline, out: &mut Writes);
     /// A stop is under way: the agent is ended if it doesn't stop in time.
     fn stopping(&self) -> bool;
+    /// When the agent next stops waiting for an ask on its own, without saying so.
+    fn deadline(&self) -> Option<Instant> {
+        None
+    }
+    /// Closes the asks the agent no longer waits for at `now`.
+    fn expire(&mut self, _now: Instant, _tl: &mut Timeline) {}
 }

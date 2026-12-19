@@ -258,7 +258,7 @@ async fn run<A: Adapter, V: View>(adapter: A, start: Start, mut commands: mpsc::
         if last.is_some() {
             break Ended::Closed;
         }
-        let stop_by = chat.stop_by;
+        let (stop_by, deadline) = (chat.stop_by, chat.adapter.deadline().map(Instant::from_std));
         tokio::select! {
             line = lines.next_segment() => match line {
                 Ok(Some(line)) => chat.line(&line),
@@ -270,6 +270,10 @@ async fn run<A: Adapter, V: View>(adapter: A, start: Start, mut commands: mpsc::
             },
             _ = child.wait() => break Ended::Exited,
             () = sleep_until(stop_by.unwrap_or_else(Instant::now)), if stop_by.is_some() => break Ended::Unstoppable,
+            () = sleep_until(deadline.unwrap_or_else(Instant::now)), if deadline.is_some() => {
+                chat.adapter.expire(Instant::now().into_std(), &mut chat.tl);
+                chat.flush();
+            }
             next = commands.recv() => last = next.map_or(Some(Last::Close), |c| chat.command(c)),
         }
     };
