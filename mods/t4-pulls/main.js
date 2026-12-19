@@ -13,7 +13,7 @@ import { listPRs, prDetail, writePR, reviewerCandidates, OPEN_PAGE } from "./gh.
 import { discoverRepo, ghProblem, githubParts, ownerName } from "./github.js";
 import { ownBranchPRs, stackedOn, prState, rollupKind, CHECK_LOOK, checksOf, reviewersOf, REVIEW_LOOK, verdict, tallies, TONE_COLOR, stackOf, matches,
   fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace, threadRows, suggestionRows, threadShut, checksOpenByDefault, sectionSummary, withRequest, reviewerChoices,
-  canPush, mergeMethods, mergeChoice, mergeReady } from "./model.js";
+  mergeMethods, mergeChoice, mergeReady } from "./model.js";
 import { initPictures } from "./pictures.js";
 import { codeFont, diffRowsOf, hunkView, languageOf } from "./code.js";
 import { inlineMenu, menuPopup } from "./inline-menu.js";
@@ -227,17 +227,17 @@ export default class Pulls extends View {
   }
 
   // Merge asks first, as closing a terminal does; the dialog names the PR, its base and the method, its button GitHub's
-  // Confirm merge / Confirm squash and merge.
+  // Confirm merge / Confirm squash and merge / Confirm rebase and merge.
   askMerge(st, pr, method, cx) {
     if (!mergeMethods(pr).some((m) => m.method === method) || !pr.headRefOid) return;
     if (this.asking) closeOverlay(this.asking);
-    const squash = method === "squash";
+    const base = pr.baseRefName, n = pr.number;
+    const ask = { merge: [`Merge #${n} into ${base}?`, `Adds #${n}'s commits to ${base}`, "Confirm merge"],
+      squash: [`Squash and merge #${n} into ${base}?`, `Combines #${n}'s commits into one on ${base}`, "Confirm squash and merge"],
+      rebase: [`Rebase and merge #${n} into ${base}?`, `Rebases #${n}'s commits onto ${base}`, "Confirm rebase and merge"] }[method];
     this.asking = openOverlay({ mod: "t4-actions", kind: "dialog", frame: "none", width: 512, props: {
-      actions: "confirm",
-      title: `${squash ? "Squash and merge" : "Merge"} #${pr.number} into ${pr.baseRefName}?`,
-      detail: `${squash ? `Combines #${pr.number}'s commits into one on ${pr.baseRefName}` : `Adds #${pr.number}'s commits to ${pr.baseRefName}`}. This can't be undone here.`,
-      yes: squash ? "Confirm squash and merge" : "Confirm merge",
-      command: { name: `t4-pulls.merge:${pr.number}:${method}:${pr.headRefOid}:${st.id}` } } });
+      actions: "confirm", title: ask[0], detail: `${ask[1]}. This can't be undone here.`, yes: ask[2],
+      command: { name: `t4-pulls.merge:${n}:${method}:${pr.headRefOid}:${st.id}` } } });
     cx.notify();
   }
 
@@ -459,14 +459,10 @@ export default class Pulls extends View {
   }
 
   // Under the verdict, GitHub's merge control: the chosen method's button, and a chevron opening the methods when the
-  // repository allows both; greyed with the verdict as the reason until it says Ready to merge. A repository allowing only
-  // rebase merging says so; this page doesn't send that.
+  // repository allows more than one; greyed with the verdict as the reason until it says Ready to merge.
   mergeRow(st, pr, t) {
     const methods = mergeMethods(pr);
-    if (!methods.length) {
-      return canPush(pr) ? h_flex().id("t4-pulls-merge").pt(8).text_size(ui(12)).text_color(t.dim)
-        .child("Only rebase merging is allowed on this repository: merge it on GitHub.") : div();
-    }
+    if (!methods.length) return div();
     const busy = Boolean(st.writing), mine = st.writing?.kind === "merge" ? st.writing.method : null, ready = mergeReady(pr);
     const disabled = busy || !ready, reason = busy ? BUSY : verdict(pr).text, key = this.reviewKey(st, pr);
     const chosen = mergeChoice(pr, methods, this.mergePick.get(key)), label = mine === chosen.method ? "Merging…" : chosen.label;

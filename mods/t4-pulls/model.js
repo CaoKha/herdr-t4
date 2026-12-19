@@ -143,6 +143,7 @@ export function verdict(pr) {
 const MERGE_METHODS = [
   { method: "merge", label: "Merge pull request", menuLabel: "Create a merge commit", flag: "mergeCommitAllowed" },
   { method: "squash", label: "Squash and merge", menuLabel: "Squash and merge", flag: "squashMergeAllowed" },
+  { method: "rebase", label: "Rebase and merge", menuLabel: "Rebase and merge", flag: "rebaseMergeAllowed" },
 ];
 
 /** Whether the viewer can push to the repository (unknown, as a GitHub App returns, is left to GitHub). */
@@ -153,10 +154,10 @@ export function mergeMethods(pr) {
   return pr.state === "OPEN" && canPush(pr) ? MERGE_METHODS.filter((m) => pr[m.flag] === true).map(({ method, label, menuLabel }) => ({ method, label, menuLabel })) : [];
 }
 
-/** The method the control shows: the person's pick, else GitHub's viewer default (`MERGE`/`SQUASH`), else the first allowed. */
+/** The method the control shows: the person's pick, else GitHub's viewer default, else the first allowed. */
 export function mergeChoice(pr, methods, chosen = null) {
   const pick = (method) => methods.find((m) => m.method === method);
-  return pick(chosen) ?? pick({ MERGE: "merge", SQUASH: "squash" }[pr.viewerDefaultMergeMethod]) ?? methods[0] ?? null;
+  return pick(chosen) ?? pick({ MERGE: "merge", SQUASH: "squash", REBASE: "rebase" }[pr.viewerDefaultMergeMethod]) ?? methods[0] ?? null;
 }
 
 /** Whether the page's verdict allows merging now; the merge control stays disabled with the verdict as the reason otherwise. */

@@ -21,7 +21,7 @@ export async function listPRs({ repo, branch }) {
 }
 
 const DETAIL = `query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) {
-  mergeCommitAllowed squashMergeAllowed viewerDefaultMergeMethod viewerPermission
+  mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed viewerDefaultMergeMethod viewerPermission
   pullRequest(number: $number) {
   ${CARD} body bodyHTML headRefOid baseRefOid mergeable mergeStateStatus reviewDecision viewerCanUpdate
   latestOpinionatedReviews(first: 50) { nodes { state author { login } } }
@@ -42,8 +42,8 @@ export async function prDetail(repo, number) {
   const [data, asked, talk] = await Promise.all([gql(DETAIL, vars), settled(gql(REQUESTS, vars)), settled(conversation(repo, number))]);
   const repoData = data?.repository, pr = repoData?.pullRequest;
   if (!pr) throw new Error(`GitHub: #${number} isn't there, or this gh login can't read it.`);
-  return { ...pr, mergeCommitAllowed: repoData.mergeCommitAllowed, squashMergeAllowed: repoData.squashMergeAllowed, viewerDefaultMergeMethod: repoData.viewerDefaultMergeMethod,
-    viewerPermission: repoData.viewerPermission,
+  return { ...pr, mergeCommitAllowed: repoData.mergeCommitAllowed, squashMergeAllowed: repoData.squashMergeAllowed, rebaseMergeAllowed: repoData.rebaseMergeAllowed,
+    viewerDefaultMergeMethod: repoData.viewerDefaultMergeMethod, viewerPermission: repoData.viewerPermission,
     reviewRequests: asked.d?.repository?.pullRequest?.reviewRequests ?? null, reviewersError: asked.e?.message ?? null,
     comments: talk.d?.comments ?? [], reviews: talk.d?.reviews ?? [], threads: talk.d?.threads ?? [], conversationTruncated: Boolean(talk.d?.truncated),
     conversationError: talk.e?.message ?? null };
@@ -102,7 +102,7 @@ export async function reviewerCandidates(repo) {
 /**
  * The one write `w` asks for: a `reply` to a review thread, `resolve` or `reopen` it, a new `comment` on PR `number`, a
  * `reviewer` (a login, or a team's `org/slug`) asked to review (`request`) or no longer (`unrequest`), or a `merge` of
- * `number` with `method` (`merge` or `squash`) while its head is still `sha`. What the person typed only ever goes as a raw
+ * `number` with `method` (`merge`, `squash` or `rebase`) while its head is still `sha`. What the person typed only ever goes as a raw
  * `-f` field, which gh never reads as a number, a boolean or `@file`. Never retried.
  */
 export async function writePR(repo, number, w) {

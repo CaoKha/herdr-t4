@@ -74,20 +74,22 @@ function summaries() {
 
 function merges() {
   const open = (extra) => ({ state: "OPEN", isDraft: false, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", baseRefName: "main", viewerPermission: "WRITE",
-    mergeCommitAllowed: true, squashMergeAllowed: true, viewerDefaultMergeMethod: "MERGE", ...extra });
+    mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: true, viewerDefaultMergeMethod: "MERGE", ...extra });
   same(json(m.mergeMethods(open({}))), [{ method: "merge", label: "Merge pull request", menuLabel: "Create a merge commit" },
-    { method: "squash", label: "Squash and merge", menuLabel: "Squash and merge" }], "both methods, GitHub's words for the button and the menu");
-  same(json(m.mergeMethods(open({ mergeCommitAllowed: false }))).map((x) => x.method), ["squash"], "a repository that forbids merge commits offers only squash");
-  same(json(m.mergeMethods(open({ squashMergeAllowed: false }))).map((x) => x.method), ["merge"]);
-  same([m.mergeMethods(open({ mergeCommitAllowed: false, squashMergeAllowed: false })), m.mergeMethods(open({ state: "MERGED" })), m.mergeMethods(open({ state: "CLOSED" })),
+    { method: "squash", label: "Squash and merge", menuLabel: "Squash and merge" },
+    { method: "rebase", label: "Rebase and merge", menuLabel: "Rebase and merge" }], "all three methods, GitHub's words for the button and the menu");
+  same(json(m.mergeMethods(open({ mergeCommitAllowed: false }))).map((x) => x.method), ["squash", "rebase"], "a repository that forbids merge commits offers the other two");
+  same(json(m.mergeMethods(open({ squashMergeAllowed: false }))).map((x) => x.method), ["merge", "rebase"]);
+  same(json(m.mergeMethods(open({ mergeCommitAllowed: false, squashMergeAllowed: false }))).map((x) => x.method), ["rebase"], "rebase-only");
+  same([m.mergeMethods(open({ mergeCommitAllowed: false, squashMergeAllowed: false, rebaseMergeAllowed: false })), m.mergeMethods(open({ state: "MERGED" })), m.mergeMethods(open({ state: "CLOSED" })),
     m.mergeMethods(open({ viewerPermission: "READ" })), m.mergeMethods(open({ viewerPermission: "TRIAGE" })), m.mergeMethods(open({ viewerPermission: "MODERATE" }))],
   [[], [], [], [], [], []], "no allowed method, a closed PR, or no write permission: no merge control");
-  same(json(m.mergeMethods(open({ viewerPermission: null }))).length, 2, "a GitHub App login (null) still offers them: GitHub decides");
-  const both = m.mergeMethods(open({}));
-  same([m.mergeChoice(open({}), both).method, m.mergeChoice(open({ viewerDefaultMergeMethod: "SQUASH" }), both).method,
-    m.mergeChoice(open({ viewerDefaultMergeMethod: "REBASE" }), both).method, m.mergeChoice(open({}), both, "squash").method,
+  same(json(m.mergeMethods(open({ viewerPermission: null }))).length, 3, "a GitHub App login (null) still offers them: GitHub decides");
+  const all = m.mergeMethods(open({}));
+  same([m.mergeChoice(open({}), all).method, m.mergeChoice(open({ viewerDefaultMergeMethod: "SQUASH" }), all).method,
+    m.mergeChoice(open({ viewerDefaultMergeMethod: "REBASE" }), all).method, m.mergeChoice(open({}), all, "squash").method,
     m.mergeChoice(open({ mergeCommitAllowed: false }), m.mergeMethods(open({ mergeCommitAllowed: false })), "merge").method, m.mergeChoice(open({}), [], "merge")],
-  ["merge", "squash", "merge", "squash", "squash", null], "chosen pick, else GitHub's default, else the first allowed");
+  ["merge", "squash", "rebase", "squash", "squash", null], "chosen pick, else GitHub's default, else the first allowed");
   same([m.mergeReady(open({})), m.mergeReady(open({ isDraft: true })), m.mergeReady(open({ mergeable: "CONFLICTING" })), m.mergeReady(open({ state: "MERGED" }))],
     [true, false, false, false], "enabled only while the page's verdict says Ready to merge");
 }
@@ -122,7 +124,7 @@ function makePage({ spaces, panes = [], slots = ["files", "panel-empty", "pulls"
   const w = { spaces, panes, ran: [], commands: [], held: [], open, page, now: Date.parse("2026-01-01T01:00:00Z"), hold: null, fetched: null,
     lists: { branch: [card(7, "feat", "main", { headRepository: { nameWithOwner: "me/app" } }), card(9, "feat", "main", { headRepository: { nameWithOwner: "stranger/app" } })],
       open: [card(7, "feat", "main"), card(8, "feat-2", "feat"), card(5, "other", "main")], total: 3 },
-    mergeCommitAllowed: true, squashMergeAllowed: true, viewerDefaultMergeMethod: "MERGE", viewerPermission: "WRITE", merges: [], mergeError: null, overlays: [], closedOverlays: [],
+    mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: true, viewerDefaultMergeMethod: "MERGE", viewerPermission: "WRITE", merges: [], mergeError: null, overlays: [], closedOverlays: [],
     detail: (n) => ({ ...card(n, n === 8 ? "feat-2" : "feat", n === 8 ? "feat" : "main"), body: "Fixes **this**.", headRefOid: `h${n}`, baseRefOid: "b0", mergeable: "MERGEABLE",
       mergeStateStatus: "CLEAN", reviewDecision: null, viewerCanUpdate: true, latestOpinionatedReviews: { nodes: [] }, ...rollup([]) }),
     // Who GitHub has asked to review, and who can be asked; a review request written changes the first, as GitHub would.
@@ -181,7 +183,7 @@ function makePage({ spaces, panes = [], slots = ["files", "panel-empty", "pulls"
       if (query.includes("open: pullRequests")) return { code: 0, stdout: JSON.stringify({ data: { repository: { ...(query.includes("branch:") ? { branch: { nodes: w.lists.branch } } : {}), open: { totalCount: w.lists.total, nodes: w.lists.open } } } }) };
       if (query.includes("reviewRequests") && w.requestsFail) return { code: 1, stdout: "", stderr: "HTTP 403: Resource not accessible by integration\n" };
       if (query.includes("reviewRequests")) return ok({ repository: { pullRequest: { reviewRequests: { nodes: w.requests.map((r) => ({ requestedReviewer: r.includes("/") ? { combinedSlug: r } : { login: r } })) } } } });
-      return { code: 0, stdout: JSON.stringify({ data: { repository: { mergeCommitAllowed: w.mergeCommitAllowed, squashMergeAllowed: w.squashMergeAllowed,
+      return { code: 0, stdout: JSON.stringify({ data: { repository: { mergeCommitAllowed: w.mergeCommitAllowed, squashMergeAllowed: w.squashMergeAllowed, rebaseMergeAllowed: w.rebaseMergeAllowed,
         viewerDefaultMergeMethod: w.viewerDefaultMergeMethod, viewerPermission: w.viewerPermission, pullRequest: w.detail(number) } } }) };
     }
     return { code: 0, stdout: "" };
@@ -1065,16 +1067,22 @@ async function mergingOnPage() {
   // The chevron lists the methods with a check on the chosen; picking one changes the button and closes the list.
   pressMore(root, p);
   root = (await p.draw()).root;
-  same([0, 1].map((i) => strings(find(root, `t4-pulls-merge-item-${i}`))), [["Create a merge commit"], ["Squash and merge"]]);
+  same([0, 1, 2].map((i) => strings(find(root, `t4-pulls-merge-item-${i}`))), [["Create a merge commit"], ["Squash and merge"], ["Rebase and merge"]]);
   const checkOn = (i) => kit.walk(find(root, `t4-pulls-merge-item-${i}`)).some((x) => /check\.svg$/.test(x.kind ?? ""));
-  same([checkOn(0), checkOn(1)], [true, false], "the chosen method checked");
-  find(root, "t4-pulls-merge-item-1").handlers.on_click({}, p.cx);
+  same([checkOn(0), checkOn(1), checkOn(2)], [true, false, false], "the chosen method checked");
+  find(root, "t4-pulls-merge-item-2").handlers.on_click({}, p.cx);
   root = (await p.draw()).root;
-  same([mainText(root), find(root, "t4-pulls-merge-menu")], [["Squash and merge"], null], "Squash and merge chosen, list closed");
+  same([mainText(root), find(root, "t4-pulls-merge-menu")], [["Rebase and merge"], null], "Rebase and merge chosen, list closed");
+  press(root, "t4-pulls-merge-main", p);
+  same([p.w.overlays.at(-1).props.yes, p.w.overlays.at(-1).props.command.name], ["Confirm rebase and merge", `t4-pulls.merge:7:rebase:${MERGE_SHA}:s1`]);
   pressMore(root, p);
   root = (await p.draw()).root;
-  same([kit.walk(find(root, "t4-pulls-merge-item-0")).some((x) => /check\.svg$/.test(x.kind ?? "")),
-    kit.walk(find(root, "t4-pulls-merge-item-1")).some((x) => /check\.svg$/.test(x.kind ?? ""))], [false, true]);
+  same([checkOn(0), checkOn(1), checkOn(2)], [false, false, true]);
+  find(root, "t4-pulls-merge-item-1").handlers.on_click({}, p.cx);
+  root = (await p.draw()).root;
+  same(mainText(root), ["Squash and merge"]);
+  pressMore(root, p);
+  root = (await p.draw()).root;
   find(root, "t4-pulls-merge-item-0").handlers.on_click({}, p.cx);
   root = (await p.draw()).root;
   same(mainText(root), ["Merge pull request"]);
@@ -1085,8 +1093,9 @@ async function mergingOnPage() {
   same([ov.mod, ov.kind, ov.frame, ov.width, ov.props.actions, ov.props.yes], ["t4-actions", "dialog", "none", 512, "confirm", "Confirm merge"]);
   assert.ok(ov.props.title.includes("#7") && ov.props.title.includes("main"), ov.props.title);
   same(ov.props.command.name, `t4-pulls.merge:7:merge:${MERGE_SHA}:s1`, "the command carries the PR, method, head and space");
+  const asked = p.w.overlays.length;
   press(root, "t4-pulls-merge-main", p);
-  same([p.w.overlays.length, p.w.closedOverlays], [2, ["ov1"]], "one confirm dialog at a time");
+  same([p.w.overlays.length, p.w.closedOverlays.length], [asked + 1, asked], "one confirm dialog at a time");
   pressMore(root, p);
   root = (await p.draw()).root;
   find(root, "t4-pulls-merge-item-1").handlers.on_click({}, p.cx);
@@ -1161,15 +1170,25 @@ async function mergingOnPage() {
   same([mainText(root), Boolean(find(root, "t4-pulls-merge-more"))], [["Squash and merge"], true], "GitHub's viewer default picks the button");
   t = await openPage({ w: { viewerDefaultMergeMethod: "REBASE" } });
   root = (await t.draw()).root;
-  same(mainText(root), ["Merge pull request"], "a rebase default this page doesn't send falls back to the first allowed");
+  same(mainText(root), ["Rebase and merge"], "a rebase default picks Rebase and merge");
   t = await openPage({ w: { mergeCommitAllowed: false } });
+  root = (await t.draw()).root;
+  same([Boolean(find(root, "t4-pulls-merge-more")), mainText(root)], [true, ["Squash and merge"]], "merge commits forbidden: squash chosen, rebase still in the dropdown");
+  press(root, "t4-pulls-merge-main", t);
+  same([t.w.overlays.at(-1).props.yes, t.w.overlays.at(-1).props.command.name], ["Confirm squash and merge", `t4-pulls.merge:7:squash:${MERGE_SHA}:s1`]);
+  t = await openPage({ w: { mergeCommitAllowed: false, rebaseMergeAllowed: false } });
   root = (await t.draw()).root;
   same([Boolean(find(root, "t4-pulls-merge-more")), mainText(root)], [false, ["Squash and merge"]], "only squash allowed: a single button, no dropdown");
   press(root, "t4-pulls-merge-main", t);
   same([t.w.overlays.at(-1).props.yes, t.w.overlays.at(-1).props.command.name], ["Confirm squash and merge", `t4-pulls.merge:7:squash:${MERGE_SHA}:s1`]);
   t = await openPage({ w: { mergeCommitAllowed: false, squashMergeAllowed: false } });
   root = (await t.draw()).root;
-  same([strings(find(root, "t4-pulls-merge")), Boolean(find(root, "t4-pulls-merge-main"))], [["Only rebase merging is allowed on this repository: merge it on GitHub."], false], "rebase-only repository: a note, no buttons");
+  same([Boolean(find(root, "t4-pulls-merge-more")), mainText(root)], [false, ["Rebase and merge"]], "rebase-only repository: a single button, no dropdown");
+  press(root, "t4-pulls-merge-main", t);
+  same([t.w.overlays.at(-1).props.yes, t.w.overlays.at(-1).props.command.name], ["Confirm rebase and merge", `t4-pulls.merge:7:rebase:${MERGE_SHA}:s1`]);
+  t = await openPage({ w: { mergeCommitAllowed: false, squashMergeAllowed: false, rebaseMergeAllowed: false } });
+  root = (await t.draw()).root;
+  assert.equal(find(root, "t4-pulls-merge"), null, "no method allowed: no merge row");
   t = await openPage({ w: { viewerPermission: "READ" } });
   root = (await t.draw()).root;
   assert.equal(find(root, "t4-pulls-merge"), null, "no write access: no merge row");
