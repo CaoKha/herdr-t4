@@ -97,13 +97,14 @@ if [ "$theirs" = false ] && { [ "$want_chat" = false ] || { [ -z "$want_chat" ] 
 # binary it started with. Its chats' registry is data/herdr-t4/chats.
 host_home="$app/data/herdr-t4/chat-host"
 t4_chats="$app/data/herdr-t4/chats"
-# The binaries the new chat's running hosts run, one per line: a registry's pid running `t4-chat-host serve`.
+# The builds the new chat's running hosts run, one name per line: a registry's pid running `t4-chat-host serve`. By
+# name: the registry's path is the real one, and this home's may go through a symlink.
 t4_hosts_running() {
   for f in "$t4_chats"/*.json; do
     [ -f "$f" ] || continue
     jq -r 'select(.pid and .exe) | "\(.pid) \(.exe)"' "$f" 2>/dev/null || :
   done | while read -r pid exe; do
-    ! ps -o args= -p "$pid" 2>/dev/null | grep -q 't4-chat-host serve' || printf '%s\n' "$exe"
+    ! ps -o args= -p "$pid" 2>/dev/null | grep -q 't4-chat-host serve' || basename "$(dirname "$exe")"
   done
 }
 # A chat's host still running: its registry's pid runs the host (a crash leaves the pid, which another program may get).
@@ -261,6 +262,10 @@ if [ "$remove_chat" = false ]; then
   fi
 fi
 
+# The new chat's block takes its commands: it stays while a host build is installed.
+t4_chat=false
+if [ "$remove_chat" = false ] && { [ "$host" = true ] || [ -e "$host_home/current" ]; }; then t4_chat=true; fi
+
 # Keep the theme, valid stack selections, focus ring color and blocks for installed extras.
 # The Review bar keeps its props and goes right before tabs-end. Its companion page goes in panel-body.
 # The new-chat block takes the chat's commands (Continue as chat, its launcher key): it stays while a new-chat is installed.
@@ -271,7 +276,7 @@ if [ -d "$app/mods/pulls-review" ]; then review_extra=true; fi
 if [ -d "$app/mods/t4-theme-export" ]; then theme_export=true; fi
 if [ -d "$app/mods/new-chat" ] && [ "$remove_chat" = false ]; then chat_block=true; fi
 require_object "$src/layouts/herdr-t4.json" "$src/layouts/herdr-t4.json"
-jq -e --slurpfile old "$layout_input" --argjson review_extra "$review_extra" --argjson theme_export "$theme_export" --argjson chat_block "$chat_block" '
+jq -e --slurpfile old "$layout_input" --argjson review_extra "$review_extra" --argjson theme_export "$theme_export" --argjson chat_block "$chat_block" --argjson t4_chat "$t4_chat" '
     $old[0] as $old
   | [$old | .. | objects | .focus? | objects | .color][0] as $c
   | ([$old | .. | objects | select((.id | strings) and .active) | {(.id): .active}] | add // {}) as $active
@@ -282,6 +287,7 @@ jq -e --slurpfile old "$layout_input" --argjson review_extra "$review_extra" --a
   | (if $review_extra and $review then (.. | objects | select(.id? == "tabs-row") | .children) |= ((map(.id) | index("tabs-end")) as $i | .[0:$i] + [$review] + .[$i:]) else . end)
   | (if $theme_export and $export then (.. | objects | select(.id? == "work") | .children) |= (. + [$export]) else . end)
   | (if $chat_block then . else .floating |= map(select(.content?.mod? != "new-chat")) end)
+  | (if $t4_chat then . else .floating |= map(select(.content?.mod? != "t4-chat")) end)
   | (if $review_extra then (.. | objects | select(.id? == "panel-body") | .children) |= (. + [{ id: "review", type: "block", content: { mod: "review" } }]) else . end)
   | (.. | objects | select((.id | strings) and .type == "stack")) |= (
       $active[.id] as $choice | if $choice and any(.children[]?; .id == $choice) then .active = $choice else . end
@@ -375,12 +381,14 @@ if [ "$host" = true ]; then
     cp "$host_target/release/t4-chat-host" "$host_tmp/"
     mv "$host_tmp" "$host_home/$host_sum"
   fi
+  # A new chat starts current's host.
+  ln -sfn "$host_sum" "$host_home/current"
   # An older build goes once no chat's host runs it.
   live=$(t4_hosts_running)
   for d in "$host_home"/*/; do
     n=$(basename "$d")
-    [ "$n" != "$host_sum" ] || continue
-    ! printf '%s\n' "$live" | grep -qxF "$host_home/$n/t4-chat-host" || continue
+    [ "$n" != "$host_sum" ] && [ "$n" != current ] || continue
+    ! printf '%s\n' "$live" | grep -qxF "$n" || continue
     mv "$d" "$host_home/.gone.$n" && rm -rf "$host_home/.gone.$n"
   done
 fi

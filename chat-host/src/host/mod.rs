@@ -228,7 +228,7 @@ pub async fn serve(o: Options) -> Result<(), Error> {
         session: o.session.clone(),
         terminal: std::env::var("HC_TERMINAL_ID").ok(),
         started_at: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis()),
-        live: Some(Live { pid: std::process::id(), exe: std::env::current_exe().ok(), port: listener.local_addr()?.port(), token: token.clone() }),
+        live: Some(Live { pid: std::process::id(), exe: std::env::current_exe().and_then(std::fs::canonicalize).ok(), port: listener.local_addr()?.port(), token: token.clone() }),
     };
     let registry = Registry::new(&o.state, entry);
     registry.write()?;

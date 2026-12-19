@@ -112,7 +112,7 @@ async fn a_client_gets_the_chat_drives_the_agent_and_hands_it_off() {
     let dir = Dir::new();
     let (mut host, entry) = start(&dir.0).await;
     assert_eq!((entry["agent"].as_str(), entry["session"].is_null()), (Some("claude"), true));
-    assert_eq!(entry["exe"].as_str().map(PathBuf::from), Some(PathBuf::from(env!("CARGO_BIN_EXE_t4-chat-host"))));
+    assert_eq!(entry["exe"].as_str().map(PathBuf::from), std::fs::canonicalize(env!("CARGO_BIN_EXE_t4-chat-host")).ok());
     let mut client = Client::connect(&entry, entry["token"].as_str().expect("a token")).await;
     let first = client.until(|r| r["t"] == "snapshot").await;
     assert_eq!(first[0], json!({ "t": "welcome", "v": 1, "chat": "c-1", "agent": "Claude Code" }));

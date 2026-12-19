@@ -172,7 +172,7 @@ ok test ! -s "$NPM_LOG"
 ok test ! -e "$app/data/herdr-t4/chat/donor"
 ok test "$("$host" build | jq -r .build)" = "$(jq -r .build "$cfg")"
 is '[.host, .node, .hc, .build] | map(type) | unique' "$cfg" '["string"]'
-is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands
+is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands,t4-chat-commands
 # Sub-agents: an hc template per agent on PATH naming the current build (one that isn't the chat's is left alone), the
 # note in each agent's instructions, once however often it runs, and Pi's lock extension.
 tpl="$XDG_CONFIG_HOME/herdr-core/templates"
@@ -186,19 +186,20 @@ ok test -f "$app/data/herdr-chat/install-instructions.json"
 printf '%s\n' "$out" | grep -F "weren't written" && { echo "FAIL check-update: the notes were reported unwritten"; fail=1; }
 # The new chat's host: cargo builds it once, into a build named by its source.
 host_home="$app/data/herdr-t4/chat-host"
-host_builds() { find "$host_home" -mindepth 1 -maxdepth 1 ! -name '.*' -exec basename {} \; | sort | tr '\n' ' '; }
+host_builds() { find "$host_home" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -exec basename {} \; | sort | tr '\n' ' '; }
 built=$(host_builds)
+ok test "$(readlink "$host_home/current")" = "${built% }"
 ok test -x "$host_home/${built% }/t4-chat-host"
 builds=$(wc -l < "$CARGO_LOG")
 # Again: the same build is kept, and an older one goes unless a running chat's host uses it.
 mkdir -p "$app/data/herdr-t4/chat/old1-1" "$app/data/herdr-t4/chat/old2-1" "$app/data/herdr-chat/chats"
 echo "{\"build\":\"old2\",\"pid\":$$}" > "$app/data/herdr-chat/chats/c-live.json"
-# The same for the new chat's host, whose running hosts the registry names by pid and binary; a crashed one's pid is
-# another program's.
+# The same for the new chat's host, whose running hosts the registry names by pid and binary (its real path, which
+# this home's may not be); a crashed one's pid is another program's.
 mkdir -p "$host_home/hold1" "$host_home/hold2" "$app/data/herdr-t4/chats"
 sh -c 'sleep 60; :' t4-chat-host serve &
 t4_host=$!
-echo "{\"pid\":$t4_host,\"exe\":\"$host_home/hold2/t4-chat-host\"}" > "$app/data/herdr-t4/chats/c-live.json"
+echo "{\"pid\":$t4_host,\"exe\":\"/real$host_home/hold2/t4-chat-host\"}" > "$app/data/herdr-t4/chats/c-live.json"
 echo "{\"pid\":$$,\"exe\":\"$host_home/hold1/t4-chat-host\"}" > "$app/data/herdr-t4/chats/c-crashed.json"
 # An agent the shell running this doesn't find keeps the path recorded before, while that path is there.
 printf '%s\n' '#!/bin/sh' > "$tmp/elsewhere-zz"
@@ -211,8 +212,9 @@ ok test "$(jq -r .host "$cfg")" = "$host"
 ok test ! -e "$app/data/herdr-t4/chat/old1-1"
 ok test -d "$app/data/herdr-t4/chat/old2-1"
 ok test "$(host_builds)" = "$built""hold2 "
+ok test "$(readlink "$host_home/current")" = "${built% }"
 ok test "$(wc -l < "$CARGO_LOG")" -eq "$builds"
-is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands
+is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands,t4-chat-commands
 ok test "$(grep -c '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md")" = 1
 ok test -d "$app/data/herdr-t4/chat/current/host"
 
@@ -267,7 +269,7 @@ ok test ! -e "$app/mods/new-chat"
 printf '%s\n' "$out" | grep -F 'chat: off; update.sh --with-chat brings it back' >/dev/null || { echo "FAIL check-update: an off chat wasn't reported: $out"; fail=1; }
 HERDR_APP_HOME="$app" "$src/scripts/update.sh" --with-chat >/dev/null
 ok test -f "$app/mods/new-chat/main.js"
-is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands
+is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands,t4-chat-commands
 is '.["layout:herdr-t4"]["cmd-i"]' "$app/keys.json" mod.open:new-chat
 ok grep -qF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md"
 out=$(update)
@@ -281,7 +283,7 @@ printf '%s\n' '#!/bin/sh' 'exit 1' > "$old_node/bin/node"
 chmod +x "$old_node/bin/node"
 cp -R "$app/." "$old_node/home"
 out=$(PATH="$old_node/bin:$PATH" HERDR_APP_HOME="$old_node/home" "$src/scripts/update.sh")
-is '[.floating[].id] | join(",")' "$old_node/home/layouts/herdr-t4.json" tabs-keys,new-chat-commands
+is '[.floating[].id] | join(",")' "$old_node/home/layouts/herdr-t4.json" tabs-keys,new-chat-commands,t4-chat-commands
 printf '%s\n' "$out" | grep -F 'kept at its installed version, it needs Node 24' >/dev/null || { echo "FAIL check-update: a kept chat wasn't reported: $out"; fail=1; }
 no_npm="$tmp/no-npm"
 mkdir -p "$no_npm/bin"
@@ -292,7 +294,7 @@ rm -rf "$no_npm/home/mods/chat" "$no_npm/home/mods/new-chat" "$no_npm/home/data/
 ok test ! -e "$no_npm/home/data/herdr-t4"
 out=$(PATH="$no_npm/bin:$PATH" HERDR_APP_HOME="$no_npm/home" "$src/scripts/update.sh" 2>/dev/null)
 ok test ! -e "$no_npm/home/mods/new-chat"
-is '[.floating[].id] | join(",")' "$no_npm/home/layouts/herdr-t4.json" tabs-keys
+is '[.floating[].id] | join(",")' "$no_npm/home/layouts/herdr-t4.json" tabs-keys,t4-chat-commands
 printf '%s\n' "$out" | grep -F 'not installed, npm ci failed' >/dev/null || { echo "FAIL check-update: npm failing wasn't reported: $out"; fail=1; }
 # herdr-chat's own install (its mods marked .herdr-chat) is left as it is, with the block its new-chat answers.
 theirs="$tmp/theirs"
@@ -303,7 +305,7 @@ touch "$theirs/mods/chat/.herdr-chat" "$theirs/mods/new-chat/main.js"
 out=$(HERDR_APP_HOME="$theirs" "$src/scripts/update.sh")
 ok test ! -e "$theirs/mods/chat/main.js"
 ok test ! -s "$theirs/mods/new-chat/main.js"
-is '[.floating[].id] | join(",")' "$theirs/layouts/herdr-t4.json" tabs-keys,new-chat-commands
+is '[.floating[].id] | join(",")' "$theirs/layouts/herdr-t4.json" tabs-keys,new-chat-commands,t4-chat-commands
 printf '%s\n' "$out" | grep -F "herdr-chat's own install has it" >/dev/null || { echo "FAIL check-update: herdr-chat's install wasn't reported: $out"; fail=1; }
 # --without-chat there leaves it too, but is remembered for when it's gone.
 HERDR_APP_HOME="$theirs" "$src/scripts/update.sh" --without-chat >/dev/null
