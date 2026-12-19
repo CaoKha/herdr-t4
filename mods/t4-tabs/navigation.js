@@ -314,7 +314,7 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     } else if (!askTabClose(now, idle, cx)) run("tab.close", { id });
   }
 
-  const onScreen = () => shownPanes(panes(), terminals());
+  const onScreen = () => shownPanes(panes());
   // A sub-agent's chat shows a program its parent runs: closing the chat ends nothing.
   const runsHere = (p, all) => Boolean(p.terminal) && !isSubAgentChat(all.find(k => k.address === p.terminal));
   // A t4-chat's host has no pane to close with its chat (docs/adr/0024): a close the person confirmed ends it now, not at
@@ -389,8 +389,7 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     const last = ps.filter(q => tabs.includes(q.tab)).length === 1, inHome = space?.id === homeId();
     // Home's last pane stays: a key doesn't empty Home.
     if (inHome && last) return;
-    // A space's last pane closes the space, and Herdr asks that itself; not a chat's: Herdr counts herdr-chat's hidden host
-    // pane, and sees no program in a t4-chat's.
+    // A space's last pane closes the space, and Herdr asks that itself; not a chat's: Herdr sees no program in it.
     if (!runsHere(p, terminals()) || (last && !p.chat) || await atPrompt(p.terminal)) return closePaneNow(pane);
     ask([namer()(p)], "", `t4-tabs.close-pane-now:${pane}`, cx);
   }
@@ -399,7 +398,7 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
   // the bar keeps; where a close lands reads from it.
   // shortcut: it's gone after a restart, so Herdr's pick stands until a tab has been shown; upgrade if that matters.
   function advance() {
-    const all = spaces(), terms = terminals(), ps = shownPanes(panes(), terms), every = agents();
+    const all = spaces(), terms = terminals(), ps = shownPanes(panes()), every = agents();
     knowHome(all);
     // An agent started in Home (in its shell) makes that space an ordinary one, named for its folder, where it is: nothing
     // moves, so nothing flickers. Going Home next makes a new Home (docs/adr/0005).

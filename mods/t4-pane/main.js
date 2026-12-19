@@ -160,7 +160,7 @@ export default class Pane extends View {
   render() {
     const t = theme();
     if (props()?.kids) return this.kidsMenu(t);
-    const all = terminals(), ps = shownPanes(panes(), all), p = ps.find((q) => q.pane === props()?.pane), sp = p && spaces();
+    const all = terminals(), ps = shownPanes(panes()), p = ps.find((q) => q.pane === props()?.pane), sp = p && spaces();
     // Home has no header, mod or shell (docs/adr/0005): nothing to split, zoom or close, and Home itself tells where this is.
     if (!p || sp.find((s) => s.id === shared(KEY.home))?.tabs.some((c) => c.id === p.tab)) return div();
     const every = withChats(agents(), ps, sp, null), named = namer({ terminals: all, spaces: sp, agents: every })(p);

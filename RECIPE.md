@@ -192,7 +192,7 @@ root: row, background=canvas, terminal_menu=t4-menu
    │  ├─ pulls: t4-pulls
    │  └─ review: review [optional]
 floating root: tabs-keys:t4-tabs {part:"keys"}, bottom/end, visually empty
-floating root: new-chat-commands:new-chat {role:"commands"}, bottom/start, visually empty [only with the chat]
+floating root: t4-chat-commands:t4-chat {role:"commands"}, bottom/start, visually empty [only with the chat's host]
 ```
 
 Sidebar, work and panel columns are `resizable:false` inside, keeping their outside dividers. `spaces` gets `{newMenu:"t4-new-menu"}`. `main` and `home-main` share the pane frame settings above. The floating `tabs-keys` copy owns commands, Home and per-space panel sync; other `t4-tabs` copies share navigation.
@@ -203,7 +203,7 @@ Required mods: `t4-chrome`, `t4-spaces`, `t4-agents`, `t4-tabs`, `t4-pane`, `t4-
 
 Install the required mods as real files (symlinked SVGs don't load), the layout and its SVG, and context-merged keys under `HERDR_APP_HOME` or `~/.config/herdr-app`; select with `layout.switch {"name":"herdr-t4"}`. `scripts/update.sh` (needs `jq`, `rsync`) validates the installed layout and keys, replaces owned mods, keeps theme and focus choices, extra blocks and Review's `config.json`, updates only extras and themes already installed, and merges keys with the repository winning, reporting replacements. Settings, pins and user wallpapers live outside replaced folders. `scripts/sync.sh` also writes the installed home and sibling standalone repositories.
 
-The chat (`chat/`, herdr-chat vendored): `chat` and `new-chat` mods, and a Node 24.2+ host per chat that drives the agent's own program over stdio, started with `hc run` in a hidden pane of the chat's tab. Update installs it when Node, `npm` and `hc` are present (the host per build under `data/herdr-t4/chat/`, `mods/chat/config.json` naming it), plus `hc` sub-agent templates, a note in each agent's instructions and Pi's lock extension; `--without-chat` removes all of it and remembers that, `--with-chat` undoes it. Its internals: `chat/docs/dev/`.
+The chat (`chat-host/`, Rust, and `t4-chat`): a host per chat, a terminal with no pane, drives the agent's own program over stdio and talks to the chat's pane over a local socket. Update builds the host with `cargo`, one build per source under `data/herdr-t4/chat-host/`, and writes `hc` sub-agent templates when `hc` is present; `--without-chat` removes it and remembers that, `--with-chat` undoes it. Its rules: `docs/internals/specs/chat.md`.
 
 Optional Review: copy `extras/mods/pulls-review` and `extras/mods/review`, set up `jin.review` per its guide and append the `review` page to `panel-body` (update adds the page once the extra exists). The layout has no Review bar by default; one can be added as a `review-bar` block (`pulls-review`, `{block:"review-bar"}`) just before `tabs-end`, never with the id `review`. The wallpaper and the theme export (`extras/mods/t4-theme-export`, a zero-height `work` block writing `~/.cache/herdr-app-theme.json` for Pi) are opt-in too; [extras usage](docs/user/extras.md) covers setup.
 

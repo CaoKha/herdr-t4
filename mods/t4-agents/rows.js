@@ -1,7 +1,7 @@
 // The agents list's rows and group headers, including their leaving ghosts.
 import { div, svg } from "gpui-kit";
 import { h_flex, Popup } from "gpui-base";
-import { panes, run, terminals } from "herdr";
+import { panes, run } from "herdr";
 import { chatPaneOf } from "./chat.js";
 import { namer } from "./name.js";
 import { focusAgent } from "./zoom.js";
@@ -80,7 +80,7 @@ function agentSubRow(view, t, s, st, shown, card, ghost) {
       view.detailsOut = null;
       cx.notify();
       // A sub-agent shown as a chat is its chat pane.
-      if (chatPaneOf(k.address, panes(), terminals())) focusAgent(k.address);
+      if (chatPaneOf(k.address, panes())) focusAgent(k.address);
       else run("terminal.peek", { terminal: k.address });
     })
     .when([view.hovered, view.details, view.detailsOut].includes(rowId), (el) => el.child(card(name, rowId))), 6);

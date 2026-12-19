@@ -179,14 +179,14 @@ assert.deepEqual(choose({ tab: "space", target: { id: "s1" } }, "Close"), [["spa
   assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue on this computer"), [["t4-tabs.continue:t1:"]], "back from there");
   spaceList.pop();
   machineList = [{ name: null, layout: "ready" }];
-  // Continue as chat: once the new-chat commands block floats in the layout, for an agent it takes, between turns, here.
-  layoutDoc = { floating: [{ id: "new-chat-commands", content: { mod: "new-chat", props: { role: "commands" } } }] };
-  for (const app of ["claude-code", "codex", "pi", "antigravity", "omp"]) {
+  // Continue as chat: once the chat's commands block floats in the layout, for an agent it takes, between turns, here.
+  layoutDoc = { floating: [{ id: "t4-chat-commands", content: { mod: "t4-chat", props: { role: "commands" } } }] };
+  for (const [app, chat] of [["claude-code", "claude"], ["codex", "codex"], ["pi", "pi"], ["antigravity", "agy"], ["omp", "omp"]]) {
     agent({ app, space: "s1" });
     assert.equal(labels()[0], "Continue as chat", app);
+    assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue as chat"), [[`t4-chat.continue:${chat}:t1`]], app);
   }
   assert.deepEqual(groups()[0], 0, "a destination");
-  assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue as chat"), [["new-chat.continue:t1"]]);
   assert.equal(items({ tab: "pane", target: { pane: "p1", terminal: "t1" } }, null)[0][0], "Continue as chat", "its pane's menu too");
   machineList = [{ name: null, layout: "ready" }, { name: "vps", layout: "ready" }];
   agent({ app: "claude-code", space: "s1" });
@@ -201,43 +201,27 @@ assert.deepEqual(choose({ tab: "space", target: { id: "s1" } }, "Close"), [["spa
   agent({ app: "pi", space: "s1" });
   terms[0].parent = "t0";
   assert.ok(!labels().includes("Continue as chat"), "not one with a parent, ended or not");
-  agent({ app: "pi", space: "s1" }, { "herdr-chat.chat": "c-1" });
-  assert.ok(!labels().includes("Continue as chat"), "not a chat already");
-  // t4-chat's commands block takes it once it floats, with the agent's chat id.
-  layoutDoc.floating.push({ id: "t4-chat-commands", content: { mod: "t4-chat", props: { role: "commands" } } });
-  agent({ app: "antigravity", space: "s1" });
-  assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue as chat"), [["t4-chat.continue:agy:t1"]]);
   layoutDoc = {};
   agent({ app: "pi", space: "s1" });
   assert.ok(!labels().includes("Continue as chat"), "not without the chat");
-  // A chat: its chat pane is the agent's pane, its host's hidden one beside it.
-  agent({ pane: "ph" }, { "herdr-chat.chat": "c-1" });
-  paneList.push({ pane: "pc", tab: "b1", terminal: null, mod: "chat" }, { pane: "ph", tab: "b1", terminal: "t1" });
-  paneList.splice(0, 1);
-  assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Close pane"), [["t4-tabs.close-pane:pc"]], "its chat pane, not the hidden one");
+  // A chat: no agent of Herdr's, only the record its pane publishes, its word there; its pane is the agent's.
+  agentList = [];
+  terms = [{ address: "t1", state: "live", status: "idle", labels: { "t4-chat.chat": "c-2" } }];
+  paneList = [{ pane: "pc", tab: "b1", terminal: null, mod: "t4-chat" }];
+  state["t4-chat.chats"] = { pc: { tab: "b1", host: "t1", status: "idle", agent: "claude", program: { key: "claude" } } };
+  assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Close pane"), [["t4-tabs.close-pane:pc"]], "its chat pane");
   assert.deepEqual(JSON.parse(JSON.stringify(items({ tab: "pane", target: { pane: "pc", terminal: "t1" } }, null).map((it) => it[0]))),
     ["Continue as terminal", "Split right", "Split down", "Zoom pane", "Copy address", "Close pane"], "a chat's header: no right-clicks to send");
-  // And back: Continue as terminal, between turns, in both menus, with or without the new-chat block; never Continue as chat or on.
+  // And back: Continue as terminal, between turns, in both menus; never Continue as chat or on.
   machineList = [{ name: null, layout: "ready" }, { name: "vps", layout: "ready" }];
-  agentList[0].app = "claude-code";
+  layoutDoc = { floating: [{ id: "t4-chat-commands", content: { mod: "t4-chat", props: { role: "commands" } } }] };
   assert.deepEqual(labels().filter((l) => l.startsWith("Continue")), ["Continue as terminal"]);
-  assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue as terminal"), [["chat.to-terminal:c-1"]]);
-  assert.equal(items({ tab: "pane", target: { pane: "pc", terminal: "t1" } }, null)[0][0], "Continue as terminal", "its pane's menu too");
-  // A t4-chat's: no agent of Herdr's, only the record its pane publishes, its word there.
-  const herdrAgents = agentList;
-  agentList = [];
-  Object.assign(terms[0], { labels: { "t4-chat.chat": "c-2" } });
-  paneList[0].mod = "t4-chat";
-  state["t4-chat.chats"] = { pc: { tab: "b1", host: "t1", status: "idle", agent: "claude" } };
   assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue as terminal"), [["t4-chat.to-terminal:c-2"]]);
+  assert.equal(items({ tab: "pane", target: { pane: "pc", terminal: "t1" } }, null)[0][0], "Continue as terminal", "its pane's menu too");
   state["t4-chat.chats"].pc.status = "working";
   assert.ok(!labels().includes("Continue as terminal"), "not while it works");
   delete state["t4-chat.chats"];
-  agentList = herdrAgents;
-  Object.assign(terms[0], { labels: { "herdr-chat.chat": "c-1" } });
-  paneList[0].mod = "chat";
-  agentList[0].status = "working";
-  assert.ok(!labels().includes("Continue as terminal"), "not while it works");
+  layoutDoc = {};
   machineList = [{ name: null, layout: "ready" }];
   layoutDoc = {};
   paneList = [{ pane: "p1", tab: "b1", terminal: "t1", cwd: "/work/s1" }];

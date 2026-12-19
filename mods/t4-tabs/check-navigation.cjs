@@ -821,19 +821,20 @@ async function check() {
   }
 
   {
-    // A herdr-chat chat is its chat pane, the host's hidden pane beside it: closing it stops a running agent, so it asks first,
-    // alone in its space too, where Herdr, counting the hidden pane, wouldn't.
+    // Closing a chat stops a running agent, so it asks first, alone in its space too, where Herdr, seeing no program in it,
+    // wouldn't.
     const f = fixture();
     f.spaces().splice(0, Infinity, { id: "s", active: true, tabs: [{ id: "o", name: "Other", named: true, active: true }, { id: "a", name: "Chat", named: true }] });
-    f.terminals().splice(0, Infinity, { address: "t9", state: "live", labels: { "herdr-chat.chat": "c-1" } });
-    f.panes().splice(0, Infinity, { pane: "pc", tab: "a", mod: "chat", focused: true }, { pane: "ph", tab: "a", terminal: "t9" });
+    f.terminals().splice(0, Infinity, { address: "t9", state: "live", labels: { "t4-chat.chat": "c-1" } });
+    f.panes().splice(0, Infinity, { pane: "pc", tab: "a", mod: "t4-chat", focused: true });
+    f.state["t4-chat.chats"] = { pc: { tab: "a", host: "t9", status: "idle", since: 1, title: "Chat", agent: "claude", program: null } };
     Object.assign(f.shown, { tab: "o", pane: undefined });
     const view = f.navigation();
     view.advance();
     f.spaces()[0].tabs.forEach(c => { c.active = c.id === "a"; });
     Object.assign(f.shown, { tab: "a", pane: "pc" });
     view.advance();
-    f.answerHc(() => ({ code: 0, stdout: JSON.stringify({ pid: 1, foreground: { pid: 1, name: "node" } }) }));
+    f.answerHc(() => ({ code: 0, stdout: JSON.stringify({ pid: 1, foreground: { pid: 1, name: "t4-chat-host" } }) }));
     f.calls.length = 0;
     await view.handle("close-pane:pc", f.cx);
     assert.deepEqual(plain(f.overlays.pop().props.command), { name: "t4-tabs.close-pane-now:pc" }, "a running chat asks");

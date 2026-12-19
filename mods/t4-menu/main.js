@@ -43,8 +43,8 @@ function paneAncestors(byAddress, byAgent) {
   };
 }
 
-// A chat's agent: its chat pane, not its host's hidden one.
-const terminalPane = (address) => shownPanes(panes(), terminals()).find((p) => p.terminal === address);
+// A chat's agent: its chat pane, as its host has no pane.
+const terminalPane = (address) => shownPanes(panes()).find((p) => p.terminal === address);
 
 // New tab goes through t4-tabs, which opens it where the space is now.
 // The key acts on the space in view alone, so it shows only there.
@@ -53,27 +53,24 @@ const newTabKey = (sp) => sp?.active ? shortcut("t4-tabs.new") : "";
 
 // A top-level agent between turns, in the agent's menu and its pane's, so they're there with the sidebar hidden too. Continue
 // on: a Claude Code one, to each other machine whose core answers (t4-tabs continue.js). Continue as chat (once the layout
-// floats t4-chat's commands block, else herdr-chat's new-chat, which takes the command) and back as terminal (the chat's own pane does it): on this computer,
-// where chats run; a chat hands an agent with a parent, even an ended one, to a dialog instead of its pane. A sub-agent
-// started as a t4-chat opens as one, working or not, while it runs here.
+// floats t4-chat's commands block, which takes the command) and back as terminal (the chat's own pane does it): on this computer,
+// where chats run, for an agent with no parent. A sub-agent started as a t4-chat opens as one, working or not, while it runs here.
 function continueItems(address) {
   const all = terminals(), every = withChats(agents(), panes(), spaces(), null);
   const byAddress = new Map(all.map((k) => [k.address, k])), byAgent = new Map(every.map((x) => [x.address, x]));
   const a = byAgent.get(address), k = byAddress.get(address);
-  if (isSubAgentChat(k)) return k.state === "live" && !address.includes("/") && !chatPaneOf(address, panes(), all) ? [["Open as chat", "open-chat", { address }]] : [];
+  if (isSubAgentChat(k)) return k.state === "live" && !address.includes("/") && !chatPaneOf(address, panes()) ? [["Open as chat", "open-chat", { address }]] : [];
   if (!a || a.status === "working" || a.status === "blocked" || paneAncestors(byAddress, byAgent)(address)) return [];
   const here = spaces().find((s) => s.id === a.space)?.machine ?? null;
   const local = !here && !k?.parent;
-  // A t4-chat's own pane takes the command, else herdr-chat's.
-  const t4 = k?.labels?.["t4-chat.chat"];
-  if (isChatHost(k)) return local && chatPaneOf(address, panes(), all) ? [["Continue as terminal", "terminal", { command: t4 ? `t4-chat.to-terminal:${t4}` : `chat.to-terminal:${k.labels["herdr-chat.chat"]}` }]] : [];
+  // The chat's own pane takes the command.
+  if (isChatHost(k)) return local && chatPaneOf(address, panes()) ? [["Continue as terminal", "terminal", { command: `t4-chat.to-terminal:${k.labels["t4-chat.chat"]}` }]] : [];
   const there = a.app !== "claude-code" ? [] : machines().filter((m) => m.layout === "ready" && m.name !== here)
     .map((m) => [`Continue on ${m.name ?? "this computer"}`, "continue", { address, machine: m.name ?? "" }]);
-  // A chat can take over any of its agents' terminal UIs but Devin's: t4-chat's, else herdr-chat's.
+  // A chat can take over any of its agents' terminal UIs but Devin's.
   const agent = [a.app, a.program?.key].map((key) => CHAT_AGENT[key]).find((x) => x && x !== "devin");
-  const doc = layout(), command = !local || !agent ? null
-    : chatInstalled(doc) ? `t4-chat.continue:${agent}:${address}` : chatInstalled(doc, "new-chat") ? `new-chat.continue:${address}` : null;
-  return [...there, ...(command ? [["Continue as chat", "chat", { address, command }]] : [])];
+  const chat = local && agent && chatInstalled(layout());
+  return [...there, ...(chat ? [["Continue as chat", "chat", { address, command: `t4-chat.continue:${agent}:${address}` }]] : [])];
 }
 
 // An agent's menu, wherever it's right-clicked (an Agents row, a pane's sub-agent list): what it can do now, as T3's thread actions.
@@ -122,7 +119,7 @@ function items(p, git, agents = null) {
       const toProgram = term?.labels?.["herdr.right-click"] === "program";
       // A terminal shown outside a tab (a layout terminal block, a window) has
       // no pane to split, zoom or close: its pane is the block's id.
-      const tabbed = shownPanes(panes(), all).find((pane) => pane.pane === tg.pane && (!tg.terminal || pane.terminal === tg.terminal));
+      const tabbed = shownPanes(panes()).find((pane) => pane.pane === tg.pane && (!tg.terminal || pane.terminal === tg.terminal));
       return grouped(
         tabbed
           ? [

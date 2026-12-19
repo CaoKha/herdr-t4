@@ -38,11 +38,6 @@ for d in mods/t4-*/ extras/mods/*/; do
   out=$(bunx -p typescript tsc $ts "$d"*.js "$d"gpui-kit.d.ts types/*.d.ts 2>&1) || { echo "FAIL tsc $d"; echo "$out" | tail -20; fail=1; }
 done
 
-# The chat's mods are herdr-chat's code, written to its own rules: Herdr's check only, not this repo's tsc options.
-for d in chat/herdr-app/mods/*/; do
-  out=$(herdr-app check "$d" 2>&1) || { echo "FAIL herdr-app check $d"; echo "$out" | tail -20; fail=1; }
-done
-
 # A wrong icon path draws nothing and raises nothing. Paths built at runtime aren't caught here.
 for p in $(grep -rhoE --include='*.js' --exclude=gpui-kit.d.ts 'mods/(t4-[a-z-]+|review|pulls-review)/[a-z0-9/-]+\.svg' shared mods extras/mods | sort -u); do
   [ -f "$p" ] || [ -f "extras/$p" ] || { echo "FAIL no such icon: $p"; fail=1; }
@@ -103,20 +98,7 @@ for f in $(find shared mods extras/mods -name 'check*.cjs'); do
   out=$(cd "$app" && node -r "$src/scripts/render-guard.cjs" "$src/$f" 2>&1) || { echo "FAIL $f"; echo "$out" | tail -20; fail=1; }
 done
 
-# The vendored chat's host (chat/): its type check and its tests against fake agents.
-if [ -d chat/node_modules ]; then
-  out=$(cd chat && npm run -s typecheck 2>&1) || { echo "FAIL chat typecheck"; echo "$out" | tail -20; fail=1; }
-  out=$(cd chat && npm test 2>&1) || {
-    echo "FAIL chat tests"
-    failed=$(echo "$out" | sed -n '/^✖ failing tests:/,$p')
-    echo "${failed:-$(echo "$out" | tail -20)}" | head -40
-    fail=1
-  }
-else
-  echo "FAIL chat/node_modules is missing: run (cd chat && npm ci)"; fail=1
-fi
-
-# The new chat's host (chat-host/, Rust): its lints and tests.
+# The chat's host (chat-host/, Rust): its lints and tests.
 cargo=$(command -v cargo || echo "$HOME/.cargo/bin/cargo")
 if [ -x "$cargo" ]; then
   out=$(cd chat-host && "$cargo" clippy -q --all-targets -- -D warnings 2>&1) || { echo "FAIL chat-host clippy"; echo "$out" | tail -20; fail=1; }

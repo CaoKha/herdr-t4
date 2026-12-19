@@ -38,7 +38,7 @@ export default class Picker extends View {
   // Every pane: the ones you were in lately first, newest first (the tab bar keeps them, t4-tabs.recent); then the current
   // space's, then its machine's, as New orders spaces, each space's in tab order; the pane you're in last. Typing, a name that
   // matches goes before a folder or space that does. `all`, `ps`: terminals() and the panes shown, read once a draw (each read copies them).
-  items(all = terminals(), ps = shownPanes(panes(), all)) {
+  items(all = terminals(), ps = shownPanes(panes())) {
     const q = this.filter.toLowerCase(), every = spaces(), runs = withChats(agents(), ps, every, null), name = namer({ terminals: all, spaces: every, agents: runs }), kids = subAgents(runs, all), home = shared(KEY.home);
     const mine = every.find((s) => s.active)?.machine ?? null;
     const rank = (s) => (s.active ? 0 : (s.machine ?? null) === mine ? 1 : 2);
@@ -99,7 +99,7 @@ export default class Picker extends View {
   }
 
   render() {
-    const t = theme(), all = terminals(), ps = shownPanes(panes(), all), items = this.items(all, ps);
+    const t = theme(), all = terminals(), ps = shownPanes(panes()), items = this.items(all, ps);
     // Opens on the first row: the pane you were in before, or another; never the one you're in, where Enter would go nowhere.
     // Editing the query replaces this token. A missing pane clears the highlight instead of choosing the new first row.
     const selection = this.selection ??= { pane: undefined };

@@ -27,8 +27,8 @@ An agent that is not a sub-agent.
 A terminal program that doesn't report a state, such as lazygit or vite.
 _Avoid_: tool, app
 
-**Chat** (from herdr-chat, installed apart):
-An agent drawn as a conversation in a `chat` mod pane, its host terminal in a hidden pane of the same tab.
+**Chat**:
+An agent drawn as a conversation in a `t4-chat` pane, run by its host (`t4-chat-host`), a terminal with no pane.
 _Avoid_: chat mode, chat view
 
 **Machine**:
