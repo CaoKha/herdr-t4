@@ -33,7 +33,7 @@ The host has no pane ([ADR 0024](../../adr/0024-a-chat-host-has-no-pane.md)); th
 
 The chat shows no file, diff or long output itself; it sends them where the layout shows them (`handoff.js`).
 
-- A link in the agent's text or the person's message: `http(s)` in the browser; a path, `file:///…` or `file://localhost/…`, from the chat's folder when relative, in Files (`t4-files.open:<absolute path>`), without the line it may name; `%20` is decoded and `~/` is the home folder. Anything else (another scheme, `file://server/…`, `//server/…`) opens nothing and says so in a toast. Files opens a path inside its root and says when one is outside it.
+- A link in the agent's text or the person's message: `http(s)` in the browser; a path, `file:///…` or `file://localhost/…`, from the chat's folder when relative, in Files (`t4-tabs.open-file:<space>:<absolute path>`, the space in view), without the line it may name; `%20` is decoded and `~/` is the home folder. Anything else (another scheme, `file://server/…`, `//server/…`) opens nothing and says so in a toast. Files opens a path inside its root and says when one is outside it.
 - An open tool row lists the files its call names, each opening in Files.
 - A turn that changed files ends in a row naming them (a successful call that edits; a turn ends at the next message, or once the agent is done), each opening in Files, and Review, which opens the space's Review without putting it away when it already shows (`t4-tabs.open-review`).
 - Files and Review follow the space's folder, not the chat's: a chat working in another folder gets "Not in Files" for its files, and Review shows the space's repository. Review is an extra; without it, Review says so in a toast.

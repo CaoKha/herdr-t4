@@ -8,6 +8,7 @@ export const KEY = {
   settings: "t4.settings", pins: "t4.pins", notice: "t4.notice", focus: "t4.focus", spaceIcons: "t4.spaceIcons", panels: "t4.panels", projects: "t4.projects",
   home: "t4-tabs.home", compact: "t4-tabs.compact", recent: "t4-tabs.recent",
   agentsRows: "t4-agents.rows", actions: "t4-actions.actions", openTarget: "t4.openTarget",
+  openFile: "t4.openFile",
   markdown: "t4-files.markdown",
   // chats: each chat pane's agent, by pane (mods/t4-chat/place.js), for the layout's lists and tabs.
   chats: "t4-chat.chats",
