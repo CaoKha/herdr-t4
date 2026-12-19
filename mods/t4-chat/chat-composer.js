@@ -82,7 +82,7 @@ function panel(view, t, ask) {
       .when(!choose && questions.length > 1, (h) => h.child(div().child(`${state.at + 1}/${questions.length}`)))
       .child(dismiss(view, t, `${id}-dismiss`, "Dismiss", () => view.answer(ask.id, "dismiss"))))
     .child(v_flex().id(`${id}-body`).max_h(384).overflow_y_scroll().pl(22).pr(16).pb(4)
-      .when(Boolean(text), (v) => v.child(div().pt(8).text_color(alpha(t.foreground, "d9")).child(TextView.markdown(`${id}-text`, text).selectable(true).scrollable(false).text_size(ui(14)))))
+      .when(Boolean(text), (v) => v.child(div().pt(8).text_color(alpha(t.foreground, "d9")).child(TextView.markdown(`${id}-text`, text).selectable(true).scrollable(false).text_size(ui(14)).on_selection_change((selection) => view.selected(`${id}-text`, selection)).on_mouse_down("right", (_e, cx) => view.openContextMenu(cx)))))
       .child(v_flex().mt(6).children(options.map((o, i) => option(view, t, `${id}-option-${i}`, {
         label: o.label, description: o.description, several: Boolean(q?.multiple), picked: !choose && !typedOver && state.picks[state.at].has(i),
         act: (cx) => (choose ? view.answer(ask.id, { pick: i }) : view.pick(ask, i, cx)),
@@ -142,7 +142,7 @@ function slashPanel(view, t, items) {
 export function composer(view, t, chat) {
   const ask = panelAsk(chat), input = inputAsk(chat), slash = view.slashItems();
   // Inside it, while commands show, the keys that pick one win over sending and stopping.
-  return h_flex().when(slash.length > 0, (h) => h.key_context("T4ChatSlash")).flex_none().w_full().px(16).pb(16).justify_center().child(v_flex().w_full().max_w(COLUMN)
+  return h_flex().when(slash.length > 0, (h) => h.key_context("T4ChatSlash")).flex_none().w_full().px(16).pt(8).pb(16).justify_center().child(v_flex().w_full().max_w(COLUMN)
     .when(chat.queue.length > 0, (v) => v.child(v_flex().pb(16).gap(12).children(chat.queue.map((m) => queued(view, t, m)))))
     .when(Boolean(ask), (v) => v.child(panel(view, t, ask)))
     .when(slash.length > 0, (v) => v.child(slashPanel(view, t, slash)))

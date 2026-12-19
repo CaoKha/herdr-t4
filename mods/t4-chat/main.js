@@ -9,7 +9,7 @@
 // sub-agent's chat (the agent menu's Open as chat); and it ends the hosts whose chat pane closed.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, TextareaState } from "gpui-base";
-import { appHome, checking, exec, focused, hc, home, knownAgents, nextCommand, notify, panes, props, run, spaces, terminals, theme, watchFolder, window } from "herdr";
+import { appHome, checking, closeOverlay, exec, focused, hc, home, knownAgents, nextCommand, notify, openOverlay, panes, props, run, spaces, terminals, theme, watchFolder, window } from "herdr";
 import { randomUUID } from "crypto";
 import { apply, emptyChat } from "./records.js";
 import { connect } from "./link.js";
@@ -18,6 +18,8 @@ import { linkTarget } from "./handoff.js";
 import { button } from "./button.js";
 import { ui } from "./layout-settings.js";
 import { closeInlineMenu, inlineMenuKey } from "./inline-menu.js";
+import { menuRow, MENU_W, menuHeight } from "./menu-row.js";
+import { menuKeys } from "./list.js";
 import { COLUMN, icon, rows } from "./timeline.js";
 import { answerOf, composer, inputAsk, panelAsk, slashMatches } from "./chat-composer.js";
 import { chatPanes, chatWord, orphans, readDoc, report } from "./place.js";
@@ -210,6 +212,15 @@ async function commands(cx) {
 export default class Chat extends View {
   init(_props, cx) {
     const p = props() ?? {};
+    if (p.chatMenu) {
+      this.chatMenu = true;
+      this.menuText = p.text ?? "";
+      this.menuChat = p.chat ?? null;
+      this.menuAt = -1;
+      this.keys = cx.focus_handle();
+      this.keys.focus();
+      return;
+    }
     if (checking()) cx.bind_keys(KEYS);
     else cx.spawn(keepKeys);
     if (p.role === "commands") {
@@ -244,6 +255,8 @@ export default class Chat extends View {
     /** The person sent: the chat follows to its end even when they had scrolled up. */
     this.toEnd = false;
     this.follow = false;
+    /** The latest settled text selection in a chat TextView, by view id. */
+    this.sel = new Map();
     this.scrolledUp = false;
     this.watchingEnd = false;
     /** The last item of the page shown (null: the newest page), and a pending scroll to its top. */
@@ -278,6 +291,10 @@ export default class Chat extends View {
       for (;;) {
         const c = await nextCommand();
         if (c === "focus") this.input.focus();
+        else if (c.startsWith("quote:")) {
+          const at = c.indexOf(":", 6);
+          if (at > 6 && c.slice(6, at) === this.id) this.quote(decodeURIComponent(c.slice(at + 1)), cx);
+        }
         // Continue as terminal (t4-menu): every copy hears it, this chat's own pane acts, once.
         else if (c === `to-terminal:${this.id}` && !this.leaving) cx.spawn((cx) => this.toTerminal(cx));
       }
@@ -330,6 +347,7 @@ export default class Chat extends View {
         this.open.clear();
         this.questions.clear();
         this.pageEndId = null;
+        this.sel.clear();
       }
       for (let records; (records = await link.next()) !== null && open(); ) {
         if (this.stand.phase !== "linked") this.set({ phase: "linked" }, cx);
@@ -369,6 +387,7 @@ export default class Chat extends View {
 
   /** Scroll to the end mark and follow new records again. */
   jumpEnd(cx) {
+    this.sel.clear();
     this.pageEndId = null;
     this.toTop = false;
     this.follow = true;
@@ -390,6 +409,7 @@ export default class Chat extends View {
   pageEarlier(cx) {
     const start = Math.max(0, this.pageEnd() - PAGE_ITEMS);
     if (!start) return;
+    this.sel.clear();
     this.pageEndId = this.chat.items[start - 1].id;
     this.toTop = true;
     this.follow = false;
@@ -399,9 +419,39 @@ export default class Chat extends View {
   /** Show the page after this one, from its top. */
   pageLater(cx) {
     const items = this.chat.items, next = Math.min(items.length, this.pageEnd() + PAGE_ITEMS);
+    this.sel.clear();
     this.pageEndId = next >= items.length ? null : items[next - 1].id;
     this.toTop = true;
     this.follow = false;
+    cx.notify();
+  }
+
+  /** Remember a settled selection in the TextView `id`; the latest one is what right-click Copy copies. */
+  selected(id, selection) {
+    if (selection?.text) {
+      this.sel.delete(id);
+      this.sel.set(id, selection.text);
+    } else this.sel.delete(id);
+  }
+
+  selectionText() {
+    return [...this.sel.values()].at(-1) ?? "";
+  }
+
+  /** Open the Copy/Quote menu at the pointer for the current chat text selection. */
+  openContextMenu(cx) {
+    cx.stop_propagation();
+    openOverlay({ mod: "t4-chat", kind: "popup", width: MENU_W, height: menuHeight(2), props: { chatMenu: true, chat: this.id, text: this.selectionText() } });
+  }
+
+  /** Put `text` as a Markdown blockquote at the end of the message box and focus it. */
+  quote(text, cx) {
+    const quoted = text.split("\n").map((line) => `> ${line}`).join("\n");
+    const before = this.input.value().trimEnd();
+    const next = before ? `${before}\n\n${quoted}\n` : `${quoted}\n`;
+    this.input.set_value(next);
+    this.input.set_selected_range({ start: next.length, end: next.length });
+    this.input.focus();
     cx.notify();
   }
 
@@ -603,12 +653,14 @@ export default class Chat extends View {
   }
 
   close() {
+    if (this.chatMenu) return;
     this.closed = true;
     this.link?.close();
     if (this.pane) report(this.pane, null, panes());
   }
 
   render(cx) {
+    if (this.chatMenu) return this.contextMenu();
     if (this.commandsOnly) return div();
     const t = theme();
     const end = this.pageEnd(), start = Math.max(0, end - PAGE_ITEMS), earlier = start > 0, later = end < this.chat.items.length;
@@ -632,6 +684,7 @@ export default class Chat extends View {
       .on_action("t4chat_next", (_e, cx) => question && this.step(question, 1, cx))
       .on_key_down((e, cx) => inlineMenuKey(this, e, cx))
       .on_mouse_down("left", (_e, cx) => { if (closeInlineMenu(this)) cx.notify(); })
+      .on_mouse_down("right", (_e, cx) => this.openContextMenu(cx))
       .child(this.standing(t) ?? div())
       .child(v_flex().id("t4-chat-timeline").relative().flex_1().min_h(0)
         .on_size_change((_size, cx) => this.watchEnd(cx))
@@ -648,6 +701,25 @@ export default class Chat extends View {
     for (const key of SLASH_KEYS) root = root.on_action(`t4chat_slash_${key}`, (_e, cx) => this.slashKey(key, cx));
     this.watchEnd(cx);
     return root;
+  }
+
+  contextMenu() {
+    const t = theme(), text = this.menuText ?? "", chat = this.menuChat;
+    const copy = (cx) => {
+      if (!text) return;
+      cx.write_to_clipboard(text);
+      closeOverlay(props().overlay);
+    };
+    const quote = (cx) => {
+      if (!text || !chat) return;
+      run(`t4-chat.quote:${chat}:${encodeURIComponent(text)}`);
+      closeOverlay(props().overlay);
+    };
+    const pick = [(cx) => copy(cx), (cx) => quote(cx)];
+    return v_flex().id("t4-chat-menu").size_full().p(4).bg(t.popover).text_size(ui(14)).track_focus(this.keys)
+      .on_key_down((e, cx) => menuKeys(this, ["Copy", "Quote"], (at, cx) => pick[at]?.(cx), { at: "menuAt", disabled: () => !text })(e, cx))
+      .child(menuRow(this, t, "t4-chat-copy", { at: [this, "menuAt", 0], label: "Copy", icon: icon("copy"), disabled: !text, pick: (cx) => copy(cx) }))
+      .child(menuRow(this, t, "t4-chat-quote", { at: [this, "menuAt", 1], label: "Quote", icon: icon("quote"), disabled: !text, pick: (cx) => quote(cx) }));
   }
 
   /** T3's Scroll to end pill, 10 above the timeline's bottom; its glass is the outline solid. */

@@ -102,6 +102,10 @@
     "ctrl-alt-shift-x": "overlay.close",
     "ctrl-alt-x": "overlay.close"
   },
+  "mod:t4-chat": {
+    "ctrl-alt-shift-x": "overlay.close",
+    "ctrl-alt-x": "overlay.close"
+  },
   "mod:t4-files": {
     "ctrl-alt-shift-x": "t4-files.close",
     "ctrl-alt-x": "t4-files.close:menu",

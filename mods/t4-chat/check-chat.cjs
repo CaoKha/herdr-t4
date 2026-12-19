@@ -31,9 +31,10 @@ const context = vm.createContext({
   TextView: { markdown: (id, text) => element("markdown", text).id(id) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
   ScrollHandle: { new: () => ({ offset: () => ({ y: scrollPos.y }), viewport_size: () => ({ height: scrollPos.viewport }), content_size: () => ({ height: scrollPos.content }), scroll_to_item: (i) => scrolled.push(i) }) },
   TextareaState: { new: () => ({ text: "", changed: [], set_auto_grow() {}, on(e, h) { if (e === "change") this.changed.push(h); }, value() { return this.text; },
-    set_value(v) { this.text = v; this.changed.forEach((h) => h({}, { notify() {} })); }, set_selected_range(r) { this.cursor = r; }, focus() {} }) },
+    set_value(v) { this.text = v; this.changed.forEach((h) => h({}, { notify() {} })); }, set_selected_range(r) { this.cursor = r; }, focus() { this.focused = true; } }) },
   nextCommand: () => host.commands?.length ? Promise.resolve(host.commands.shift()) : new Promise(() => {}), props: () => props, focused: () => host.focused, spaces: () => host.spaces ?? [], run: (n, a) => { ran.push([n, a ?? null]); }, notify: (n) => { notes.push(n.title); }, randomUUID: () => "0",
-  theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [], window: () => ({ active: host.active }), closeOverlay() {},
+  theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [], window: () => ({ active: host.active }),
+  openOverlay: (spec) => { host.overlay = spec; return "overlay-1"; }, closeOverlay: (id) => { host.closedOverlay = id ?? null; },
   // What `hc connect` answers doc.get with; the watch and the sweep run only when a check starts them.
   exec: async (cmd, args) => host.exec ? host.exec(cmd, args) : ({ code: 0, stdout: `{"jsonrpc":"2.0","id":1,"result":{}}\n${JSON.stringify({ jsonrpc: "2.0", id: 2, result: { value: host.doc, version: 1 } })}\n`, stderr: "" }),
   checking: () => host.checking ?? true, panes: () => host.panes, localStorage: {}, watchFolder: () => new Promise((ok, no) => host.watches.push(Object.assign(ok, { no }))),
@@ -99,6 +100,9 @@ const cx = {
   bind_keys: (b) => b.length,
   stop_propagation() {},
   open_url: (url) => ran.push(["open_url", url]),
+  write_to_clipboard: (text) => { host.clipboard = text; },
+  read_from_clipboard: () => host.clipboard ?? undefined,
+  focus_handle: () => ({ focus() {}, is_focused: () => true }),
 };
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
 const tick = async (n = 1) => { for (let i = 0; i < n; i++) { const s = sleeping; sleeping = []; s.forEach((ok) => ok()); await settle(); } };
@@ -528,6 +532,49 @@ function pane(entry = null, terms = []) {
   pageTree = p.render(cx);
   assert.ok(!kit.find(pageTree, "item-1") && kit.find(pageTree, "item-200") && !kit.find(pageTree, "t4-chat-later"));
   p.close();
+
+  // Right-click copies the latest settled text selection; no selection leaves Copy disabled.
+  p = pane({ port: 5, token: "tk", terminal: "t1" }, [hostTerm]);
+  await tick(2);
+  p.chat.items = [{ id: 1, kind: "text", parent: null, thinking: false, text: "hello world" }];
+  const copyTree = p.render(cx);
+  kit.fire(kit.find(copyTree, "item-1-text"), "on_selection_change", { text: "hello" }, cx);
+  host.overlay = null;
+  kit.fire(copyTree, "on_mouse_down:right", {}, cx);
+  assert.deepEqual(plain([host.overlay.kind, host.overlay.mod, host.overlay.width, host.overlay.height, host.overlay.props]),
+    ["popup", "t4-chat", 220, 64, { chatMenu: true, chat: "c-1", text: "hello" }]);
+  p.selected("item-1-text", null);
+  kit.fire(copyTree, "on_mouse_down:right", {}, cx);
+  assert.equal(host.overlay.props.text, "", "a cleared selection copies nothing");
+  const savedProps = props;
+  props = { chatMenu: true, chat: "c-1", text: "hello", overlay: "ov-1" };
+  const menu = new Chat(); menu.init(props, cx);
+  const menuTree = menu.render(cx);
+  host.clipboard = null; host.closedOverlay = null;
+  kit.fire(kit.find(menuTree, "t4-chat-copy"), "on_click", {}, cx);
+  assert.deepEqual(plain([host.clipboard, host.closedOverlay]), ["hello", "ov-1"]);
+  ran.length = 0; host.closedOverlay = null;
+  kit.fire(kit.find(menuTree, "t4-chat-quote"), "on_click", {}, cx);
+  assert.deepEqual(plain([ran, host.closedOverlay]), [[["t4-chat.quote:c-1:hello", null]], "ov-1"]);
+  props = { chatMenu: true, chat: "c-1", text: "", overlay: "ov-2" };
+  const emptyMenu = new Chat(); emptyMenu.init(props, cx);
+  const emptyTree = emptyMenu.render(cx);
+  assert.equal(kit.find(emptyTree, "t4-chat-copy").handlers.on_click, undefined, "nothing selected: Copy disabled");
+  assert.equal(kit.find(emptyTree, "t4-chat-quote").handlers.on_click, undefined, "nothing selected: Quote disabled");
+  // Quote puts a Markdown blockquote after any typed text and focuses the message box; commands carry it from the menu.
+  props = savedProps;
+  p.input.set_value("existing");
+  p.quote("hello\nworld", cx);
+  const quoted = "> hello\n> world\n", wanted = "existing\n\n" + quoted;
+  assert.deepEqual(plain([p.input.value(), p.input.cursor, p.input.focused]), [wanted, { start: wanted.length, end: wanted.length }, true]);
+  p.close();
+  host.commands = ["quote:c-1:a%0Ab"];
+  props = { chat: "c-1", agent: "claude", cwd: "/w" };
+  const qp = new Chat(); qp.init(props, cx);
+  await settle();
+  assert.equal(qp.input.value(), "> a\n> b\n");
+  host.commands = undefined;
+  qp.close();
 
   // Where chats are: a chat pane is the "t4-chat" mod pane whose props name it, at any depth of its tab.
   const node = (id, content, children) => ({ id, content, children });

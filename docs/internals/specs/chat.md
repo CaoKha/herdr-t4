@@ -4,8 +4,9 @@ The new chat's pane (`mods/t4-chat`): its rows and its composer, after T3 Code's
 
 ## Column
 
-- Rows and composer share one column, at most 736 wide, centred, 16 in; 16 above the first row.
+- Rows and composer share one column, at most 736 wide, centred, 16 in; 16 above the first row, 8 above the composer.
 - Space between rows is each row's own bottom padding: 16 under the person's message, 8 under the agent's text, a thought, an ask or a notice, 2 under a tool row.
+- Selecting text: message Markdown, an open thought's Markdown and a question panel's Markdown are selectable TextViews. Right-clicking in the pane opens a popup menu at the pointer with `Copy` and `Quote` rows (copy and quote icons, 220 wide, 64 high, as Files' menus) for the latest settled selection; with no selection both are disabled. `Copy` writes that text to the clipboard; `Quote` inserts it in the message box as a Markdown blockquote (`> ` on each line, after a blank line when the box already has text) and focuses the box. Picking either closes the menu; Escape or an outside press closes it.
 
 ## Rows
 

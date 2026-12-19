@@ -50,6 +50,8 @@ function cachedThoughtLabel(item) {
 
 const mono = () => String(settings()?.font_family ?? "") || "Menlo";
 const markdown = (view, id, text) => TextView.markdown(id, text).selectable(true).scrollable(false).text_size(ui(TEXT))
+  .on_selection_change((selection) => view.selected(id, selection))
+  .on_mouse_down("right", (_e, cx) => view.openContextMenu(cx))
   .on_link_click((url, cx) => view.openLink(url, cx));
 const mark = (t, name, color = t.muted, size = 16) => svg(icon(name)).size(size).flex_none().text_color(color);
 

@@ -145,6 +145,12 @@
     "cmd-shift-w": "overlay.close",
     "ctrl-alt-x": "overlay.close"
   },
+  "mod:t4-chat": {
+    "cmd-w": "overlay.close",
+    "ctrl-alt-shift-x": "overlay.close",
+    "cmd-shift-w": "overlay.close",
+    "ctrl-alt-x": "overlay.close"
+  },
   "mod:t4-files": {
     "cmd-t": "t4-chrome.surface-menu",
     "cmd-w": "t4-files.close",
