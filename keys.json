@@ -5,7 +5,6 @@
     "cmd-shift-g": "t4-tabs.review",
     "cmd-shift-u": "t4-tabs.pulls",
     "cmd-shift-i": "t4-tabs.issues",
-    "cmd-i": "mod.open:new-chat",
     "cmd-alt-b": "t4-tabs.panel",
     "cmd-shift-z": "t4-tabs.undo",
     "cmd-p": "mod.open:t4-picker",
@@ -67,12 +66,6 @@
     "cmd-shift-[": "t4-tabs.tab-prev",
     "ctrl-alt-[": "t4-tabs.tab-prev",
     "cmd-shift-,": "t4-tabs.settings"
-  },
-  "mod:new-chat": {
-    "cmd-w": "overlay.close",
-    "ctrl-alt-shift-x": "overlay.close",
-    "cmd-shift-w": "overlay.close",
-    "ctrl-alt-x": "overlay.close"
   },
   "mod:t4-picker": {
     "cmd-w": "overlay.close",

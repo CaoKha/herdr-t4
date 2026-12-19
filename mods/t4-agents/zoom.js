@@ -1,4 +1,4 @@
-import { panes, run, spaces, terminals } from "herdr";
+import { panes, run, spaces } from "herdr";
 import { prepareSpace } from "./space-arrival.js";
 import { chatPaneOf } from "./chat.js";
 
@@ -14,9 +14,9 @@ export function focusPane(pane) {
   zoomTo(p => p.pane === pane);
   run("pane.focus", { pane });
 }
-// A chat's agent is its chat pane: Herdr would give the keyboard to the host's hidden pane.
+// A chat's agent is its chat pane: its host has no pane.
 export function focusAgent(terminal) {
-  const chat = chatPaneOf(terminal, panes(), terminals());
+  const chat = chatPaneOf(terminal, panes());
   if (chat) return focusPane(chat.pane);
   zoomTo(p => p.terminal === terminal);
   run("agent.focus", { terminal });

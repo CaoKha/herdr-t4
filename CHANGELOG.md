@@ -2,12 +2,17 @@
 
 ## 2026-12-19
 
+- Typing `/` at the start of a chat message lists the agent's skills and commands, narrowing as you type: ↑/↓ choose, Enter or Tab puts one in the message, Escape closes the list. A Codex skill picked this way runs as the skill.
+- A chat that carries on a conversation (**Continue as chat**, a chat sub-agent's, a chat opened again) shows the conversation so far, as it would have shown it live: Claude Code's whole transcript (a sub-agent's steps not yet), Codex's last 50 turns, Pi's since its last compaction, and Antigravity's, omp's and Devin's as they replay it. A tool call the conversation left unanswered shows as stopped.
 - A file link or a tool's file in a chat opens in the Files panel, not in an editor. A file outside the space's folder gets a notice instead. Without the panel (another layout) or in a space over ssh, it still opens in an editor.
 - An agent picked in a tab's `+` menu opens in a chat (Claude Code, Codex, Pi, Antigravity, omp, Devin), in that space's folder. Settings → Agents → New agents open as: Terminal brings back its terminal UI. A space on another machine still gets the terminal UI.
-- The chat comes with the layout: update installs it when Node 24.2 or newer, `npm` and herdr-core's `hc` are on PATH, and says why when it can't. If herdr-chat's own install is there, update leaves it alone: run its `install.sh --uninstall`, then update again. `cmd-i` (`ctrl-alt-i` on Linux) opens New chat.
+- The chat is this layout's own now, rewritten from herdr-chat's: update builds its host when Rust's `cargo` is on PATH (the first build takes a minute or two) and says when it can't; it no longer needs Node or `npm`. Update takes out the chat earlier updates installed, with its keys (each one said, yours included), and Pi's lock extension unless you changed it; it waits while one of that chat's chats is open, and keeps your old chat settings. If herdr-chat's own install is there, update leaves it alone.
 - **Continue as chat** on an agent you haven't sent a message yet starts a fresh chat in its place. A pinned agent stays pinned when it goes to a chat and back.
 - **Continue as terminal**, in a chat's menu and its pane's: the agent's terminal UI takes the chat's place for good, on the same conversation. `/tui` in the chat still opens the terminal UI in a window and comes back to the chat.
-- Update also sets up chat sub-agents: `pi-chat`, `claude-chat` and the rest for `hc run`, a note in each agent's instructions saying how to start them, and Pi's lock extension. `update.sh --without-chat` takes the chat out with its keys (each one said), its templates and notes (the notes need Node 24.2 or newer), and Pi's extension unless it was changed; later updates keep it out until `update.sh --with-chat`.
+- The chat sub-agents (`claude-chat`, `pi-chat`, `codex-chat`, `agy-chat`, `omp-chat`, `devin-chat`) run on it: right-click one → **Open as chat** opens it in a new tab, working or not. It stays its parent's: closing that tab doesn't ask or stop it.
+- `cmd-i` (`ctrl-alt-i` on Linux) no longer opens New chat, and update takes that binding out: a tab's `+` menu does that job.
+- Update no longer writes a note in your agents' instructions: each chat sub-agent's template tells an agent to prefer it. Update takes out the note an earlier one wrote, once (that needs `node`).
+- Update also sets up chat sub-agents: `pi-chat`, `claude-chat` and the rest for `hc run`. `update.sh --without-chat` takes the chat out with its templates; later updates keep it out until `update.sh --with-chat`.
 
 ## 2026-12-18
 

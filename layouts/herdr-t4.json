@@ -10,7 +10,7 @@
   "terminal_menu": "t4-menu",
   "floating": [
     { "id": "tabs-keys", "content": { "mod": "t4-tabs", "props": { "part": "keys" } }, "edge": "bottom", "align": "end" },
-    { "id": "new-chat-commands", "content": { "mod": "new-chat", "props": { "role": "commands" } }, "edge": "bottom", "align": "start" }
+    { "id": "t4-chat-commands", "content": { "mod": "t4-chat", "props": { "role": "commands" } }, "edge": "bottom", "align": "start" }
   ],
   "children": [
     {

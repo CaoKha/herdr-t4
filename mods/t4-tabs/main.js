@@ -114,10 +114,11 @@ export default class Tabs extends View {
         // One at a time: a second press finds the first's pane gone.
         if (command === "toggle-sidebar") this.toggleSidebar();
         // The space panel (docs/adr/0017), keyed as VS Code's: a surface opens on it, or puts away the panel showing it; `panel` keeps it as it was.
-        else if (command === "review") {
+        // `open-review` only opens it (a chat's Review link).
+        else if (command === "review" || command === "open-review") {
           const p = panelState(), sp = spaces().find(s => s.active);
-          if (!p.pages.includes("review")) continue;
-          if (p.open && p.active === "review") { togglePanel("review"); continue; }
+          if (!p.pages.includes("review")) { notify({ title: "Review unavailable", body: "Review is an extra: install extras/mods/review and pulls-review, then run update.sh.", level: "warning" }); continue; }
+          if (p.open && p.active === "review") { if (command === "review") togglePanel("review"); continue; }
           const { problem } = await reviewRepo(sp?.id);
           if (spaces().find(s => s.active)?.id !== sp?.id) continue;
           if (!problem) togglePanel("review");

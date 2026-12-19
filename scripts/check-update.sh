@@ -16,16 +16,22 @@ layout="$app/layouts/herdr-t4.json"
 fail=0
 # The cases below expect the cmd keys; the Linux one sets its own platform.
 export HERDR_T4_PLATFORM=Darwin
-# The chat's install needs hc, and npm for its host's packages: stand-ins, so it runs offline. Node is the real one.
+# The chat's templates need hc: a stand-in. Node is the real one (taking the old sub-agents note out).
 mkdir "$tmp/bin"
-printf '%s\n' '#!/bin/sh' 'echo "$PWD" >> "$NPM_LOG"; mkdir -p node_modules/ws' > "$tmp/bin/npm"
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$tmp/bin/hc"
 printf '%s\n' '#!/bin/sh' > "$tmp/bin/pi"
 cp "$tmp/bin/pi" "$tmp/bin/claude"
-chmod +x "$tmp/bin/npm" "$tmp/bin/hc" "$tmp/bin/pi" "$tmp/bin/claude"
+chmod +x "$tmp/bin/hc" "$tmp/bin/pi" "$tmp/bin/claude"
+# cargo builds the chat's host: a stand-in that puts a binary where --target-dir says, and logs each build.
+cat > "$tmp/bin/cargo" <<'CARGO'
+#!/bin/sh
+while [ $# -gt 0 ]; do [ "$1" != --target-dir ] || t=$2; shift; done
+mkdir -p "$t/release" && printf '#!/bin/sh\n' > "$t/release/t4-chat-host" && chmod +x "$t/release/t4-chat-host" && echo build >> "$CARGO_LOG"
+CARGO
+chmod +x "$tmp/bin/cargo"
 # It also writes into the agents' own folders (~/.claude, ~/.pi/agent) and herdr-core's templates: a throwaway home here.
 # The node itself goes on PATH before HOME moves, since a version manager's shim reads HOME.
-export PATH="$tmp/bin:$(dirname "$(node -p process.execPath)"):$PATH" NPM_LOG="$tmp/npm.log"
+export PATH="$tmp/bin:$(dirname "$(node -p process.execPath)"):$PATH" CARGO_LOG="$tmp/cargo.log"
 export HOME="$tmp/user" XDG_CONFIG_HOME="$tmp/user/.config"
 unset PI_CODING_AGENT_DIR PI_CONFIG_DIR CLAUDE_CONFIG_DIR CODEX_HOME
 mkdir -p "$HOME/.claude" "$HOME/.pi/agent" "$XDG_CONFIG_HOME/herdr-core/templates"
@@ -60,7 +66,7 @@ reject_preflight() {
 mkdir -p "$app/mods/t4-tabs" "$app/mods/mine" "$app/mods/pulls-review" "$app/layouts" "$app/themes"
 touch "$app/mods/t4-tabs/stale.js" "$app/mods/t4-tabs/check-old.cjs" "$app/mods/t4-tabs/jsconfig.json" "$app/mods/mine/main.js" "$app/themes/t3-code-dark.json"
 echo '{"open":"herdr"}' > "$app/mods/pulls-review/config.json"
-echo '{"global":{"a":"b"},"layout:herdr-t4":{"cmd-p":"old","cmd-x":"mine"}}' > "$app/keys.json"
+echo '{"global":{"a":"b"},"layout:herdr-t4":{"cmd-p":"old","cmd-x":"mine","cmd-i":"mod.open:new-chat","cmd-k":"mod.open:new-chat"},"mod:new-chat":{"escape":"overlay.close"}}' > "$app/keys.json"
 chmod 640 "$app/keys.json"
 review='{"id":"my-review","type":"block","size":{"px":0},"window_drag":true,"content":{"mod":"pulls-review","props":{"block":"my-review","toggle":false}}}'
 jq --argjson review "$review" '.theme = "win98" | (.. | objects | .focus? | objects | .color) = "accent"
@@ -107,11 +113,42 @@ EOF
 chmod +x "$tmp/no-stage-bin/mktemp" "$tmp/no-stage-bin/update"
 reject_preflight "$tmp/no-stage" 'cannot stage' 'an unstageable keys.json' "$tmp/no-stage-bin/update"
 
-# The chat's packages come from an installed build with the same lock, here this checkout's (check.sh installs them).
-mkdir -p "$app/data/herdr-t4/chat/donor"
-cp "$src/chat/package-lock.json" "$app/data/herdr-t4/chat/donor/"
-cp -R "$src/chat/node_modules" "$app/data/herdr-t4/chat/donor/"
-: > "$NPM_LOG"
+# An older update's chat (herdr-chat's): its mods, its Node host's builds, its new-chat block, its templates and Pi's
+# lock extension. Pi's lock extension here isn't the one it shipped, so it's someone's.
+tpl="$XDG_CONFIG_HOME/herdr-core/templates"
+mkdir -p "$app/mods/chat" "$app/mods/new-chat" "$app/data/herdr-t4/chat/b1-1/bin" "$HOME/.pi/agent/extensions"
+touch "$app/mods/chat/main.js" "$app/mods/new-chat/main.js"
+# An agent only it knew where to find (its config.json): the chat's host keeps the path.
+printf '%s\n' '#!/bin/sh' > "$tmp/old-agy"
+chmod +x "$tmp/old-agy"
+jq -n --arg p "$tmp/old-agy" '{agy: $p}' > "$app/mods/chat/config.json"
+jq '.floating += [{"id":"new-chat-commands","type":"block","size":{"px":0},"content":{"mod":"new-chat"}}]' "$layout" > "$tmp/layout.json" && cp "$tmp/layout.json" "$layout"
+old_tpl=$(printf '%s\n' '---' "command: env 'HERDR_APP_HOME=$app' '$app/data/herdr-t4/chat/current/bin/herdr-chat-subagent' --provider gone" 'installed-by: herdr-chat' '---')
+printf "%s\n" "$old_tpl" > "$tpl/gone-chat.md"
+ext="$HOME/.pi/agent/extensions/herdr-chat-lock.ts"
+echo '// mine' > "$ext"
+# While one of its chats runs (its registry's pid runs its host), it all stays, and that's said.
+old_running="$tmp/old-running"
+cp -R "$app/." "$old_running"
+mkdir -p "$old_running/data/herdr-chat/chats"
+sh -c 'sleep 60; :' fake/host/main.ts &
+old_host=$!
+echo "{\"build\":\"b1\",\"pid\":$old_host}" > "$old_running/data/herdr-chat/chats/c-1.json"
+out=$(HERDR_APP_HOME="$old_running" "$src/scripts/update.sh")
+kill "$old_host"
+ok test -f "$old_running/mods/chat/main.js"
+ok test -d "$old_running/data/herdr-t4/chat/b1-1"
+is '.["layout:herdr-t4"]["cmd-k"]' "$old_running/keys.json" mod.open:new-chat
+is '[.floating[].id] | join(",")' "$old_running/layouts/herdr-t4.json" tabs-keys,t4-chat-commands,new-chat-commands
+printf '%s\n' "$out" | grep -F 'the old chat stays while one of its chats is open' >/dev/null || { echo "FAIL check-update: a kept old chat wasn't said: $out"; fail=1; }
+# An older update's sub-agents note: it goes the once its record says, with the separator it added, and a file it made.
+note=$(printf '%s\n' '<!-- herdr-chat:subagents begin -->' '## Sub-agents in Herdr' 'old text' '<!-- herdr-chat:subagents end -->')
+printf 'mine\n\n%s\n' "$note" > "$HOME/.claude/CLAUDE.md"
+printf '%s\n' "$note" > "$HOME/.pi/agent/AGENTS.md"
+mkdir -p "$app/data/herdr-chat"
+jq -n --arg c "$HOME/.claude/CLAUDE.md" --arg p "$HOME/.pi/agent/AGENTS.md" \
+  '{files: {($c): {sep: "\n", created: false}, ($p): {sep: "", created: true}}}' > "$app/data/herdr-chat/install-instructions.json"
+echo '{}' > "$app/data/herdr-chat/settings.json"
 out=$(update)
 if [ "$(mode "$layout")" != 644 ] || [ "$(mode "$app/keys.json")" != 640 ]; then
   echo 'FAIL check-update: update changed layout or keys permissions'
@@ -141,6 +178,20 @@ is '.["mod:t4-picker"]["cmd-w"]' "$app/keys.json" overlay.close
 case "$out" in *"replaced: cmd-p = old"*) ;; *) echo "FAIL check-update: no word of the replaced key"; exit 1 ;; esac
 case "$out" in *"kept, not in the repo: cmd-x = mine"*) ;; *) echo "FAIL check-update: no word of the kept key"; exit 1 ;; esac
 
+# The old chat goes: its mods, builds and block, its keys (the person's own to it too, each said), its templates for agents
+# not found now; the person's chat settings, their template and a Pi extension that isn't the one it shipped stay.
+for gone in "$app/mods/chat" "$app/mods/new-chat" "$app/data/herdr-t4/chat" "$tpl/gone-chat.md"; do
+  ok test ! -e "$gone"
+done
+ok test -f "$app/data/herdr-chat/settings.json"
+ok test -f "$ext"
+is '[.. | strings | select(. == "mod.open:new-chat")] | length' "$app/keys.json" 0
+is 'has("mod:new-chat")' "$app/keys.json" false
+printf '%s\n' "$out" | grep -F 'removed: the mod:new-chat section' >/dev/null || { echo "FAIL check-update: a removed key section wasn't said: $out"; fail=1; }
+is .agy "$app/data/herdr-t4/chat-host/agents.json" "$tmp/old-agy"
+printf '%s\n' "$out" | grep -F 'removed: cmd-k = mod.open:new-chat in layout:herdr-t4' >/dev/null || { echo "FAIL check-update: a removed key wasn't said: $out"; fail=1; }
+printf '%s\n' "$out" | grep -F "removed the old chat's $app/mods/chat" >/dev/null || { echo "FAIL check-update: the old chat's removal wasn't said: $out"; fail=1; }
+
 # Linux takes keys.linux.json: the same commands on ctrl-alt, merged the same way.
 linux="$tmp/linux-home"
 cp -R "$app/." "$linux"
@@ -156,43 +207,52 @@ unique='[.. | objects | .id? | strings] | length == (unique | length)'
 is "$pages" "$layout" files,panel-empty,pulls,issues,review
 is "$unique" "$layout" true
 
-# The chat: its mods, its host as a build under data/herdr-t4/chat, a config.json naming it, and the new-chat block, once.
-cfg="$app/mods/chat/config.json"
-host=$(jq -r .host "$cfg")
-ok test -f "$app/mods/chat/main.js"
-ok test -f "$app/mods/new-chat/main.js"
-ok test ! -s "$NPM_LOG"
-ok test ! -e "$app/data/herdr-t4/chat/donor"
-ok test "$("$host" build | jq -r .build)" = "$(jq -r .build "$cfg")"
-is '[.host, .node, .hc, .build] | map(type) | unique' "$cfg" '["string"]'
-is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands
-# Sub-agents: an hc template per agent on PATH naming the current build (one that isn't the chat's is left alone), the
-# note in each agent's instructions, once however often it runs, and Pi's lock extension.
-tpl="$XDG_CONFIG_HOME/herdr-core/templates"
+# The chat: its block, once, and sub-agents: an hc template per agent on PATH naming its host (one that isn't the chat's
+# is left alone), and the old note out of the agents' instructions.
+is '[.floating[].id] | join(",")' "$layout" tabs-keys,t4-chat-commands
 # (Templates are the person's, one set: the last home updated is the one they name.)
-ok grep -qxE "command: env 'HERDR_APP_HOME=.*' '.*/data/herdr-t4/chat/current/bin/herdr-chat-subagent' --provider pi" "$tpl/pi-chat.md"
+ok grep -qxE "command: env 'HERDR_APP_HOME=.*' '.*/data/herdr-t4/chat-host/current/t4-chat-host' run --agent pi --program '$tmp/bin/pi' --hc '$tmp/bin/hc'" "$tpl/pi-chat.md"
 ok test "$(cat "$tpl/claude-chat.md")" = mine
-ok test "$(readlink "$app/data/herdr-t4/chat/current")" = "$(basename "$(dirname "$(dirname "$host")")")"
-ok cmp -s "$src/chat/extension/herdr-chat-lock.ts" "$HOME/.pi/agent/extensions/herdr-chat-lock.ts"
-ok grep -qF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md"
-ok test -f "$app/data/herdr-chat/install-instructions.json"
-printf '%s\n' "$out" | grep -F "weren't written" && { echo "FAIL check-update: the notes were reported unwritten"; fail=1; }
-# Again: the same build is kept, and an older one goes unless a running chat's host uses it.
-mkdir -p "$app/data/herdr-t4/chat/old1-1" "$app/data/herdr-t4/chat/old2-1" "$app/data/herdr-chat/chats"
-echo "{\"build\":\"old2\",\"pid\":$$}" > "$app/data/herdr-chat/chats/c-live.json"
+echo mine > "$tmp/mine"
+ok cmp -s "$tmp/mine" "$HOME/.claude/CLAUDE.md"
+ok test ! -e "$HOME/.pi/agent/AGENTS.md"
+ok test ! -e "$app/data/herdr-chat/install-instructions.json"
+printf '%s\n' "$out" | grep -F "chat: took the sub-agents note out of $HOME/.claude/CLAUDE.md" >/dev/null || { echo "FAIL check-update: the note's removal wasn't said: $out"; fail=1; }
+# A note with no record (another install's) stays.
+printf '\n%s\n' "$note" >> "$HOME/.claude/CLAUDE.md"
+cp "$HOME/.claude/CLAUDE.md" "$tmp/claude.md"
+# The host: cargo builds it once, into a build named by its source.
+host_home="$app/data/herdr-t4/chat-host"
+host_builds() { find "$host_home" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -exec basename {} \; | sort | tr '\n' ' '; }
+built=$(host_builds)
+ok test "$(readlink "$host_home/current")" = "${built% }"
+ok test -x "$host_home/${built% }/t4-chat-host"
+is .pi "$host_home/agents.json" "$tmp/bin/pi"
+builds=$(wc -l < "$CARGO_LOG")
+# Again: the same build is kept, and an older one goes unless a running chat's host uses it. The registry names running
+# hosts by pid and binary (its real path, which this home's may not be); a crashed one's pid is another program's.
+mkdir -p "$host_home/hold1" "$host_home/hold2" "$app/data/herdr-t4/chats"
+sh -c 'sleep 60; :' t4-chat-host serve &
+t4_host=$!
+echo "{\"pid\":$t4_host,\"exe\":\"/real$host_home/hold2/t4-chat-host\"}" > "$app/data/herdr-t4/chats/c-live.json"
+# A sub-agent's host (`run`) is one too.
+mkdir -p "$host_home/hold3"
+sh -c 'sleep 60; :' t4-chat-host run &
+t4_sub=$!
+echo "{\"pid\":$t4_sub,\"exe\":\"$host_home/hold3/t4-chat-host\"}" > "$app/data/herdr-t4/chats/c-sub.json"
+echo "{\"pid\":$$,\"exe\":\"$host_home/hold1/t4-chat-host\"}" > "$app/data/herdr-t4/chats/c-crashed.json"
 # An agent the shell running this doesn't find keeps the path recorded before, while that path is there.
 printf '%s\n' '#!/bin/sh' > "$tmp/elsewhere-zz"
 chmod +x "$tmp/elsewhere-zz"
-jq --arg p "$tmp/elsewhere-zz" '.devin = $p | .agy = "/nowhere/agy"' "$cfg" > "$tmp/cfg.json" && cp "$tmp/cfg.json" "$cfg"
+jq --arg p "$tmp/elsewhere-zz" '.devin = $p | .agy = "/nowhere/agy"' "$host_home/agents.json" > "$tmp/agents.json" && cp "$tmp/agents.json" "$host_home/agents.json"
 PATH="$tmp/bin:$(dirname "$(command -v node)"):/usr/bin:/bin" HERDR_APP_HOME="$app" "$src/scripts/update.sh" >/dev/null
-is .devin "$cfg" "$tmp/elsewhere-zz"
-is 'has("agy")' "$cfg" false
-ok test "$(jq -r .host "$cfg")" = "$host"
-ok test ! -e "$app/data/herdr-t4/chat/old1-1"
-ok test -d "$app/data/herdr-t4/chat/old2-1"
-is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands
-ok test "$(grep -c '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md")" = 1
-ok test -d "$app/data/herdr-t4/chat/current/host"
+is '[.devin, has("agy")]' "$host_home/agents.json" "[\"$tmp/elsewhere-zz\",false]"
+ok grep -qxE "command: env 'HERDR_APP_HOME=.*' '.*/data/herdr-t4/chat-host/current/t4-chat-host' run --agent devin --program '$tmp/elsewhere-zz' --hc '$tmp/bin/hc'" "$tpl/devin-chat.md"
+ok test "$(host_builds)" = "$built""hold2 hold3 "
+ok test "$(readlink "$host_home/current")" = "${built% }"
+ok test "$(wc -l < "$CARGO_LOG")" -eq "$builds"
+is '[.floating[].id] | join(",")' "$layout" tabs-keys,t4-chat-commands
+ok cmp -s "$tmp/claude.md" "$HOME/.claude/CLAUDE.md"
 
 # A template it can't write (read-only, a dotfiles manager's) is said, and the rest still installs.
 chmod 444 "$tpl/pi-chat.md"
@@ -200,89 +260,82 @@ out=$(update) || { echo "FAIL check-update: a read-only template stopped the upd
 chmod 644 "$tpl/pi-chat.md"
 printf '%s\n' "$out" | grep -F "couldn't write $tpl/pi-chat.md" >/dev/null || { echo "FAIL check-update: a read-only template wasn't reported: $out"; fail=1; }
 
-# --without-chat: refused while a chat's host runs, changing nothing (c-live above names this shell, which isn't one).
-sh -c 'sleep 60; :' fake/host/main.ts &
-fake_host=$!
-echo "{\"build\":\"old2\",\"pid\":$fake_host}" > "$app/data/herdr-chat/chats/c-host.json"
+# --without-chat: refused while a chat's host runs, changing nothing.
 before=$(mktemp -d "$tmp/before.XXXXXX")
 cp -R "$app/." "$before"
 if HERDR_APP_HOME="$app" "$src/scripts/update.sh" --without-chat 2>/dev/null; then echo "FAIL check-update: a running chat didn't stop --without-chat"; fail=1; fi
 diff -qr "$before" "$app" >/dev/null || { echo "FAIL check-update: the install changed despite a running chat"; fail=1; }
-kill "$fake_host"
-# Then all an install put in goes, keys too (the person's own to new-chat as well, each said); their template, a template
-# another home installed, a Pi extension that isn't this version's, and settings stay.
+kill "$t4_host"; wait "$t4_host" 2>/dev/null || :
+# And a sub-agent's.
+if HERDR_APP_HOME="$app" "$src/scripts/update.sh" --without-chat 2>/dev/null; then echo "FAIL check-update: a running sub-agent didn't stop --without-chat"; fail=1; fi
+kill "$t4_sub"
+# Then all an install put in goes; their template, a template another home installed and settings stay.
 sed "s|HERDR_APP_HOME=$app'|HERDR_APP_HOME=/other'|" "$tpl/pi-chat.md" > "$tpl/codex-chat.md"
-ext="$HOME/.pi/agent/extensions/herdr-chat-lock.ts"
-echo '// mine' >> "$ext"
-echo '{}' > "$app/data/herdr-chat/settings.json"
-jq '.["layout:herdr-t4"]["cmd-j"] = "mod.open:new-chat"' "$app/keys.json" > "$tmp/keys.json" && cp "$tmp/keys.json" "$app/keys.json"
-out=$(HERDR_APP_HOME="$app" "$src/scripts/update.sh" --without-chat)
-for gone in "$app/mods/chat" "$app/mods/new-chat" "$app/data/herdr-t4/chat" "$tpl/pi-chat.md"; do
+HERDR_APP_HOME="$app" "$src/scripts/update.sh" --without-chat >/dev/null
+for gone in "$host_home" "$tpl/pi-chat.md" "$tpl/devin-chat.md"; do
   ok test ! -e "$gone"
 done
 ok test -f "$tpl/codex-chat.md"
-ok test -f "$ext"
-printf '%s\n' "$out" | grep -F "kept $ext" >/dev/null || { echo "FAIL check-update: a kept Pi extension wasn't said: $out"; fail=1; }
-printf '%s\n' "$out" | grep -F 'removed: cmd-j = mod.open:new-chat in layout:herdr-t4' >/dev/null || { echo "FAIL check-update: a removed key wasn't said: $out"; fail=1; }
-# The note names the templates: it stays while the other home's are there, and goes with them.
-ok grep -qF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md"
-rm "$tpl/codex-chat.md" "$ext"
-HERDR_APP_HOME="$app" "$src/scripts/update.sh" --without-chat >/dev/null
+rm "$tpl/codex-chat.md"
 ok test "$(cat "$tpl/claude-chat.md")" = mine
 ok test -f "$app/data/herdr-chat/settings.json"
-grep -qsF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md" && { echo "FAIL check-update: the note stayed"; fail=1; }
 is '[.floating[].id] | join(",")' "$layout" tabs-keys
-is '[.. | strings | select(. == "mod.open:new-chat")] | length' "$app/keys.json" 0
-is 'has("mod:new-chat")' "$app/keys.json" false
 # It stays out, and says so, until --with-chat brings it back; a crashed chat's pid, now another program's, doesn't stop it.
-echo "{\"build\":\"old2\",\"pid\":$$}" > "$app/data/herdr-chat/chats/c-crashed.json"
 out=$(update)
-ok test ! -e "$app/mods/new-chat"
+ok test ! -e "$host_home"
 printf '%s\n' "$out" | grep -F 'chat: off; update.sh --with-chat brings it back' >/dev/null || { echo "FAIL check-update: an off chat wasn't reported: $out"; fail=1; }
 HERDR_APP_HOME="$app" "$src/scripts/update.sh" --with-chat >/dev/null
-ok test -f "$app/mods/new-chat/main.js"
-is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands
-is '.["layout:herdr-t4"]["cmd-i"]' "$app/keys.json" mod.open:new-chat
-ok grep -qF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md"
-out=$(update)
-ok test -f "$app/mods/new-chat/main.js"
+ok test -x "$host_home/current/t4-chat-host"
+is '[.floating[].id] | join(",")' "$layout" tabs-keys,t4-chat-commands
 
-# A chat that can't be installed says why: without Node 24 the one installed before stays, and a home with none gets
-# no new-chat block; npm failing is the same, and the layout still installs.
-old_node="$tmp/old-node"
-mkdir -p "$old_node/bin"
-printf '%s\n' '#!/bin/sh' 'exit 1' > "$old_node/bin/node"
-chmod +x "$old_node/bin/node"
-cp -R "$app/." "$old_node/home"
-out=$(PATH="$old_node/bin:$PATH" HERDR_APP_HOME="$old_node/home" "$src/scripts/update.sh")
-is '[.floating[].id] | join(",")' "$old_node/home/layouts/herdr-t4.json" tabs-keys,new-chat-commands
-printf '%s\n' "$out" | grep -F 'kept at its installed version, it needs Node 24' >/dev/null || { echo "FAIL check-update: a kept chat wasn't reported: $out"; fail=1; }
-no_npm="$tmp/no-npm"
-mkdir -p "$no_npm/bin"
-printf '%s\n' '#!/bin/sh' 'exit 1' > "$no_npm/bin/npm"
-chmod +x "$no_npm/bin/npm"
-cp -R "$app/." "$no_npm/home"
-rm -rf "$no_npm/home/mods/chat" "$no_npm/home/mods/new-chat" "$no_npm/home/data/herdr-t4"
-ok test ! -e "$no_npm/home/data/herdr-t4"
-out=$(PATH="$no_npm/bin:$PATH" HERDR_APP_HOME="$no_npm/home" "$src/scripts/update.sh" 2>/dev/null)
-ok test ! -e "$no_npm/home/mods/new-chat"
-is '[.floating[].id] | join(",")' "$no_npm/home/layouts/herdr-t4.json" tabs-keys
-printf '%s\n' "$out" | grep -F 'not installed, npm ci failed' >/dev/null || { echo "FAIL check-update: npm failing wasn't reported: $out"; fail=1; }
-# herdr-chat's own install (its mods marked .herdr-chat) is left as it is, with the block its new-chat answers.
+# A host that can't be built says why: the one installed before stays with its block, and a home with none gets no block.
+no_cargo="$tmp/no-cargo"
+mkdir -p "$no_cargo/bin"
+printf '%s\n' '#!/bin/sh' 'exit 1' > "$no_cargo/bin/cargo"
+chmod +x "$no_cargo/bin/cargo"
+cp -R "$app/." "$no_cargo/home"
+cp -R "$app/." "$no_cargo/kept"
+# An older source's build, installed before.
+kept_host="$no_cargo/kept/data/herdr-t4/chat-host"
+mv "$kept_host/$(readlink "$kept_host/current")" "$kept_host/older"
+ln -sfn older "$kept_host/current"
+out=$(XDG_CACHE_HOME="$no_cargo/cache" PATH="$no_cargo/bin:$PATH" HERDR_APP_HOME="$no_cargo/kept" "$src/scripts/update.sh" 2>/dev/null)
+is '[.floating[].id] | join(",")' "$no_cargo/kept/layouts/herdr-t4.json" tabs-keys,t4-chat-commands
+ok test "$(readlink "$kept_host/current")" = older
+printf '%s\n' "$out" | grep -F 'cargo build failed (above), the one installed before stays' >/dev/null || { echo "FAIL check-update: a failed build wasn't reported: $out"; fail=1; }
+rm -rf "$no_cargo/home/data/herdr-t4"
+out=$(XDG_CACHE_HOME="$no_cargo/cache" PATH="$no_cargo/bin:$PATH" HERDR_APP_HOME="$no_cargo/home" "$src/scripts/update.sh" 2>/dev/null)
+is '[.floating[].id] | join(",")' "$no_cargo/home/layouts/herdr-t4.json" tabs-keys
+# Pi's lock extension the old chat shipped goes with it (from git: this checkout no longer has it).
+if shipped=$(git -C "$src" show a2801e8:chat/extension/herdr-chat-lock.ts 2>/dev/null); then
+  shipped_home="$tmp/shipped"
+  cp -R "$app/." "$shipped_home"
+  mkdir -p "$shipped_home/mods/chat"
+  cp "$ext" "$tmp/ext-mine"
+  printf '%s\n' "$shipped" > "$ext"
+  HERDR_APP_HOME="$shipped_home" "$src/scripts/update.sh" >/dev/null
+  ok test ! -e "$ext"
+  cp "$tmp/ext-mine" "$ext"
+fi
+# herdr-chat's own install (its mods marked .herdr-chat) is left as it is: its block, its templates (marked as ours but
+# naming no home). Its note stays, with the record it keeps where the layout's older updates kept theirs.
 theirs="$tmp/theirs"
 cp -R "$app/." "$theirs"
-rm -rf "$theirs/mods/chat" "$theirs/mods/new-chat"
 mkdir -p "$theirs/mods/chat" "$theirs/mods/new-chat"
 touch "$theirs/mods/chat/.herdr-chat" "$theirs/mods/new-chat/main.js"
-out=$(HERDR_APP_HOME="$theirs" "$src/scripts/update.sh")
-ok test ! -e "$theirs/mods/chat/main.js"
-ok test ! -s "$theirs/mods/new-chat/main.js"
-is '[.floating[].id] | join(",")' "$theirs/layouts/herdr-t4.json" tabs-keys,new-chat-commands
-printf '%s\n' "$out" | grep -F "herdr-chat's own install has it" >/dev/null || { echo "FAIL check-update: herdr-chat's install wasn't reported: $out"; fail=1; }
-# --without-chat there leaves it too, but is remembered for when it's gone.
-HERDR_APP_HOME="$theirs" "$src/scripts/update.sh" --without-chat >/dev/null
+jq '.floating += [{"id":"new-chat-commands","type":"block","size":{"px":0},"content":{"mod":"new-chat"}}]' "$theirs/layouts/herdr-t4.json" > "$tmp/layout.json" && cp "$tmp/layout.json" "$theirs/layouts/herdr-t4.json"
+their_tpl=$(printf '%s\n' '---' "command: '/their/herdr-chat-subagent' --provider pi" 'installed-by: herdr-chat' '---')
+printf '%s\n' "$their_tpl" > "$tpl/pi-chat.md"
+mkdir -p "$HOME/.codex" && printf '%s\n' "$note" > "$HOME/.codex/AGENTS.md"
+echo '{"files":{}}' > "$theirs/data/herdr-chat/install-instructions.json"
+HERDR_APP_HOME="$theirs" "$src/scripts/update.sh" >/dev/null
+ok test -f "$theirs/data/herdr-chat/install-instructions.json"
+ok grep -qF '## Sub-agents in Herdr' "$HOME/.codex/AGENTS.md"
+rm "$HOME/.codex/AGENTS.md"
 ok test -f "$theirs/mods/chat/.herdr-chat"
-ok test -f "$theirs/data/herdr-t4/no-chat"
+ok test -f "$theirs/mods/new-chat/main.js"
+ok test "$(cat "$tpl/pi-chat.md")" = "$their_tpl"
+is '[.floating[].id] | join(",")' "$theirs/layouts/herdr-t4.json" tabs-keys,t4-chat-commands,new-chat-commands
 
 # rsync --delete would remove the installed entry, so the copied source must have one too.
 bad_src="$tmp/bad-source"
@@ -290,8 +343,8 @@ bad_src_home="$tmp/bad-source-home"
 mkdir -p "$bad_src/scripts" "$bad_src_home"
 cp "$src/scripts/update.sh" "$bad_src/scripts/"
 cp -R "$src/layouts" "$src/mods" "$src/extras" "$bad_src/"
-mkdir "$bad_src/chat"
-cp -R "$src/chat/host" "$src/chat/bin" "$src/chat/herdr-app" "$src/chat/package.json" "$src/chat/package-lock.json" "$bad_src/chat/"
+mkdir "$bad_src/chat-host"
+cp -R "$src/chat-host/Cargo.toml" "$src/chat-host/Cargo.lock" "$src/chat-host/src" "$bad_src/chat-host/"
 cp "$src/keys.json" "$bad_src/"
 cp -R "$app/." "$bad_src_home"
 rm "$bad_src/mods/t4-tabs/main.js"
@@ -478,8 +531,8 @@ if PATH="$tmp/bin:$PATH" CHECK_UPDATE_ROLE=late HERDR_APP_HOME="$conflict" "$src
   echo "FAIL check-update: a save didn't stop --without-chat"
   fail=1
 fi
-ok test -f "$conflict/mods/chat/main.js"
+ok test -x "$conflict/data/herdr-t4/chat-host/current/t4-chat-host"
 HERDR_APP_HOME="$conflict" "$src/scripts/update.sh" >/dev/null
-ok test ! -e "$conflict/mods/chat"
+ok test ! -e "$conflict/data/herdr-t4/chat-host"
 is .global.mine "$conflict/keys.json" binding
 exit "$fail"

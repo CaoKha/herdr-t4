@@ -5,7 +5,7 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { panes, terminals, agents, spaces, props, run, theme, home, openOverlay, closeOverlay, shared, setShared } from "herdr";
 import { namer, programOf } from "./name.js";
-import { shownPanes } from "./chat.js";
+import { shownPanes, withChats } from "./chat.js";
 import { kidStatus, kidTree, subAgents } from "./tree.js";
 import { statusMark, STATUS_WORD, took } from "./status-mark.js";
 import { programIcon } from "./program.js";
@@ -160,10 +160,10 @@ export default class Pane extends View {
   render() {
     const t = theme();
     if (props()?.kids) return this.kidsMenu(t);
-    const all = terminals(), ps = shownPanes(panes(), all), p = ps.find((q) => q.pane === props()?.pane), sp = p && spaces();
+    const all = terminals(), ps = shownPanes(panes()), p = ps.find((q) => q.pane === props()?.pane), sp = p && spaces();
     // Home has no header, mod or shell (docs/adr/0005): nothing to split, zoom or close, and Home itself tells where this is.
     if (!p || sp.find((s) => s.id === shared(KEY.home))?.tabs.some((c) => c.id === p.tab)) return div();
-    const every = agents(), named = namer({ terminals: all, spaces: sp, agents: every })(p);
+    const every = withChats(agents(), ps, sp, null), named = namer({ terminals: all, spaces: sp, agents: every })(p);
     const pic = programIcon(programOf(p), 14, t.muted);
     // A name that is only the program's says what its icon already does.
     const alone = p.zoomed || ps.filter((q) => q.tab === p.tab).length === 1;

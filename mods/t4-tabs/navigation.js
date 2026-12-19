@@ -2,7 +2,7 @@ import { checking, exec, spaces, panes, agents, terminals, machines, run, openOv
 import { namer, programOf, isSubAgent } from "./name.js";
 import { subAgents, terminalByAddress } from "./tree.js";
 import { focusAgent, focusPane } from "./zoom.js";
-import { chatFor, shownPanes } from "./chat.js";
+import { chatFor, isSubAgentChat, shownPanes, withChats } from "./chat.js";
 import { agentStep } from "./agent-step.js";
 import { newChat, newTab, placeOf } from "./project.js";
 import { lookAgents } from "./known-agents.js";
@@ -162,7 +162,7 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
 
   // Idle shells: terminals with no agent, at their own prompt, outside the tab you're on (scanCleanup asks each).
   function cleanupScope() {
-    const sp = spaces(), ps = panes(), ags = agents(), all = terminals();
+    const sp = spaces(), ps = panes(), ags = withChats(agents(), ps, sp, null), all = terminals();
     const tabNow = focused()?.tab ?? sp.find(s => s.active)?.tabs.find(c => c.active)?.id;
     const id = homeId(), openSpaces = sp.filter(s => s.id !== id && !namedHome(s));
     const tabs = new Set(openSpaces.flatMap(s => s.tabs.map(c => c.id)));
@@ -272,9 +272,9 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     const space = spaces().find(s => s.tabs.some(c => c.id === id));
     // A key pressed out of habit doesn't take Home and what's there with it.
     if (!space || space.id === homeId()) return null;
-    const tab = space.tabs.find(c => c.id === id), mine = onScreen().filter(p => p.tab === id);
-    const live = mine.filter(p => p.terminal), terminals = new Set(live.map(p => p.terminal));
-    return { space: space.id, tab, mine, live, terminals, closesSpace: space.tabs.length === 1 };
+    const tab = space.tabs.find(c => c.id === id), mine = onScreen().filter(p => p.tab === id), all = terminals();
+    const live = mine.filter(p => runsHere(p, all)), ends = new Set(live.map(p => p.terminal));
+    return { space: space.id, tab, mine, live, terminals: ends, closesSpace: space.tabs.length === 1 };
   }
 
   function askTabClose(scope, idle, cx) {
@@ -308,16 +308,30 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     // Home can take several frames to arrive. Recheck in the same turn as the destructive command.
     const now = tabCloseScope(id);
     if (!now || now.space !== start.space) return;
-    if (covers(now)) run("tab.close", { id, confirmed: true });
-    else if (!askTabClose(now, idle, cx)) run("tab.close", { id });
+    if (covers(now)) {
+      run("tab.close", { id, confirmed: true });
+      endChats(now.mine);
+    } else if (!askTabClose(now, idle, cx)) run("tab.close", { id });
   }
 
-  const onScreen = () => shownPanes(panes(), terminals());
+  const onScreen = () => shownPanes(panes());
+  // A sub-agent's chat shows a program its parent runs: closing the chat ends nothing.
+  const runsHere = (p, all) => Boolean(p.terminal) && !isSubAgentChat(all.find(k => k.address === p.terminal));
+  // A t4-chat's host has no pane to close with its chat (docs/adr/0024): a close the person confirmed ends it now, not at
+  // the chat's sweep.
+  const endChats = (ps) => {
+    const all = terminals();
+    for (const p of ps) {
+      const k = all.find(k => k.address === p.terminal);
+      if (p.chat && k?.labels?.["t4-chat.chat"] && !isSubAgentChat(k)) hc(["kill", p.terminal]);
+    }
+  };
 
   async function closePaneNow(pane) {
     const ps = onScreen(), tab = ps.find(p => p.pane === pane)?.tab;
     if (ps.filter(p => p.tab === tab).length === 1) await leave(tab);
     run("pane.close", { pane });
+    endChats(ps.filter(p => p.pane === pane));
   }
 
   // Home is one thing alone (docs/adr/0005): its own tab, a lone pane that is the setting's mod or, set so, a shell. Another mod
@@ -375,8 +389,8 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     const last = ps.filter(q => tabs.includes(q.tab)).length === 1, inHome = space?.id === homeId();
     // Home's last pane stays: a key doesn't empty Home.
     if (inHome && last) return;
-    // A space's last pane closes the space, and Herdr asks that itself; not a chat's, as Herdr counts its host's hidden pane.
-    if (!p.terminal || (last && !p.chat) || await atPrompt(p.terminal)) return closePaneNow(pane);
+    // A space's last pane closes the space, and Herdr asks that itself; not a chat's: Herdr sees no program in it.
+    if (!runsHere(p, terminals()) || (last && !p.chat) || await atPrompt(p.terminal)) return closePaneNow(pane);
     ask([namer()(p)], "", `t4-tabs.close-pane-now:${pane}`, cx);
   }
 
@@ -384,7 +398,7 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
   // the bar keeps; where a close lands reads from it.
   // shortcut: it's gone after a restart, so Herdr's pick stands until a tab has been shown; upgrade if that matters.
   function advance() {
-    const all = spaces(), terms = terminals(), ps = shownPanes(panes(), terms), every = agents();
+    const all = spaces(), terms = terminals(), ps = shownPanes(panes()), every = agents();
     knowHome(all);
     // An agent started in Home (in its shell) makes that space an ordinary one, named for its folder, where it is: nothing
     // moves, so nothing flickers. Going Home next makes a new Home (docs/adr/0005).
@@ -438,7 +452,8 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     // Until a close's target shows, what shows is Herdr's pick, not somewhere the person went.
     if (space && tab && !isHome && !going) trail[space.id] = [tab.id, ...(trail[space.id] ?? []).filter(id => id !== tab.id && alive(id))];
     inView = tab && !isHome && !going ? { tab: tab.id, space: space.id, agent: every.some(a => a.tab === tab.id) } : null;
-    return { spaces: all, panes: ps, space, every, all: terms, home: isHome };
+    // Herdr's unread marks above are its agents' alone; the bar draws chats' too.
+    return { spaces: all, panes: ps, space, every: withChats(every, ps, all, focused()?.pane), all: terms, home: isHome };
   }
 
   // For what focuses a pane without zoom.js going first, Herdr's own: a toast, hc, the palette, its keys. Its focus moved and the

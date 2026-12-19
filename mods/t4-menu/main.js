@@ -15,7 +15,7 @@ import { keyLabel } from "./tip.js";
 import { ui } from "./layout-settings.js";
 import { git } from "./git.js";
 import { placeOf } from "./project.js";
-import { CHAT_AGENT, chatInstalled, chatPaneOf, isChatHost, shownPanes } from "./chat.js";
+import { CHAT_AGENT, chatInstalled, chatPaneOf, isChatHost, isSubAgentChat, shownPanes, withChats } from "./chat.js";
 
 // A space's checkout: "main" (a repo's own), "linked" (a worktree), or null.
 async function checkout(folder, on) {
@@ -43,8 +43,8 @@ function paneAncestors(byAddress, byAgent) {
   };
 }
 
-// A chat's agent: its chat pane, not its host's hidden one.
-const terminalPane = (address) => shownPanes(panes(), terminals()).find((p) => p.terminal === address);
+// A chat's agent: its chat pane, as its host has no pane.
+const terminalPane = (address) => shownPanes(panes()).find((p) => p.terminal === address);
 
 // New tab goes through t4-tabs, which opens it where the space is now.
 // The key acts on the space in view alone, so it shows only there.
@@ -53,26 +53,29 @@ const newTabKey = (sp) => sp?.active ? shortcut("t4-tabs.new") : "";
 
 // A top-level agent between turns, in the agent's menu and its pane's, so they're there with the sidebar hidden too. Continue
 // on: a Claude Code one, to each other machine whose core answers (t4-tabs continue.js). Continue as chat (once the layout
-// floats the new-chat block that takes the command) and back as terminal (the chat's own pane does it): on this computer,
-// where chats run; a chat hands an agent with a parent, even an ended one, to a dialog instead of its pane.
+// floats t4-chat's commands block, which takes the command) and back as terminal (the chat's own pane does it): on this computer,
+// where chats run, for an agent with no parent. A sub-agent started as a t4-chat opens as one, working or not, while it runs here.
 function continueItems(address) {
-  const all = terminals(), every = agents();
+  const all = terminals(), every = withChats(agents(), panes(), spaces(), null);
   const byAddress = new Map(all.map((k) => [k.address, k])), byAgent = new Map(every.map((x) => [x.address, x]));
   const a = byAgent.get(address), k = byAddress.get(address);
+  if (isSubAgentChat(k)) return k.state === "live" && !address.includes("/") && !chatPaneOf(address, panes()) ? [["Open as chat", "open-chat", { address }]] : [];
   if (!a || a.status === "working" || a.status === "blocked" || paneAncestors(byAddress, byAgent)(address)) return [];
   const here = spaces().find((s) => s.id === a.space)?.machine ?? null;
   const local = !here && !k?.parent;
-  if (isChatHost(k)) return local && chatPaneOf(address, panes(), all) ? [["Continue as terminal", "terminal", { chat: k.labels["herdr-chat.chat"] }]] : [];
+  // The chat's own pane takes the command.
+  if (isChatHost(k)) return local && chatPaneOf(address, panes()) ? [["Continue as terminal", "terminal", { command: `t4-chat.to-terminal:${k.labels["t4-chat.chat"]}` }]] : [];
   const there = a.app !== "claude-code" ? [] : machines().filter((m) => m.layout === "ready" && m.name !== here)
     .map((m) => [`Continue on ${m.name ?? "this computer"}`, "continue", { address, machine: m.name ?? "" }]);
   // A chat can take over any of its agents' terminal UIs but Devin's.
-  const chat = local && chatInstalled(layout()) && [a.app, a.program?.key].some((key) => CHAT_AGENT[key] && CHAT_AGENT[key] !== "devin");
-  return [...there, ...(chat ? [["Continue as chat", "chat", { address }]] : [])];
+  const agent = [a.app, a.program?.key].map((key) => CHAT_AGENT[key]).find((x) => x && x !== "devin");
+  const chat = local && agent && chatInstalled(layout());
+  return [...there, ...(chat ? [["Continue as chat", "chat", { address, command: `t4-chat.continue:${agent}:${address}` }]] : [])];
 }
 
 // An agent's menu, wherever it's right-clicked (an Agents row, a pane's sub-agent list): what it can do now, as T3's thread actions.
 function agentItems(address) {
-  const all = terminals(), every = agents();
+  const all = terminals(), every = withChats(agents(), panes(), spaces(), null);
   const byAddress = new Map(all.map((k) => [k.address, k])), byAgent = new Map(every.map((a) => [a.address, a]));
   const k = byAddress.get(address), a = byAgent.get(address), above = paneAncestors(byAddress, byAgent);
   if (!k) return [];
@@ -85,7 +88,8 @@ function agentItems(address) {
   const pinned = pinList().includes(address);
   return grouped(
     continueItems(address),
-    a && !head ?[[pinned ? "Unpin" : "Pin", `t4-tabs.${pinned ? "unpin" : "pin"}:${address}`, {}]] : [],
+    // Pinning a t4-chat comes later.
+    a && !head && !a.chat ? [[pinned ? "Unpin" : "Pin", `t4-tabs.${pinned ? "unpin" : "pin"}:${address}`, {}]] : [],
     [
       ...(rename ? [[tabLeads >= 2 ? "Rename tab" : "Rename", "tab.rename", { id: a.tab }]] : []),
       ["Copy address", "copy", { text: address }],
@@ -115,7 +119,7 @@ function items(p, git, agents = null) {
       const toProgram = term?.labels?.["herdr.right-click"] === "program";
       // A terminal shown outside a tab (a layout terminal block, a window) has
       // no pane to split, zoom or close: its pane is the block's id.
-      const tabbed = shownPanes(panes(), all).find((pane) => pane.pane === tg.pane && (!tg.terminal || pane.terminal === tg.terminal));
+      const tabbed = shownPanes(panes()).find((pane) => pane.pane === tg.pane && (!tg.terminal || pane.terminal === tg.terminal));
       return grouped(
         tabbed
           ? [
@@ -190,7 +194,7 @@ function menuIcon(command, label, args) {
   if (command === "tab.new" && label === "Terminal") return "mods/t4-menu/icons/terminal.svg";
   const name = command === "copy" ? "copy" : command.startsWith("t4-tabs.pin:") ? "pin" : command.startsWith("t4-tabs.unpin:") ? "pin-off"
     : command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command === "space.new" && args?.folder ? "folder"
-    : command.endsWith(".new") ? "plus" : command === "worktree" ? (args?.action === "remove" ? "x" : "git-branch") : command.startsWith("t4-spaces.reconnect:") || command === "continue" ? "server" : command === "chat" ? "message-square"
+    : command.endsWith(".new") ? "plus" : command === "worktree" ? (args?.action === "remove" ? "x" : "git-branch") : command.startsWith("t4-spaces.reconnect:") || command === "continue" ? "server" : command === "chat" || command === "open-chat" ? "message-square"
     : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
   return `mods/t4-menu/icons/${name}.svg`;
 }
@@ -258,8 +262,9 @@ export default class Menu extends View {
     else if (it[1] === "tab.close") run(`t4-tabs.close-tab:${it[2].id}`);
     else if (it[1] === "pane.close") run(`t4-tabs.close-pane:${it[2].pane}`);
     else if (it[1] === "copy") cx.write_to_clipboard(it[2].text);
-    else if (it[1] === "chat") run(`new-chat.continue:${it[2].address}`);
-    else if (it[1] === "terminal") run(`chat.to-terminal:${it[2].chat}`);
+    else if (it[1] === "chat") run(it[2].command);
+    else if (it[1] === "open-chat") run(`t4-chat.open:${it[2].address}`);
+    else if (it[1] === "terminal") run(it[2].command);
     else if (it[1] === "continue") run(`t4-tabs.continue:${encodeURIComponent(it[2].address)}:${encodeURIComponent(it[2].machine)}`);
     else if (it[1] === "new-agent") run(`t4-tabs.new-agent:${encodeURIComponent(it[2].space)}:${encodeURIComponent(it[2].program.name)}`);
     else if (it[1] === "tab.new") { const sp = spaces().find((s) => it[2].space ? s.id === it[2].space : s.active); if (sp) startTab(sp); }

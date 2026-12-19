@@ -92,7 +92,7 @@ Context menus don't select or switch what was right-clicked; impossible items ar
 
 | Target | Available actions |
 | --- | --- |
-| Agent, including sub-agent list row | Continue on <machine> for a top-level Claude Code agent between turns, one per other connected machine (it stops here and resumes there with its conversation, unpushed commits and uncommitted work); Continue as chat for a local top-level Claude Code, Codex, Pi, Antigravity or omp agent between turns when the new-chat block floats (`new-chat.continue:<terminal>`); Continue as terminal instead for a chat in its own pane (`chat.to-terminal:<chat>`); Pin/Unpin for top-level; Rename (or Rename tab when sharing a tab with another top-level agent) for top-level agents not named by `pi.session`; Copy address; Send back to parent; Close pane |
+| Agent, including sub-agent list row | Continue on <machine> for a top-level Claude Code agent between turns, one per other connected machine (it stops here and resumes there with its conversation, unpushed commits and uncommitted work); Continue as chat for a local top-level Claude Code, Codex, Pi, Antigravity or omp agent between turns when a chat's commands block floats (`t4-chat.continue:<agent>:<terminal>`); Continue as terminal instead for a chat in its own pane (`t4-chat.to-terminal:<chat>`); Pin/Unpin for top-level; Rename (or Rename tab when sharing a tab with another top-level agent) for top-level agents not named by `pi.session`; Copy address; Send back to parent; Close pane |
 | Space, including Agents group heading | New tab; Rename; Copy current path; New/Open worktree in repository; Remove worktree in linked worktree (`ansi1`); Close |
 | Synthetic unopened checkout | Open, Copy path |
 | Connected/rebuilt machine | New space here, Connect |
@@ -123,7 +123,7 @@ Layout Settings (footer sliders or `cmd-shift-,`) has three pages: Home has Home
 | --- | --- |
 | Home shows | Default, Terminal, installed mods with `"home": true` in `mod.json`, sorted by title else folder name; include selected mod even if no longer self-offered |
 | Text size | Default (Herdr's `ui_font_size`, 13), 12–18 px; every T3 text size and the rows that fit text scale by it, terminals and the window's bars don't ([t4-tokens](docs/internals/t4-tokens.md#text-size)) |
-| New agents open as | Chat (default) or Terminal: what a `+` menu agent row opens; a chat (`new-chat.chat:<agent>:<space>:<folder>`) only on this computer with the chat installed, else the terminal UI |
+| New agents open as | Chat (default) or Terminal: what a `+` menu agent row opens; a chat (`t4-chat.new:<agent>:<space>:<folder>`) only on this computer with the chat installed, else the terminal UI |
 
 ### Optional asciicn wallpaper Home
 
@@ -192,7 +192,7 @@ root: row, background=canvas, terminal_menu=t4-menu
    │  ├─ pulls: t4-pulls
    │  └─ review: review [optional]
 floating root: tabs-keys:t4-tabs {part:"keys"}, bottom/end, visually empty
-floating root: new-chat-commands:new-chat {role:"commands"}, bottom/start, visually empty [only with the chat]
+floating root: t4-chat-commands:t4-chat {role:"commands"}, bottom/start, visually empty [only with the chat's host]
 ```
 
 Sidebar, work and panel columns are `resizable:false` inside, keeping their outside dividers. `spaces` gets `{newMenu:"t4-new-menu"}`. `main` and `home-main` share the pane frame settings above. The floating `tabs-keys` copy owns commands, Home and per-space panel sync; other `t4-tabs` copies share navigation.
@@ -203,7 +203,7 @@ Required mods: `t4-chrome`, `t4-spaces`, `t4-agents`, `t4-tabs`, `t4-pane`, `t4-
 
 Install the required mods as real files (symlinked SVGs don't load), the layout and its SVG, and context-merged keys under `HERDR_APP_HOME` or `~/.config/herdr-app`; select with `layout.switch {"name":"herdr-t4"}`. `scripts/update.sh` (needs `jq`, `rsync`) validates the installed layout and keys, replaces owned mods, keeps theme and focus choices, extra blocks and Review's `config.json`, updates only extras and themes already installed, and merges keys with the repository winning, reporting replacements. Settings, pins and user wallpapers live outside replaced folders. `scripts/sync.sh` also writes the installed home and sibling standalone repositories.
 
-The chat (`chat/`, herdr-chat vendored): `chat` and `new-chat` mods, and a Node 24.2+ host per chat that drives the agent's own program over stdio, started with `hc run` in a hidden pane of the chat's tab. Update installs it when Node, `npm` and `hc` are present (the host per build under `data/herdr-t4/chat/`, `mods/chat/config.json` naming it), plus `hc` sub-agent templates, a note in each agent's instructions and Pi's lock extension; `--without-chat` removes all of it and remembers that, `--with-chat` undoes it. Its internals: `chat/docs/dev/`.
+The chat (`chat-host/`, Rust, and `t4-chat`): a host per chat, a terminal with no pane, drives the agent's own program over stdio and talks to the chat's pane over a local socket. Update builds the host with `cargo`, one build per source under `data/herdr-t4/chat-host/`, and writes `hc` sub-agent templates when `hc` is present; `--without-chat` removes it and remembers that, `--with-chat` undoes it. Its rules: `docs/internals/specs/chat.md`.
 
 Optional Review: copy `extras/mods/pulls-review` and `extras/mods/review`, set up `jin.review` per its guide and append the `review` page to `panel-body` (update adds the page once the extra exists). The layout has no Review bar by default; one can be added as a `review-bar` block (`pulls-review`, `{block:"review-bar"}`) just before `tabs-end`, never with the id `review`. The wallpaper and the theme export (`extras/mods/t4-theme-export`, a zero-height `work` block writing `~/.cache/herdr-app-theme.json` for Pi) are opt-in too; [extras usage](docs/user/extras.md) covers setup.
 
