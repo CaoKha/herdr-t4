@@ -100,3 +100,7 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. Before working in an 
 ### Demo window
 
 Before seeing, driving or screenshotting the layout, use [demo-window](.agents/skills/demo-window/SKILL.md). `.claude/skills` links to `.agents/skills`.
+
+### Rust
+
+Before writing or changing `.rs` files in `chat-host/`, load the `rust-best-practices` skill when it is installed.
