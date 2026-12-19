@@ -57,7 +57,7 @@ export function shownPanes(ps, all) {
   const hosts = new Set(all.filter(isChatHost).map((t) => t.address)), t4 = new Map(t4Chats(ps).map((c) => [c.pane, c]));
   return ps.filter((p) => !hosts.has(p.terminal)).map((p) => {
     const c = t4.get(p.pane);
-    if (c) return { ...p, mod: null, chat: true, terminal: c.host, status: c.status, program: c.program, title: c.title };
+    if (c) return { ...p, mod: null, chat: true, terminal: c.host, status: c.status, program: c.program, title: c.title, cwd: c.cwd ?? p.cwd };
     if (!isChatPane(p)) return p;
     const host = ps.filter((q) => q.tab === p.tab && hosts.has(q.terminal)), chats = ps.filter((q) => q.tab === p.tab && isChatPane(q));
     if (host.length !== 1 || chats.length !== 1) return p;

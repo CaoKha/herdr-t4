@@ -138,10 +138,14 @@ function pane(entry = null, terms = []) {
   await settle();
   p.render();
   assert.deepEqual(plain([p.stand.phase, p.chat.items.length, scrolled.at(-1)]), ["linked", 1, 1], "to the mark after the last row");
+  // Linked, there's nothing to say: no bar, as the pane's header names the chat; once it ends, it says so.
+  const th = { border: "#333", dim: "#888", ansi1: "#f00" };
+  assert.equal(p.standing(th), null);
   host.terms = [];
   host.sockets[0].drop();
   await tick(5);
   assert.deepEqual(plain([p.stand.phase, host.sockets.length]), ["ended", 1]);
+  assert.ok(kit.strings(p.standing(th)).includes("The chat's host ended"));
 
   // An agent that exited: Start again closes its host, then starts a new one once that one ended.
   p = pane({ port: 5, token: "tk", terminal: "t1", session: "s-1" }, [hostTerm]);
@@ -185,8 +189,9 @@ function pane(entry = null, terms = []) {
   // Meanwhile it says so, and takes no message.
   p.input.set_value("more?");
   p.submit("send", cx);
-  assert.deepEqual(plain([host.sockets[0].written.at(-1), p.input.value(), kit.strings(p.header({ border: "#333", dim: "#888", ansi1: "#f00" })).includes("Opening the terminal UI…")]), [{ t: "handoff" }, "more?", true]);
+  assert.deepEqual(plain([host.sockets[0].written.at(-1), p.input.value(), kit.strings(p.standing({ border: "#333", dim: "#888", ansi1: "#f00" })).includes("Opening the terminal UI…")]), [{ t: "handoff" }, "more?", true]);
   p.input.set_value("");
+
   host.sockets[0].push('{"t":"handoff","argv":["claude","--resume","s-1"]}');
   for (let i = 0; i < 5 && !ran.length; i++) await tick(1);
   host.panes.push({ pane: "p3", tab: "a", terminal: "t3" });
@@ -527,7 +532,7 @@ function pane(entry = null, terms = []) {
   host.focused = { tab: "b" };
   await tick();
   assert.deepEqual(plain(shared["t4-chat.chats"].p2), { tab: "a", host: "t5", status: "working", since: shared["t4-chat.chats"].p2.since, title: "Claude Code", agent: "claude",
-    program: { key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: false, tile: null, color: null, shell: false, agent: true } });
+    program: { key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: false, tile: null, color: null, shell: false, agent: true }, cwd: "/w" });
   p.stand = { phase: "dropped" };
   p.chat.status = { phase: "idle" };
   await tick();

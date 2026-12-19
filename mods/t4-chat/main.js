@@ -426,7 +426,7 @@ export default class Chat extends View {
     this.base = base;
     const running = this.stand.phase === "linked" || dropped;
     report(this.pane, { tab: p.tab, host: running ? this.hostAddress : null, status: base === "idle" && this.unseen ? "done" : base, since: this.since,
-      title: this.chat.state?.title ?? AGENTS[this.agent] ?? "Chat", agent: this.agent, program: this.program }, ps);
+      title: this.chat.state?.title ?? AGENTS[this.agent] ?? "Chat", agent: this.agent, program: this.program, cwd: this.cwd }, ps);
   }
 
   /** The agent's terminal UI, on the chat's conversation, takes the chat's pane for good: the host stops the agent, names
@@ -485,7 +485,7 @@ export default class Chat extends View {
       .on_action("t4chat_next", (_e, cx) => question && this.step(question, 1, cx))
       .on_key_down((e, cx) => inlineMenuKey(this, e, cx))
       .on_mouse_down("left", (_e, cx) => { if (closeInlineMenu(this)) cx.notify(); })
-      .child(this.header(t))
+      .child(this.standing(t) ?? div())
       .child(v_flex().id("t4-chat-items").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).items_center().px(16).pt(16)
         .children(list.map((r) => r.w_full().max_w(COLUMN))).child(div().id("t4-chat-end").h(0)))
       .child(composer(this, t, this.chat));
@@ -493,18 +493,19 @@ export default class Chat extends View {
     return root;
   }
 
-  /** The chat's title and where it stands; Start again once its host ended or failed, or its agent exited, but for a
-   *  sub-agent's, which its parent started. */
-  header(t) {
-    const s = this.chat.status, state = this.chat.state, stand = this.stand;
+  /** Where the chat stands, while that's news: the pane's header names it. Start again once its host ended or failed, or
+   *  its agent exited, but for a sub-agent's, which its parent started. */
+  standing(t) {
+    const s = this.chat.status, stand = this.stand;
     const linked = stand.phase === "linked", exited = linked && s.phase === "exited";
     const what = this.leaving ? "Opening the terminal UI…" : stand.phase === "failed" ? stand.error
       : { new: "Starting…", starting: "Starting…", dropped: "Connecting…", ended: this.subagent ? "The sub-agent ended" : "The chat's host ended" }[stand.phase]
       ?? { starting: "Starting…", waiting: "Waiting for the terminal UI to close…", idle: null, busy: null }[s.phase]
       ?? (s.phase === "exited" ? (s.why ? `Exited: ${s.why}` : `Exited (${s.code ?? "signal"})`) : null);
+    const again = !this.subagent && !this.leaving && (stand.phase === "ended" || stand.phase === "failed" || exited);
+    if (!what && !again) return null;
     return h_flex().h(40).flex_none().px(12).gap(8).items_center().border_b_1().border_color(t.border).text_size(ui(13))
-      .child(div().font_medium().truncate().child(state?.title ?? this.chat.agent ?? AGENTS[this.agent] ?? "Chat"))
       .child(div().flex_1().min_w(0).truncate().text_color(stand.phase === "failed" || exited ? t.ansi1 : t.dim).child(what ?? ""))
-      .when(!this.subagent && !this.leaving && (stand.phase === "ended" || stand.phase === "failed" || exited), (h) => h.child(button(t, "t4-chat-again", { variant: "outline", size: "xs", text: "Start again", disabled: this.restart, act: (cx) => this.again(cx) })));
+      .when(again, (h) => h.child(button(t, "t4-chat-again", { variant: "outline", size: "xs", text: "Start again", disabled: this.restart, act: (cx) => this.again(cx) })));
   }
 }

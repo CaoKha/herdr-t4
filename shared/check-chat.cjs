@@ -67,7 +67,7 @@ assert.deepEqual(two.map((p) => [p.pane, p.mod ?? null]), [["p1", null], ["p3", 
 const sp = [{ id: "s1", name: "one", tabs: [{ id: "a", name: "A" }, { id: "c", name: "C" }] }, { id: "s2", name: "two", tabs: [{ id: "d", name: "D" }] }];
 const t4Panes = [{ pane: "p1", terminal: "t1", tab: "a" }, { pane: "p6", terminal: null, mod: "t4-chat", tab: "c" }, { pane: "p7", terminal: null, mod: "t4-chat", tab: "c" }];
 sharedValues["t4-chat.chats"] = {
-  p6: { tab: "c", host: "t5", status: "working", since: 7, title: "Fix it", agent: "claude", program: { key: "claude" } },
+  p6: { tab: "c", host: "t5", status: "working", since: 7, title: "Fix it", agent: "claude", program: { key: "claude" }, cwd: "/w/fix" },
   p7: { tab: "c", host: "t7", status: null, since: 0, title: "Pi", agent: "pi", program: null },
   p9: { tab: "c", host: "t9", status: "idle", since: 1, title: "gone", agent: "pi", program: null },
 };
@@ -79,9 +79,9 @@ assert.equal(withChats(agentsNow, [t4Panes[0]], sp, null), agentsNow);
 assert.equal(chatPaneOf("t5", t4Panes, [])?.pane, "p6");
 assert.equal(chatPaneOf("t9", [...t4Panes, { pane: "p10", terminal: "t9", tab: "d" }, { pane: "p11", terminal: null, mod: "chat", tab: "d" }],
   [{ address: "t9", labels: { "herdr-chat.chat": "x" } }])?.pane, "p11", "a gone pane's record doesn't take its host's address");
-// The pane, once its chat said, is its agent: its host's address (none while none runs), word, program and title.
-assert.deepEqual(JSON.parse(JSON.stringify(shownPanes(t4Panes, []).map((p) => [p.pane, p.mod ?? null, p.terminal, p.status ?? null, p.title ?? null, p.chat ?? false]))),
-  [["p1", null, "t1", null, null, false], ["p6", null, "t5", "working", "Fix it", true], ["p7", null, "t7", null, "Pi", true]]);
+// The pane, once its chat said, is its agent: its host's address (none while none runs), word, program, title and folder.
+assert.deepEqual(JSON.parse(JSON.stringify(shownPanes(t4Panes, []).map((p) => [p.pane, p.mod ?? null, p.terminal, p.status ?? null, p.title ?? null, p.chat ?? false, p.cwd ?? null]))),
+  [["p1", null, "t1", null, null, false, null], ["p6", null, "t5", "working", "Fix it", true, "/w/fix"], ["p7", null, "t7", null, "Pi", true, null]]);
 ran = [];
 paneList = t4Panes;
 focusAgent("t5");
