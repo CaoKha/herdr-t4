@@ -205,6 +205,7 @@ host_builds() { find "$host_home" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -
 built=$(host_builds)
 ok test "$(readlink "$host_home/current")" = "${built% }"
 ok test -x "$host_home/${built% }/t4-chat-host"
+is .pi "$host_home/agents.json" "$tmp/bin/pi"
 builds=$(wc -l < "$CARGO_LOG")
 # Again: the same build is kept, and an older one goes unless a running chat's host uses it.
 mkdir -p "$app/data/herdr-t4/chat/old1-1" "$app/data/herdr-t4/chat/old2-1" "$app/data/herdr-chat/chats"
@@ -227,6 +228,7 @@ chmod +x "$tmp/elsewhere-zz"
 jq --arg p "$tmp/elsewhere-zz" '.devin = $p | .agy = "/nowhere/agy"' "$cfg" > "$tmp/cfg.json" && cp "$tmp/cfg.json" "$cfg"
 PATH="$tmp/bin:$(dirname "$(command -v node)"):/usr/bin:/bin" HERDR_APP_HOME="$app" "$src/scripts/update.sh" >/dev/null
 is .devin "$cfg" "$tmp/elsewhere-zz"
+is '[.devin, has("agy")]' "$host_home/agents.json" "[\"$tmp/elsewhere-zz\",false]"
 ok grep -qxE "command: env 'HERDR_APP_HOME=.*' '.*/data/herdr-t4/chat-host/current/t4-chat-host' run --agent devin --program '$tmp/elsewhere-zz' --hc '$tmp/bin/hc'" "$tpl/devin-chat.md"
 is 'has("agy")' "$cfg" false
 ok test "$(jq -r .host "$cfg")" = "$host"

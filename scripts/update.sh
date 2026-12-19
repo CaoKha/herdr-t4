@@ -342,6 +342,15 @@ if [ "$review_extra" = true ]; then
 fi
 [ "$theme_export" = false ] || copy_mod "$src/extras/mods/t4-theme-export/" "$app/mods/t4-theme-export/"
 [ ! -d "$app/mods/asciicn-wallpaper" ] || copy_mod "$src/extras/mods/asciicn-wallpaper/" "$app/mods/asciicn-wallpaper/"
+# The agents' paths, for the chats' hosts and the templates: a terminal Herdr starts may lack the login PATH, and so may the
+# shell this runs in (sync.sh's): one not found keeps the path recorded before while it's there.
+known=$(cat "$app/mods/chat/config.json" "$host_home/agents.json" 2>/dev/null | jq -cs 'map(objects) | add // {}' 2>/dev/null || echo '{}')
+agents='{}'
+for a in pi claude codex agy omp devin; do
+  p=$(command -v "$a" || :)
+  [ -n "$p" ] || { p=$(printf '%s' "$known" | jq -r --arg a "$a" '.[$a] // empty' 2>/dev/null || :); [ -x "$p" ] || p=; }
+  [ -z "$p" ] || agents=$(printf '%s' "$agents" | jq -c --arg a "$a" --arg p "$p" '.[$a] = $p')
+done
 if [ "$chat" = true ]; then
   # What an interrupted update left: a build being copied in or deleted.
   rm -rf "$chat_home"/.build.* "$chat_home"/.gone.*
@@ -356,14 +365,7 @@ if [ "$chat" = true ]; then
   [ ! -f "$cfg" ] || cp "$cfg" "$staging/chat-config.old"
   [ -f "$staging/chat-config.old" ] || printf '%s\n' '{}' > "$staging/chat-config.old"
   for m in chat new-chat; do copy_mod --exclude config.json "$src/chat/herdr-app/mods/$m/" "$app/mods/$m/"; done
-  # config.json is this computer's, never shipped. The agents' paths: a terminal Herdr starts may lack the login PATH, and so
-  # may the shell this runs in (sync.sh's): one not found keeps the path recorded before while it's there.
-  agents='{}'
-  for a in pi claude codex agy omp devin; do
-    p=$(command -v "$a" || :)
-    [ -n "$p" ] || { p=$(jq -r --arg a "$a" '.[$a] // empty' "$staging/chat-config.old" 2>/dev/null || :); [ -x "$p" ] || p=; }
-    [ -z "$p" ] || agents=$(printf '%s' "$agents" | jq -c --arg a "$a" --arg p "$p" '.[$a] = $p')
-  done
+  # config.json is this computer's, never shipped.
   cfg_tmp=$(mktemp "$app/mods/chat/.config.XXXXXX")
   jq -n --arg host "$chat_home/$chat_dir/bin/herdr-chat-host" --arg node "$node" --arg hc "$hc" --arg build "$chat_build" \
     --arg version "$(jq -r .version "$src/chat/package.json")" --argjson at "$("$node" -p 'Date.now()')" --argjson agents "$agents" \
@@ -393,6 +395,7 @@ if [ "$host" = true ]; then
   fi
   # A new chat starts current's host.
   ln -sfn "$host_sum" "$host_home/current"
+  printf '%s\n' "$agents" > "$host_home/.agents.json" && mv "$host_home/.agents.json" "$host_home/agents.json"
   # An older build goes once no chat's host runs it.
   live=$(t4_hosts_running)
   for d in "$host_home"/*/; do

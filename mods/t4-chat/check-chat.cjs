@@ -23,7 +23,7 @@ let props = {};
 const ran = [], notes = [];
 const shared = {};
 const context = vm.createContext({
-  appHome: () => "/app", home: () => "/home/me", readTextFile: async () => (host.entry ? JSON.stringify(host.entry) : null), terminals: () => host.terms,
+  appHome: () => "/app", home: () => "/home/me", readTextFile: async (path) => path.endsWith("/agents.json") ? host.agents ?? null : host.entry ? JSON.stringify(host.entry) : null, terminals: () => host.terms,
   hc: async (args) => { host.runs.push(args); return host.hc; },
   WebSocket: { connect: async () => { const s = socket(); host.sockets.push(s); return s.api; } },
   View: class {}, div: element, svg: (src) => element("svg", src), h_flex: element, v_flex: element, Textarea: { new: () => element() },
@@ -109,6 +109,13 @@ function pane(entry = null, terms = []) {
 }
 
 (async () => {
+  // The host runs the agent's path update recorded.
+  host.agents = '{"claude":"/opt/bin/claude"}';
+  pane();
+  await tick(2);
+  assert.deepEqual(plain(host.runs[0].slice(host.runs[0].indexOf("--agent"), host.runs[0].indexOf("--cwd", 9))), ["--agent", "claude", "--program", "/opt/bin/claude"]);
+  host.agents = null;
+
   // A failed start stays failed, and Start again runs one loop, not two.
   let p = pane();
   host.hc = { code: 1, stdout: "", stderr: "spawn_failed" };
@@ -122,6 +129,7 @@ function pane(entry = null, terms = []) {
   p = pane({ port: 5, token: "tk", terminal: "t9" });
   await tick(3);
   assert.deepEqual(plain([p.stand.phase, host.runs.length, host.sockets.length]), ["starting", 1, 0]);
+  assert.ok(!host.runs[0].includes("--program"), "no recorded path: the agent's name on PATH");
 
   // Linked, then the host is killed: the pane says so once, and doesn't reconnect to its port.
   p = pane({ port: 5, token: "tk", terminal: "t1" }, [hostTerm]);

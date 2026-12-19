@@ -26,8 +26,11 @@ export async function registry(chat) {
  */
 export async function start({ chat, agent, cwd, session = null }) {
   const host = `${state()}/chat-host/current/t4-chat-host`;
+  // The agent's path as update found it: the terminal hc starts may lack the login PATH.
+  const program = await readTextFile(`${state()}/chat-host/agents.json`).then((t) => JSON.parse(t ?? "{}")[agent], () => null);
   const r = await hc(["run", "--bg", "--json", "--no-parent", "--cwd", cwd, "--label", `t4-chat.chat=${chat}`,
-    "--", host, "serve", "--chat", chat, "--agent", agent, "--cwd", cwd, "--state-dir", state(), ...(session ? ["--session", session] : [])]);
+    "--", host, "serve", "--chat", chat, "--agent", agent, ...(program ? ["--program", program] : []), "--cwd", cwd, "--state-dir", state(),
+    ...(session ? ["--session", session] : [])]);
   if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim() || `hc run: exit ${r.code}`);
   return JSON.parse(r.stdout).address;
 }
