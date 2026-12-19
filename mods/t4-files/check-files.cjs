@@ -12,7 +12,7 @@ const load = (file) => fs.readFileSync(path.join(__dirname, file), "utf8")
   .replace(/^import [^;]*;\r?\n/gm, "").replace(/^export (async function|function|const) /gm, "$1 ").replace(/^export \{[\s\S]*?\};?\s*$/m, "");
 const context = vm.createContext({});
 vm.runInContext([load("color.js"), load("file-tree.js"), load("file-listing.js"), load("model.js"),
-  "globalThis.m = { join, LIST, IGNORED, PROBE, REMOTE_SEARCH, REMOTE_MAX, ancestors, parseListing, parseIgnored, markIgnored, folderEntries, treeRows, terms, narrows, filterPaths, rankPaths, kindOf, readProblem, failedRead, ticket, filesRoot };"].join("\n"), context);
+  "globalThis.m = { join, LIST, IGNORED, PROBE, REMOTE_SEARCH, REMOTE_MAX, ancestors, parseListing, parseIgnored, markIgnored, folderEntries, treeRows, terms, narrows, filterPaths, rankPaths, kindOf, readProblem, failedRead, ticket, filesRoot, relIn };"].join("\n"), context);
 const m = context.m;
 const { plain } = kit;
 
@@ -1044,6 +1044,14 @@ async function liveRootFollowing() {
   assert.equal(m.filesRoot({ folder: "/Users/me", machine: "vps" }, null, "/Users/me/repo", "/Users/me"), "/Users/me", "remote space never compares against local home()");
   assert.equal(m.filesRoot({ folder: "/srv/wrong", machine: "vps" }, null, "/srv/real", "/Users/me"), "/srv/real", "remote space still follows when leaving sp.folder");
   assert.equal(m.filesRoot({ folder: "/", machine: null }, null, "/tmp", "/Users/me"), "/", "filesystem root contains everything");
+  // A chat's file link: its path from the root, or null outside it.
+  assert.equal(m.relIn("/repo/src/a.js", "/repo"), "src/a.js");
+  assert.equal(m.relIn("/repo/a.js", "/repo/"), "a.js", "trailing slash on the root");
+  assert.equal(m.relIn("/etc/hosts", "/"), "etc/hosts", "filesystem root");
+  assert.equal(m.relIn("/repo2/a.js", "/repo"), null, "sibling prefix is outside");
+  assert.equal(m.relIn("/repo", "/repo"), null, "the root itself is no file");
+  assert.equal(m.relIn("/repo/./src/../a.js", "/repo"), "a.js", "a relative link's . and ..");
+  assert.equal(m.relIn("/repo/sub/../../x", "/repo"), null, ".. out of the root");
 
   // 1) Mismatched sp.folder + switching to a mod tab or a new tab without cwd does not flash back.
   {

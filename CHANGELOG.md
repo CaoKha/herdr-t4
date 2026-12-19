@@ -2,6 +2,7 @@
 
 ## 2026-12-19
 
+- A file link or a tool's file in a chat opens in the Files panel, not in an editor. A file outside the space's folder gets a notice instead. Without the panel (another layout) or in a space over ssh, it still opens in an editor.
 - An agent picked in a tab's `+` menu opens in a chat (Claude Code, Codex, Pi, Antigravity, omp, Devin), in that space's folder. Settings → Agents → New agents open as: Terminal brings back its terminal UI. A space on another machine still gets the terminal UI.
 - The chat comes with the layout: update installs it when Node 24.2 or newer, `npm` and herdr-core's `hc` are on PATH, and says why when it can't. If herdr-chat's own install is there, update leaves it alone: run its `install.sh --uninstall`, then update again. `cmd-i` (`ctrl-alt-i` on Linux) opens New chat.
 - **Continue as chat** on an agent you haven't sent a message yet starts a fresh chat in its place. A pinned agent stays pinned when it goes to a chat and back.

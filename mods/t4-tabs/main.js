@@ -19,7 +19,7 @@ import { KEY, LIVE_MS, closedKey } from "./store.js";
 import { rememberNotice, undoNotice } from "./notice.js";
 import { pinList, pin, unpin, putBack, repin } from "./pins.js";
 import { openMenu } from "./menu.js";
-import { panelState, togglePanel, syncPanel, restorePanel, reviewRepo, layoutNode } from "./panel.js";
+import { panelState, togglePanel, showPage, syncPanel, restorePanel, reviewRepo, layoutNode } from "./panel.js";
 import { rememberTerminal } from "./terminal-context.js";
 import { stripAt, stripWheel, stripFades } from "./scroll-strip.js";
 import { button as drawButton, radiusOf, tint as ghostTint, GROUP_GAP, keepPress } from "./button.js";
@@ -126,6 +126,14 @@ export default class Tabs extends View {
         // Any other of the panel's surfaces by its slot's name (`files`, `pulls`, `issues`, a page mod's own).
         else if (panelState().pages.includes(command)) togglePanel(command);
         else if (command === "panel") togglePanel();
+        // `open-file:<space>:<absolute path>`: a chat's file link, shown in Files, which alone knows the space's root.
+        else if (command.startsWith("open-file:")) {
+          const [space, path] = command.slice("open-file:".length).split(":").map(decodeURIComponent);
+          if (path && panelState().pages.includes("files")) {
+            setShared(KEY.openFile, { space, path, n: Date.now() });
+            showPage("files");
+          }
+        }
         // An agent's menu (t4-menu) and an Agents row's pin.
         else if (command.startsWith("unpin:")) this.unpin(command.slice("unpin:".length), cx);
         else if (command.startsWith("pin:")) pin(command.slice("pin:".length));
