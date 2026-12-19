@@ -5,6 +5,7 @@ mod registry;
 mod server;
 mod terminal;
 
+use crate::acp::{self, Acp, Agy, Defaults, Devin, Omp};
 use crate::adapter::{Adapter, How};
 use crate::claude::Claude;
 use crate::codex::Codex;
@@ -35,8 +36,11 @@ const CLIENTS_DRAIN: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Agent {
+    Agy,
     Claude,
     Codex,
+    Devin,
+    Omp,
     Pi,
 }
 
@@ -47,8 +51,11 @@ impl FromStr for Agent {
     type Err = UnknownAgent;
     fn from_str(id: &str) -> Result<Self, Self::Err> {
         match id {
+            "agy" => Ok(Self::Agy),
             "claude" => Ok(Self::Claude),
             "codex" => Ok(Self::Codex),
+            "devin" => Ok(Self::Devin),
+            "omp" => Ok(Self::Omp),
             "pi" => Ok(Self::Pi),
             _ => Err(UnknownAgent),
         }
@@ -59,8 +66,11 @@ impl Agent {
     /// The id Herdr knows the agent by, which is also its program's name.
     pub fn id(self) -> &'static str {
         match self {
+            Self::Agy => "agy",
             Self::Claude => "claude",
             Self::Codex => "codex",
+            Self::Devin => "devin",
+            Self::Omp => "omp",
             Self::Pi => "pi",
         }
     }
@@ -250,8 +260,11 @@ pub async fn serve(o: Options) -> Result<(), Error> {
     let (commands, rx) = mpsc::channel(COMMANDS_WAITING);
     let (alive, mut gone) = mpsc::channel::<()>(1);
     let name = match o.agent {
+        Agent::Agy => Acp::<Agy>::NAME,
         Agent::Claude => Claude::NAME,
         Agent::Codex => Codex::NAME,
+        Agent::Devin => Acp::<Devin>::NAME,
+        Agent::Omp => Acp::<Omp>::NAME,
         Agent::Pi => Pi::NAME,
     };
     let door = Door { token: token.into(), chat: o.chat.to_string().into(), agent: name, commands: commands.clone(), alive };
@@ -263,8 +276,11 @@ pub async fn serve(o: Options) -> Result<(), Error> {
     let view = HostView { clients: Vec::new(), terminal: Terminal::new(io::stdout(), o.agent.id(), name), registry, outputs };
     let start = Start { program: o.program.unwrap_or_else(|| o.agent.id().into()), cwd: o.cwd.clone(), after_pid: o.after_pid };
     match o.agent {
+        Agent::Agy => shell::run(Acp::<Agy>::new(o.cwd, o.session, acp::agy_defaults()), start, rx, view).await,
         Agent::Claude => shell::run(Claude::new(o.session), start, rx, view).await,
         Agent::Codex => shell::run(Codex::new(o.cwd, o.session), start, rx, view).await,
+        Agent::Devin => shell::run(Acp::<Devin>::new(o.cwd, o.session, Defaults::default()), start, rx, view).await,
+        Agent::Omp => shell::run(Acp::<Omp>::new(o.cwd, o.session, Defaults::default()), start, rx, view).await,
         Agent::Pi => shell::run(Pi::new(o.cwd, o.session), start, rx, view).await,
     }
     accepting.abort();

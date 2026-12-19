@@ -5,35 +5,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The error Codex answers a steer with once the turn has ended.
-pub const INVALID_REQUEST: i64 = -32600;
-pub const METHOD_NOT_FOUND: i64 = -32601;
-
-/// A request's id: Codex numbers its own, and answers ours with the number we gave.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum RequestId {
-    Number(i64),
-    Text(String),
-}
-
-/// One line from Codex: a request (`id` and `method`), a notification (`method`) or an answer to ours (`id`).
-#[derive(Debug, Deserialize)]
-pub struct Envelope {
-    pub id: Option<RequestId>,
-    pub method: Option<String>,
-    #[serde(default)]
-    pub params: Value,
-    #[serde(default)]
-    pub result: Value,
-    pub error: Option<RpcError>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct RpcError {
-    pub code: i64,
-    pub message: String,
-}
+pub use crate::jsonrpc::{Envelope, INVALID_REQUEST, METHOD_NOT_FOUND, RequestId, RpcError};
 
 // ---------------------------------------------------------------- what the host writes
 
