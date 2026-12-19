@@ -2,10 +2,10 @@
 // else the newest rollout in its folder written since it started (a TUI on the
 // shared daemon leaves the file to the daemon). The model and effort are the
 // last turn's (`turn_context`).
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { openFiles, processStart, processTree } from "../../process.ts";
+import { commandLine, openFiles, processStart, processTree } from "../../process.ts";
 import { sessionsSince, type TuiQuery, type TuiSession } from "../tui.ts";
 
 const home = () => process.env.CODEX_HOME || join(homedir(), ".codex");
@@ -52,7 +52,13 @@ export function codexTuiSession(q: TuiQuery): TuiSession {
     const files = rollouts(since).map((path) => ({ path, mtime: statSync(path).mtimeMs }));
     file = sessionsSince(files, since, q.cwd, (f) => meta(f).cwd)[0] ?? null;
   }
-  if (!file) throw new Error("no Codex session in this folder since it started: send it a message first");
+  if (!file) {
+    // No rollout is "no conversation yet" only for a new session in its own folder, under a sessions folder that's
+    // there: a resumed one writes an older file, -C another folder's, and another CODEX_HOME isn't read.
+    const elsewhere = (commandLine(q.pid) ?? []).some((a) => ["resume", "fork", "-C", "--cd"].includes(a));
+    if (elsewhere || !existsSync(join(home(), "sessions"))) throw new Error("can't tell which Codex session this TUI has open: use /resume in a new Codex chat");
+    return { session: null };
+  }
   const m = meta(file);
   return {
     session: file, model: m.model ? `openai/${m.model}` : null, thinking: m.effort,

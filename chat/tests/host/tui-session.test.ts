@@ -36,16 +36,24 @@ test("tui-session: Pi by its label (with the session's model and thinking), Clau
     writeFileSync(pi, jsonl([{ type: "session", id: "s" }, { type: "model_change", provider: "anthropic", modelId: "claude-haiku-4-5" }, { type: "thinking_level_change", thinkingLevel: "low" }]));
     assert.deepEqual(ask("pi", pid, cwd, {}, pi).ok, { pid, group: null, session: pi, model: "anthropic/claude-haiku-4-5", thinking: "low", args: ["--model", "anthropic/claude-haiku-4-5", "--thinking", "low"] });
     assert.match(ask("pi", pid, cwd, {}).error!, /restart it to load the herdr-chat-lock extension/);
+    // A Pi that hasn't written its session yet: no conversation, so a fresh chat takes its place.
+    assert.equal(ask("pi", pid, cwd, {}, join(d, "not-yet.jsonl")).ok?.session, null);
 
-    // Claude Code: <config>/sessions/<pid>.json → its transcript; none written yet, a reason.
+    // Claude Code: <config>/sessions/<pid>.json → its transcript; none written yet, no session.
     const claude = join(d, "claude");
     mkdirSync(join(claude, "sessions"), { recursive: true });
     writeFileSync(join(claude, "sessions", `${pid}.json`), JSON.stringify({ pid, sessionId: "abc-123", cwd }));
-    assert.match(ask("claude", pid, cwd, { CLAUDE_CONFIG_DIR: claude }).error!, /no messages yet/);
+    assert.equal(ask("claude", pid, cwd, { CLAUDE_CONFIG_DIR: claude }).ok?.session, null);
     const project = join(claude, "projects", cwd.replace(/[^A-Za-z0-9]/g, "-"));
     mkdirSync(project, { recursive: true });
     writeFileSync(join(project, "abc-123.jsonl"), jsonl([{ type: "user", message: { role: "user", content: "hi" } }]));
     assert.equal(ask("claude", pid, cwd, { CLAUDE_CONFIG_DIR: claude }).ok?.session, join(project, "abc-123.jsonl"));
+    // Its transcript in another project folder than this folder's encoding names: that one, not "no message yet".
+    writeFileSync(join(claude, "sessions", `${pid}.json`), JSON.stringify({ pid, sessionId: "abc-456", cwd }));
+    mkdirSync(join(claude, "projects", "-elsewhere"));
+    writeFileSync(join(claude, "projects", "-elsewhere", "abc-456.jsonl"), jsonl([{ type: "user", message: { role: "user", content: "hi" } }]));
+    assert.equal(ask("claude", pid, cwd, { CLAUDE_CONFIG_DIR: claude }).ok?.session, join(claude, "projects", "-elsewhere", "abc-456.jsonl"));
+    writeFileSync(join(claude, "sessions", `${pid}.json`), JSON.stringify({ pid, sessionId: "abc-123", cwd }));
     // A Code Mode session (its `repl-mode` record): Claude Code resumes it only in its terminal, so it's refused
     // before the TUI is stopped.
     writeFileSync(join(project, "abc-123.jsonl"), jsonl([{ type: "repl-mode", replMode: true, sessionId: "abc-123" }, { type: "user", message: { role: "user", content: "hi" } }]));
@@ -76,6 +84,19 @@ test("tui-session: Pi by its label (with the session's model and thinking), Clau
     assert.deepEqual(ask("codex", pid, cwd, { CODEX_HOME: codex }).ok, {
       pid, group: null, session: mine, model: "openai/gpt-5.6-luna", thinking: "high", args: ["-c", 'model="gpt-5.6-luna"', "-c", 'model_reasoning_effort="high"'],
     });
+    // None in this folder since it started: a new TUI has no conversation yet. Not so for one that resumed an older
+    // session, nor when there's no sessions folder to read: those can't tell.
+    const fresh = join(d, "codex-fresh");
+    mkdirSync(join(fresh, "sessions"), { recursive: true });
+    assert.equal(ask("codex", pid, cwd, { CODEX_HOME: fresh }).ok?.session, null);
+    assert.match(ask("codex", pid, cwd, { CODEX_HOME: join(d, "codex-none") }).error!, /can't tell which Codex session/);
+    const resumed = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", "resume"], { stdio: "ignore" });
+    try {
+      await new Promise((r) => setTimeout(r, 300));
+      assert.match(ask("codex", resumed.pid!, cwd, { CODEX_HOME: fresh }).error!, /can't tell which Codex session/);
+    } finally {
+      resumed.kill();
+    }
   } finally {
     tui.kill();
   }
@@ -86,7 +107,7 @@ test("tui-session: Pi by its label (with the session's model and thinking), Clau
 // - another SQLite file (agy's own state) taken for the conversation: "state.db" below;
 // - the -wal file's name returned as the session (the chat would resume "<id>.db-wal"): one TUI holds only that;
 // - a file held by the launcher's child missed: every file is held by the child, under `sh`;
-// - none open (a new TUI, no message yet): a reason, not a guess;
+// - none open (a new TUI, no message yet): no session, so a fresh chat takes its place;
 // - two conversations open: refused, not one of them picked.
 test("tui-session: Antigravity by the conversation its process tree has open", { skip: process.platform === "win32" && "no lsof on Windows" }, async (t) => {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "herdr-chat-agy-tui-")));
@@ -105,7 +126,7 @@ test("tui-session: Antigravity by the conversation its process tree has open", {
     ["its .db, beside agy's own state.db", [join(conv, "conv-a.db"), join(home, ".gemini", "antigravity-cli", "state.db")],
       (r, pid) => assert.deepEqual(r.ok, { pid, group: null, session: join(conv, "conv-a.db") })],
     ["only its -wal", [join(conv, "conv-b.db-wal")], (r) => assert.equal(r.ok?.session, join(conv, "conv-b.db"))],
-    ["none yet", [join(home, "notes.txt")], (r) => assert.match(r.error!, /no conversation open: send it a message first/)],
+    ["none yet", [join(home, "notes.txt")], (r) => assert.equal(r.ok?.session, null)],
     ["two", [join(conv, "conv-c.db"), join(conv, "conv-d.db")], (r) => assert.match(r.error!, /2 conversations open \(conv-c, conv-d\)/)],
   ];
   for (const [name, files, check] of cases) {

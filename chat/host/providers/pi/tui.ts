@@ -16,7 +16,9 @@ export function piTuiSession(q: TuiQuery): TuiSession {
         if (e.type === "thinking_level_change" && e.thinkingLevel) thinking = e.thinkingLevel;
       } catch {}
     }
-  } catch {
+  } catch (e) {
+    // Pi writes its session file with its first message.
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { session: null };
     throw new Error(`can't read the session file ${q.label}`);
   }
   return { session: q.label, model, thinking, args: [...(model ? ["--model", model] : []), ...(thinking ? ["--thinking", thinking] : [])] };

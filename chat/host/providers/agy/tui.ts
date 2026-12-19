@@ -36,6 +36,5 @@ export function agyTuiSession(q: TuiQuery): TuiSession {
   const ids = new Set(files.map((f) => conversationOf(f, folder)).filter((id): id is string => id !== null));
   if (ids.size > 1) throw new Error(`this Antigravity has ${ids.size} conversations open (${[...ids].join(", ")}): use /resume in a new Antigravity chat`);
   const [id] = ids;
-  if (!id) throw new Error("this Antigravity has no conversation open: send it a message first");
-  return { session: agySessionPath(id) };
+  return { session: id ? agySessionPath(id) : null };
 }

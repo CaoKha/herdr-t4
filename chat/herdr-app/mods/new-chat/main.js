@@ -193,11 +193,11 @@ const alive = async (pid) => WIN ? winPid(pid) : (await exec("kill", ["-0", Stri
 /**
  * Continue as chat (research subagent-chat.md §F): an agent's TUI becomes a
  * chat on the same session (and model and thinking, where the agent records
- * them), whichever agent it is.
+ * them), whichever agent it is; a fresh chat when the TUI has no conversation yet.
  * - A sub-agent (a parent): a core terminal runs one program, so the TUI ends
  *   (`hc kill`), and a host starts in its place with the same parent, name and
- *   folder (`hc run --parent <p> --name <n>`, bin/herdr-chat-subagent --session
- *   <file>): the parent sees one exit note, then its `hc send/wait <name>`
+ *   folder (`hc run --parent <p> --name <n>`, bin/herdr-chat-subagent, with --session
+ *   <file> when it has one): the parent sees one exit note, then its `hc send/wait <name>`
  *   reach the host. Then the chat dialog.
  * - A top-level TUI (continueInPlace): the chat takes its pane's place.
  * `addr` empty: the focused terminal (the "continue" key).
@@ -225,7 +225,7 @@ export async function continueAsChat(addr, cx) {
   // The model and thinking as the agent's own arguments: a sub-agent's host isn't restarted by a chat later.
   const args = found.args ?? [];
   const r = await hc(["run", "--bg", "--json", "--parent", t.parent, ...(t.name ? ["--name", t.name] : []), "--cwd", cwd,
-    "--", ...launcher, "--provider", agent, "--session", found.session, ...(args.length ? ["--", ...args] : [])]);
+    "--", ...launcher, "--provider", agent, ...(found.session ? ["--session", found.session] : []), ...(args.length ? ["--", ...args] : [])]);
   if (r.code !== 0) throw new Error(`hc run: ${r.stderr.trim() || r.stdout.trim()}`);
   const next = JSON.parse(r.stdout).address;
   // The launcher labels its terminal with the chat id once it starts.
@@ -265,7 +265,7 @@ export async function continueInPlace(t, agent, cfg, cwd, found, cx) {
   if (k.code !== 0) throw new Error(`${WIN ? "taskkill" : "kill -TERM"} ${pid}: ${(k.stderr || k.stdout).trim()}`);
   for (let i = 0; i < 100 && (await alive(pid)); i++) await cx.sleep(100);
   if (await alive(pid)) {
-    toast({ title: "Continue as chat", body: `${NAMES[agent]} (pid ${pid}) didn't quit in 10 s: the chat waits for it (resume there once it's gone).`, level: "warning" });
+    toast({ title: "Continue as chat", body: found.session ? `${NAMES[agent]} (pid ${pid}) didn't quit in 10 s: the chat waits for it (resume there once it's gone).` : `${NAMES[agent]} (pid ${pid}) didn't quit in 10 s: its pane stays beside the chat.`, level: "warning" });
     return mine.pane;
   }
   // A shell left with its prompt: nothing else runs in it, so it goes. A program

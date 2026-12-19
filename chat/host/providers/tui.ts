@@ -35,11 +35,11 @@ export function sessionsSince(files: { path: string; mtime: number }[], since: n
 }
 
 /**
- * session: the file a chat resumes; model ("provider/id") and thinking: the
- * TUI's, for a chat taking over in place; args: the agent's own arguments for
- * the same, for a sub-agent's new host (its command line is all it gets).
+ * session: the file a chat resumes, null when the TUI has no conversation yet (a fresh chat takes its place);
+ * model ("provider/id") and thinking: the TUI's, for a chat taking over in place; args: the agent's own arguments
+ * for the same, for a sub-agent's new host (its command line is all it gets).
  */
-export type TuiSession = { session: string; model?: string | null; thinking?: string | null; args?: string[] };
+export type TuiSession = { session: string | null; model?: string | null; thinking?: string | null; args?: string[] };
 /** pid: the TUI's process (the terminal's foreground); cwd: its folder; label: the terminal's `herdr-chat.session` label, if any. */
 export type TuiQuery = { pid: number; cwd: string; label: string | null };
 
