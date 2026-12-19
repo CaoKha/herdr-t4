@@ -71,7 +71,7 @@ grep -rnE --include='*.js' --exclude=gpui-kit.d.ts --exclude=color.js \
 
 # A program the person installs (gh, jin.review) can be on their terminal's PATH only (mise, asdf: ~/.zshrc), not Herdr's: it
 # runs through shared/installed.js execInstalled. Bare exec is for what the system ships (convert, zenity: a Linux distro's).
-os='sh|git|rm|open|printenv|mkdir|mv|cp|ls|cat|test|link|env|curl|sips|osascript|security|scutil|systemctl|systemd-run|convert|zenity'
+os='sh|git|rm|kill|open|printenv|mkdir|mv|cp|ls|cat|test|link|env|curl|sips|osascript|security|scutil|systemctl|systemd-run|convert|zenity'
 grep -rnoE --include='*.js' --exclude=gpui-kit.d.ts '\bexec\("[^"]+"' shared mods extras/mods | grep -vE "exec\\(\"($os)\"" \
   && { echo "FAIL a program the person installs runs by bare exec (above): use installed.js execInstalled"; fail=1; }
 
