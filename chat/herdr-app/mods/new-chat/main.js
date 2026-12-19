@@ -259,6 +259,11 @@ export async function continueInPlace(t, agent, cfg, cwd, found, cx) {
   for (let i = 0; i < 50 && !mine; i++) { mine = panes().find((p) => !before.has(p.pane) && p.mod === "chat" && p.tab === pane.tab); if (!mine) await cx.sleep(100); }
   if (!mine) throw new Error("the chat's pane didn't appear beside the TUI");
   run("pane.focus", { pane: mine.pane });
+  // The agent's pin (Herdr T4's) goes to the chat's host terminal before the TUI's ends, which would drop it. The host
+  // starts while the TUI runs: it waits for its pid.
+  let host = null;
+  for (let i = 0; i < 50 && !host; i++) { host = terminals().find((k) => k.state === "live" && k.labels?.["herdr-chat.chat"] === chat); if (!host) await cx.sleep(100); }
+  if (host) run(`t4-tabs.repin:${t.address}:${host.address}`);
   // Windows has no SIGTERM: taskkill /F ends it (the agents write their sessions as they go), /T with what it
   // started (npm's codex: a node wrapper whose codex.exe child holds the console and the session).
   const k = WIN ? await exec("taskkill", ["/F", "/T", "/PID", String(pid)]) : await exec("kill", ["-TERM", String(pid)]);

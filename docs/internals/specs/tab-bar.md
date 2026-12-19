@@ -94,6 +94,6 @@ The floating `tabs-keys` copy handles these even with the sidebar hidden or the 
 
 - `t4-tabs.{panel,review,files,pulls,issues,home,settings,new,next,prev,undo,cleanup,toggle-sidebar}`, `t4-tabs.new:<space>`
 - `t4-tabs.close-tab:<id>`, `t4-tabs.close-pane:<id>`, `t4-tabs.cleanup-now:<serial>`
-- `t4-tabs.pin:<address>`, `unpin:<address>` (Unpin offers Undo).
+- `t4-tabs.pin:<address>`, `unpin:<address>` (Unpin offers Undo); `repin:<from>:<to>`, the chat's when its agent changes terminal: the pin moves in place, before the old terminal ends and pruning would drop it.
 - `t4-tabs.space:<n>`, `space-next`, `space-prev`, `tab:<n>`, `tab-next`, `tab-prev`
 - `t4-tabs` (`keys` block) also records live non-Home spaces into `t4.projects` ([storage](../storage.md)) outside `checking()`, and owns Clean up with its `stop-pane:<pane>` and `go-pane:<pane>` ([dialogs](dialogs.md#clean-up)).

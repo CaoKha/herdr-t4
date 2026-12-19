@@ -15,22 +15,22 @@ function fixture(argv: string[] | null, appears = true) {
   const io = {
     handoff: async () => ({ argv }),
     resume: () => { f.resumed++; },
-    run: (name: string, args: object) => {
+    run: (name: string, args?: object) => {
       f.runs.push([name, args]);
       if (name === "pane.split" && appears) f.panes.push({ pane: "pn", tab: "b", terminal: "tn" });
     },
     panes: () => f.panes,
     sleep: async () => {},
   };
-  return { f, io, at: { pane: f.panes[0], pid: 4242, cwd: "/w" } };
+  return { f, io, at: { pane: f.panes[0], pid: 4242, host: "t9", cwd: "/w" } };
 }
 
-test("as terminal: the TUI takes the chat's pane, after the host, with the settings' program", async () => {
+test("as terminal: the TUI takes the chat's pane, after the host, with the settings' program and the agent's pin", async () => {
   const { f, io, at } = fixture(["env", "HERDR_CHAT_HANDOFF=/h", "pi", "--session", "/s.jsonl"]);
   await toTerminal(io, at, ["my-pi", "--quiet"]);
   assert.deepEqual(f.runs, [
     ["pane.split", { direction: "right", pane: "pc", argv: ["/bin/sh", "-c", AFTER_HOST, "sh", "4242", "/w", "env", "HERDR_CHAT_HANDOFF=/h", "my-pi", "--quiet", "--session", "/s.jsonl"] }],
-    ["pane.focus", { pane: "pn" }], ["pane.close", { pane: "pc" }],
+    ["t4-tabs.repin:t9:tn", undefined], ["pane.focus", { pane: "pn" }], ["pane.close", { pane: "pc" }],
   ]);
   assert.equal(f.resumed, 0);
 });

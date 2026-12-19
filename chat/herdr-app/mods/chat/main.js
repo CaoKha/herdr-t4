@@ -1968,7 +1968,7 @@ export default class HerdrChat extends View {
         await toTerminal({
           handoff: () => this.req("handoff", {}, cx, { timeout: 20000 }), resume: () => this.fire("resume", {}, cx),
           run, panes, sleep: (ms) => cx.sleep(ms),
-        }, { pane, pid: entry.pid, cwd: this.cwd ?? this.store.state.cwd ?? "/" }, cfg.agent(this.providerId()).tui);
+        }, { pane, pid: entry.pid, host: this.conn.hostTerminal()?.address ?? null, cwd: this.cwd ?? this.store.state.cwd ?? "/" }, cfg.agent(this.providerId()).tui);
       } catch (e) {
         fail(e);
       } finally {

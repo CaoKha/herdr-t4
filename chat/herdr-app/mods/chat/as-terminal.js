@@ -10,7 +10,7 @@ cd "$dir" && exec "$@"`;
 
 /**
  * `io`: `handoff()` (the host's op: it stops the agent and names the TUI's argv), `resume()`, and Herdr's `run`, `panes`
- * and `sleep(ms)`. `at`: the chat's pane, its host's pid and the chat's folder. `program`: settings' `<agent>.tui`, or null.
+ * and `sleep(ms)`. `at`: the chat's pane, its host's pid and terminal, and the chat's folder. `program`: settings' `<agent>.tui`, or null.
  * A failure once the agent has stopped resumes it, so the chat keeps working.
  */
 export async function toTerminal(io, at, program) {
@@ -26,6 +26,8 @@ export async function toTerminal(io, at, program) {
       if (!mine) await io.sleep(100);
     }
     if (!mine) throw new Error("the terminal's pane didn't appear");
+    // The agent's pin (Herdr T4's) moves while the host's terminal still runs: once it ends, the pin would be dropped.
+    if (at.host) io.run(`t4-tabs.repin:${at.host}:${mine.terminal}`);
     io.run("pane.focus", { pane: mine.pane });
     io.run("pane.close", { pane: at.pane.pane });
   } catch (e) {
