@@ -1,15 +1,20 @@
 //! Runs an agent's program for its adapter: in its own process group, its input written by a task of its own, each
 //! line it prints read into the timeline, and ended with every tool it started.
-use crate::adapter::{Adapter, COMMANDS_WAITING, Command, Writes};
-use crate::timeline::{Change, Timeline};
+use crate::adapter::{Adapter, Answer, How, Setting, Writes};
+use crate::timeline::{Change, ItemId, Timeline};
 use std::path::PathBuf;
 use std::process::{ExitStatus, Stdio};
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::{Instant, sleep, sleep_until, timeout};
 
+/// How many commands wait for the agent's shell before the host waits too.
+pub const COMMANDS_WAITING: usize = 64;
+/// The Herdr pane variables the host's terminal has: the agent's own Herdr hooks would report into the host's pane.
+const HOST_PANE_ENV: [&str; 3] = ["HERDR_PANE_ID", "HERDR_SOCKET_PATH", "HERDR_ENV"];
 const POLL: Duration = Duration::from_millis(200);
 /// How long the agent gets to end on its own once its input closes, and again after SIGTERM.
 const GRACE: Duration = Duration::from_secs(3);
@@ -18,10 +23,34 @@ const STOP_GRACE: Duration = Duration::from_secs(8);
 /// How long stdout gets to finish once the agent has exited, and stderr to say why once it has ended.
 const DRAIN: Duration = Duration::from_secs(1);
 
-/// Where the chat goes: the host's connection to the mod.
+/// A client of the host: the chat's records, each serialized once, from the moment it attaches.
+pub type Listener = mpsc::UnboundedSender<Arc<str>>;
+
+/// What the shell is asked to do: the agent's commands, and the ends of the run.
+#[derive(Debug)]
+pub enum Command {
+    /// `from`: who sent it, when not the chat (`hc send`).
+    Send { text: String, how: How, from: Option<String> },
+    /// Takes a queued message back.
+    Cancel { id: ItemId },
+    Answer { id: ItemId, answer: Answer },
+    Stop,
+    Set { setting: Setting, value: String },
+    /// Ends the agent and answers with the command that opens its terminal UI on the same conversation.
+    Handoff(oneshot::Sender<Vec<String>>),
+    Close,
+    /// A client that shows the chat: it gets the whole of it, then each change.
+    Attach(Listener),
+}
+
+/// Where the chat goes: the host's clients, its terminal and its registry entry.
 pub trait View: Send + 'static {
     /// The timeline changed: `changes` says what, in order.
     fn show(&mut self, timeline: &Timeline, changes: &[Change]);
+    /// A client attaches: it gets the whole timeline, then what `show` gets.
+    fn attach(&mut self, _listener: Listener, _timeline: &Timeline) {}
+    /// After each change: the conversation a new run would continue.
+    fn session(&mut self, _session: Option<&str>) {}
 }
 
 pub struct Start {
@@ -92,6 +121,7 @@ impl<A: Adapter, V: View> Chat<A, V> {
         if !changes.is_empty() {
             self.view.show(&self.tl, &changes);
         }
+        self.view.session(self.adapter.session());
     }
 
     /// One line the agent printed, without its newline.
@@ -125,6 +155,7 @@ impl<A: Adapter, V: View> Chat<A, V> {
             Command::Set { setting, value } => a.set(setting, value, tl, out),
             Command::Handoff(reply) => return Some(Last::Handoff(reply)),
             Command::Close => return Some(Last::Close),
+            Command::Attach(listener) => self.view.attach(listener, &self.tl),
         }
         self.flush();
         None
@@ -141,11 +172,12 @@ impl<A: Adapter, V: View> Chat<A, V> {
     }
 
     /// The agent is gone: the chat still opens its conversation in the terminal UI until it closes.
-    async fn after_exit(self, mut commands: mpsc::Receiver<Command>) {
+    async fn after_exit(mut self, mut commands: mpsc::Receiver<Command>) {
         while let Some(command) = commands.recv().await {
             match command {
-                Command::Handoff(reply) => drop(reply.send(self.tui())),
+                Command::Handoff(reply) => return drop(reply.send(self.tui())),
                 Command::Close => return,
+                Command::Attach(listener) => self.view.attach(listener, &self.tl),
                 Command::Send { .. } | Command::Cancel { .. } | Command::Answer { .. } | Command::Stop | Command::Set { .. } => {}
             }
         }
@@ -190,15 +222,19 @@ async fn end_group(group: i32) {
     }
 }
 
-/// Waits for the terminal UI to go, still taking the commands that end the run. Others wait for the agent.
-async fn wait_for(pid: u32, commands: &mut mpsc::Receiver<Command>, held: &mut Vec<Command>) -> Option<Last> {
-    let pid = i32::try_from(pid).ok()?;
-    while alive(pid) {
+/// Waits for the terminal UI to go, still taking the commands that end the run and the clients that attach. Others
+/// wait for the agent.
+async fn wait_for<A: Adapter, V: View>(chat: &mut Chat<A, V>, pid: u32, commands: &mut mpsc::Receiver<Command>, held: &mut Vec<Command>) -> Option<Last> {
+    let tui = i32::try_from(pid).ok()?;
+    chat.tl.waiting(pid);
+    chat.flush();
+    while alive(tui) {
         tokio::select! {
             () = sleep(POLL) => {}
             next = commands.recv() => match next {
                 Some(Command::Handoff(reply)) => return Some(Last::Handoff(reply)),
                 Some(Command::Close) | None => return Some(Last::Close),
+                Some(Command::Attach(listener)) => chat.view.attach(listener, &chat.tl),
                 Some(other) => held.push(other),
             },
         }
@@ -206,22 +242,32 @@ async fn wait_for(pid: u32, commands: &mut mpsc::Receiver<Command>, held: &mut V
     None
 }
 
-async fn run<A: Adapter, V: View>(adapter: A, start: Start, mut commands: mpsc::Receiver<Command>, view: V) {
+/// Runs the agent until Close, a hand-off, or the host drops the sender; [`spawn`] runs it as a task.
+pub async fn run<A: Adapter, V: View>(adapter: A, start: Start, mut commands: mpsc::Receiver<Command>, view: V) {
     let mut chat = Chat { adapter, tl: Timeline::default(), out: Writes::default(), view, program: start.program, writer: None, stop_by: None };
     let mut held = Vec::new();
     if let Some(pid) = start.after_pid
-        && let Some(last) = wait_for(pid, &mut commands, &mut held).await
+        && let Some(last) = wait_for(&mut chat, pid, &mut commands, &mut held).await
     {
         return chat.finish(last);
     }
-    let spawned = tokio::process::Command::new(&chat.program)
+    let mut command = tokio::process::Command::new(&chat.program);
+    for var in HOST_PANE_ENV {
+        command.env_remove(var);
+    }
+    // SAFETY: setsid(2) only, between fork and exec. A session of its own: the host's terminal isn't the agent's, so a
+    // tool that reads /dev/tty fails instead of stopping the agent's group; its group's id is its pid.
+    unsafe {
+        command.pre_exec(|| if libc::setsid() == -1 { Err(std::io::Error::last_os_error()) } else { Ok(()) });
+    }
+    let spawned = command
         .args(chat.adapter.args())
         .envs(A::ENV.iter().copied())
+        .env("HERDR_CHAT_HOST", "1")
         .current_dir(&start.cwd)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .process_group(0)
         .spawn();
     let mut child = match spawned {
         Ok(c) => c,
@@ -238,6 +284,7 @@ async fn run<A: Adapter, V: View>(adapter: A, start: Start, mut commands: mpsc::
     let (writer, input) = mpsc::unbounded_channel();
     tokio::spawn(write_lines(child.stdin.take().expect("stdin is piped"), input));
     chat.writer = Some(writer);
+    chat.tl.ready();
     chat.adapter.initialize(&mut chat.tl, &mut chat.out);
     chat.flush();
     let mut last = None;

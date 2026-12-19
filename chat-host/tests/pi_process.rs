@@ -1,9 +1,9 @@
 //! The shell around Pi's adapter, against tests/fake-pi.sh.
 use std::path::PathBuf;
 use std::time::Duration;
-use t4_chat_host::adapter::{Command, How};
+use t4_chat_host::adapter::How;
 use t4_chat_host::pi::Pi;
-use t4_chat_host::shell::{Start, View, spawn};
+use t4_chat_host::shell::{Command, Start, View, spawn};
 use t4_chat_host::timeline::{Body, Change, Timeline};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
@@ -42,4 +42,5 @@ async fn a_dialog_closes_when_pi_stops_waiting_and_the_terminal_ui_opens_the_ses
     let (reply, answer) = oneshot::channel();
     commands.send(Command::Handoff(reply)).await.expect("running");
     assert_eq!(timeout(WAIT, answer).await.expect("in time").expect("an answer"), [program.display().to_string(), "--session".into(), "/s/1.jsonl".into()]);
+    let _ = std::fs::remove_dir_all(&dir);
 }

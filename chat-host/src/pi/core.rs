@@ -279,7 +279,7 @@ impl Pi {
                     if let Some(s) = self.sent_mut(id) {
                         (s.said, s.kind) = (Said::Queued, s.lane.into());
                     }
-                    tl.wait(id);
+                    tl.hold(id);
                     self.clear(out);
                 }
                 Some(Disposition::Started) => {
@@ -453,6 +453,10 @@ impl Adapter for Pi {
 
     fn tui_args(&self) -> Vec<&str> {
         self.session_args()
+    }
+
+    fn session(&self) -> Option<&str> {
+        self.session.as_deref()
     }
 
     fn initialize(&mut self, _tl: &mut Timeline, out: &mut Writes) {

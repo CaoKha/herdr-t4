@@ -1,15 +1,18 @@
 //! What the chat shows, and its one owner. An adapter calls it as its agent speaks; each call records what it changed,
 //! by id only, and the host reads what to send from here.
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// A tool's output in its card: its last lines. The rest is in the host's file, opened in a terminal.
 pub const SHOWN_LINES: usize = 20;
 
 /// A message or an item, named once by the timeline and never reused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct ItemId(u32);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ChoiceKind {
     Allow,
     AllowAlways,
@@ -17,19 +20,19 @@ pub enum ChoiceKind {
 }
 
 /// One of a permission's choices, answered by its place in the list (`Answer::Pick`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Choice {
     pub label: String,
     pub kind: ChoiceKind,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct QuestionOption {
     pub label: String,
     pub description: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Question {
     pub text: String,
     pub header: Option<String>,
@@ -39,7 +42,8 @@ pub struct Question {
     pub other: bool,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "ask", rename_all = "snake_case")]
 pub enum Ask {
     /// `call`: the tool card it's for; `input`: what the tool would get, which is what the person approves.
     Permission { tool: String, call: Option<ItemId>, title: String, input: Value, choices: Vec<Choice> },
@@ -50,14 +54,16 @@ pub enum Ask {
     Input { title: String, placeholder: Option<String>, prefill: Option<String>, multiline: bool },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Level {
     Info,
     Warning,
     Error,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ToolStatus {
     Running,
     Ok,
@@ -66,7 +72,9 @@ pub enum ToolStatus {
 }
 
 /// A tool call, as far as its agent has described it.
-#[derive(Debug, Clone, PartialEq)]
+/// On the wire: null, the name, or the known call.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
 pub enum Call {
     /// Its result came before the call.
     Unknown,
@@ -75,7 +83,7 @@ pub enum Call {
     Known(Known),
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Known {
     pub name: String,
     /// What it does in a line. None: shown by its name.
@@ -87,7 +95,7 @@ pub struct Known {
     pub input: Value,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Tool {
     /// The tool whose sub-agent made this call.
     pub parent: Option<ItemId>,
@@ -108,7 +116,8 @@ impl Tool {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Body {
     /// A message the agent took: the chat's, or another sender's (`hc send`), named by `from`.
     User { text: String, from: Option<String> },
@@ -117,17 +126,23 @@ pub enum Body {
     Tool(Tool),
     Ask(Ask),
     /// A notice with a key replaces the last one with that key (a retry's attempts).
-    Notice { level: Level, text: String, key: Option<&'static str> },
+    Notice {
+        level: Level,
+        text: String,
+        #[serde(skip)]
+        key: Option<&'static str>,
+    },
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Item {
     pub id: ItemId,
+    #[serde(flatten)]
     pub body: Body,
 }
 
 /// A message sent to the agent that it hasn't taken yet.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Message {
     pub id: ItemId,
     pub text: String,
@@ -136,28 +151,28 @@ pub struct Message {
     pub queued: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize)]
 pub struct Usage {
     pub context_tokens: Option<u64>,
     pub context_window: Option<u64>,
     pub cost: Option<f64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Model {
     pub id: String,
     /// None: shown by its id.
     pub name: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Mode {
     pub id: String,
     pub label: String,
 }
 
 /// What the chat's header and pickers show.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
 pub struct AgentState {
     pub title: Option<String>,
     pub model: Option<String>,
@@ -167,15 +182,20 @@ pub struct AgentState {
     pub usage: Usage,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Exited {
     pub code: Option<i32>,
     pub why: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[serde(tag = "phase", rename_all = "snake_case")]
 pub enum Status {
+    /// The host runs; the agent doesn't yet.
     #[default]
+    Starting,
+    /// The terminal UI that has the conversation open must close first.
+    Waiting { pid: u32 },
     Idle,
     Busy,
     Exited(Exited),
@@ -306,7 +326,7 @@ impl Timeline {
     }
 
     /// The agent put the message behind the work under way.
-    pub fn wait(&mut self, id: ItemId) {
+    pub fn hold(&mut self, id: ItemId) {
         if let Some(m) = self.sent.iter_mut().find(|m| m.id == id && !m.queued) {
             m.queued = true;
             self.changes.push(Change::Queue);
@@ -428,6 +448,16 @@ impl Timeline {
             self.status = status;
             self.changes.push(Change::Status);
         }
+    }
+
+    /// The agent waits for the terminal UI with `pid` to close.
+    pub fn waiting(&mut self, pid: u32) {
+        self.set_status(Status::Waiting { pid });
+    }
+
+    /// The agent runs, ready for a message.
+    pub fn ready(&mut self) {
+        self.set_status(Status::Idle);
     }
 
     /// The agent works.

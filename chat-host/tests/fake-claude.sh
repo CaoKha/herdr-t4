@@ -1,12 +1,16 @@
 #!/bin/sh
 # A stand-in for `claude -p` in stream-json mode, enough for the adapter's process tests. It writes its argv to `argv`
-# in its folder, whole, before it reads anything, and its pid to `pid`. Any prompt is answered "ok", after what the
+# in its folder, whole, before it reads anything, its pid to `pid`, its session's id to `sid` and its environment to
+# `env`. Any prompt is answered "ok", after what the
 # prompt names:
 #   crash     a record, a line on stderr, then exit 3
 #   orphan    a background `sleep` left in its group, its pid in `orphan`
 #   detach    the same, then exit 5 while the sleep holds stdout open
 #   garbled   a line that isn't UTF-8 on stdout and on stderr, then more stderr than a pipe holds
+#   flood     20 more text deltas, each a change of its own
 echo $$ > pid
+ps -o sid= -p $$ | tr -d ' ' > sid
+env > env
 printf '%s\n' "$@" > argv.tmp && mv argv.tmp argv
 while IFS= read -r line; do
   case "$line" in
@@ -20,6 +24,9 @@ while IFS= read -r line; do
         *'"orphan"'*) sleep 300 & echo $! > orphan ;;
         *'"detach"'*) sleep 300 & echo $! > orphan; exit 5 ;;
         *'"garbled"'*) printf '\377\n'; printf '\377\n' >&2; head -c 300000 /dev/zero | tr '\0' x >&2; echo >&2 ;;
+        *'"flood"'*) for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+            echo '{"type":"stream_event","api_message_id":"m1","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"."}}}'
+          done ;;
       esac
       echo '{"type":"stream_event","api_message_id":"m1","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}}'
       echo 'not json: a warning the CLI printed'

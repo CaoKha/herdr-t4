@@ -531,6 +531,10 @@ impl Adapter for Claude {
         self.session_args().into()
     }
 
+    fn session(&self) -> Option<&str> {
+        self.saved.then_some(self.session.as_str())
+    }
+
     fn initialize(&mut self, _tl: &mut Timeline, out: &mut Writes) {
         self.control(OutRequest::Initialize, Effect::Initialize, out);
     }

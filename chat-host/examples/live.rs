@@ -1,10 +1,10 @@
 //! A live run against a real agent: `cargo run --example live -- claude|pi <folder> <prompt>`. Prints what the chat
 //! would show, allows every permission, takes a dialog's first option and closes an input.
 use std::io::Write;
-use t4_chat_host::adapter::{Adapter, Answer, Command, How, Setting};
+use t4_chat_host::adapter::{Adapter, Answer, How, Setting};
 use t4_chat_host::claude::Claude;
 use t4_chat_host::pi::Pi;
-use t4_chat_host::shell::{Start, View, spawn};
+use t4_chat_host::shell::{Command, Start, View, spawn};
 use t4_chat_host::timeline::{Ask, Body, Change, ItemId, Status, Timeline};
 use tokio::sync::mpsc;
 

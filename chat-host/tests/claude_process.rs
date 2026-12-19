@@ -3,9 +3,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::Duration;
-use t4_chat_host::adapter::{Command, How};
+use t4_chat_host::adapter::How;
 use t4_chat_host::claude::Claude;
-use t4_chat_host::shell::{Start, View, spawn};
+use t4_chat_host::shell::{Command, Start, View, spawn};
 use t4_chat_host::timeline::{Body, Change, Exited, Model, Status, Timeline};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
@@ -25,6 +25,12 @@ struct Run {
     commands: mpsc::Sender<Command>,
     seen: mpsc::UnboundedReceiver<Timeline>,
     dir: PathBuf,
+}
+
+impl Drop for Run {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
 }
 
 fn fake() -> PathBuf {
