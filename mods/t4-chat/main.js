@@ -36,6 +36,8 @@ const SPLIT_WITHIN = 5000, QUIT_WITHIN = 10000, IDLE_WITHIN = 3000;
 const LOOK = 500;
 const SWEEP = 5000;
 const MENU_KEYS = ["up", "down", "home", "end", "enter", "escape"];
+// Rows drawn at once; QuickJS interrupts a draw that builds too many elements.
+const PAGE_ITEMS = 150;
 const SLASH_KEYS = ["up", "down", "tab", "enter", "escape"];
 const KEYS = [
   { keystroke: "enter", action: "t4chat_send", context: "T4Chat > Input" },
@@ -244,6 +246,9 @@ export default class Chat extends View {
     this.follow = false;
     this.scrolledUp = false;
     this.watchingEnd = false;
+    /** The last item of the page shown (null: the newest page), and a pending scroll to its top. */
+    this.pageEndId = null;
+    this.toTop = false;
     // The rows opened and where the person is in each question ask, for the item ids of the host with this token.
     this.hostToken = null;
     this.open = new Set();
@@ -324,10 +329,11 @@ export default class Chat extends View {
         this.hostToken = entry.token;
         this.open.clear();
         this.questions.clear();
+        this.pageEndId = null;
       }
       for (let records; (records = await link.next()) !== null && open(); ) {
         if (this.stand.phase !== "linked") this.set({ phase: "linked" }, cx);
-        this.follow ||= this.toEnd || this.atEnd();
+        this.follow ||= this.toEnd || (this.pageEndId == null && this.atEnd());
         this.toEnd = false;
         for (const r of records) apply(this.chat, r);
         const ask = this.chat.items.find((x) => x.kind === "ask" && x.ask === "question");
@@ -356,16 +362,52 @@ export default class Chat extends View {
     cx.timer.after(0, (cx) => {
       this.watchingEnd = false;
       if (this.closed) return;
-      const s = this.scroll, up = !this.atEnd() && s.content_size().height > s.viewport_size().height + 1;
+      const s = this.scroll, up = this.pageEndId != null || (!this.atEnd() && s.content_size().height > s.viewport_size().height + 1);
       if (up !== this.scrolledUp) { this.scrolledUp = up; cx.notify(); }
     });
   }
 
   /** Scroll to the end mark and follow new records again. */
   jumpEnd(cx) {
+    this.pageEndId = null;
+    this.toTop = false;
     this.follow = true;
     this.scrolledUp = false;
     cx.notify();
+  }
+
+  /** The index just past the page's last item: the newest page, or the page ending at `pageEndId`. */
+  pageEnd() {
+    const items = this.chat.items;
+    if (this.pageEndId == null) return items.length;
+    const at = items.findIndex((x) => x.id === this.pageEndId);
+    if (at >= 0) return at + 1;
+    this.pageEndId = null;
+    return items.length;
+  }
+
+  /** Show the page before this one, from its top. */
+  pageEarlier(cx) {
+    const start = Math.max(0, this.pageEnd() - PAGE_ITEMS);
+    if (!start) return;
+    this.pageEndId = this.chat.items[start - 1].id;
+    this.toTop = true;
+    this.follow = false;
+    cx.notify();
+  }
+
+  /** Show the page after this one, from its top. */
+  pageLater(cx) {
+    const items = this.chat.items, next = Math.min(items.length, this.pageEnd() + PAGE_ITEMS);
+    this.pageEndId = next >= items.length ? null : items[next - 1].id;
+    this.toTop = true;
+    this.follow = false;
+    cx.notify();
+  }
+
+  pageButton(t, id, text, act) {
+    return h_flex().id(`${id}-row`).w_full().max_w(COLUMN).flex_none().justify_center().py(4)
+      .child(button(t, id, { variant: "outline", size: "xs", surface: "card", text, act }));
   }
 
   /** @param {import("./host.js").Stand} stand */
@@ -397,6 +439,8 @@ export default class Chat extends View {
     this.send(ask ? { t: "answer", id: ask.id, answer: { text } } : { t: "send", text, how });
     this.input.set_value("");
     this.toEnd = true;
+    this.pageEndId = null;
+    this.follow = true;
     cx.notify();
   }
 
@@ -566,11 +610,17 @@ export default class Chat extends View {
 
   render(cx) {
     if (this.commandsOnly) return div();
-    const t = theme(), list = rows(this, t, this.chat);
+    const t = theme();
+    const end = this.pageEnd(), start = Math.max(0, end - PAGE_ITEMS), earlier = start > 0, later = end < this.chat.items.length;
+    const list = rows(this, t, this.chat, start, end);
+    const endIndex = 1 + (earlier ? 1 : 0) + list.length + (later ? 1 : 0);
     // A plain scroll area reaches only its own children, so the rows are its children; the last is a mark at the end, as
     // revealing a row taller than the view would show its top.
-    if (this.follow) {
-      this.scroll.scroll_to_item(list.length + 1);
+    if (this.toTop) {
+      this.scroll.scroll_to_item(0);
+      this.toTop = false;
+    } else if (this.follow) {
+      this.scroll.scroll_to_item(endIndex);
       this.scrolledUp = false;
     }
     this.follow = false;
@@ -588,7 +638,10 @@ export default class Chat extends View {
         .child(v_flex().id("t4-chat-items").flex_1().min_h(0).w_full().overflow_y_scroll().track_scroll(this.scroll)
           .on_scroll_wheel((_e, cx) => this.watchEnd(cx)).items_center().px(16)
           .child(div().id("t4-chat-top").h(16).flex_none())
-          .children(list.map((r) => r.w_full().max_w(COLUMN))).child(div().id("t4-chat-end").h(0)))
+          .when(earlier, (el) => el.child(this.pageButton(t, "t4-chat-earlier", "Show earlier", (cx) => this.pageEarlier(cx))))
+          .children(list.map((r) => r.w_full().max_w(COLUMN)))
+          .when(later, (el) => el.child(this.pageButton(t, "t4-chat-later", "Show later", (cx) => this.pageLater(cx))))
+          .child(div().id("t4-chat-end").h(0)))
         .when(this.scrolledUp, (el) => el.child(this.endPill(t))))
       .child(composer(this, t, this.chat));
     for (const key of MENU_KEYS) root = root.on_action(`t4chat_menu_${key}`, (_e, cx) => inlineMenuKey(this, { key }, cx));

@@ -279,6 +279,8 @@ function pane(entry = null, terms = []) {
     ["Tool", "Bash", "Edit a.rs", "Read"]);
   assert.deepEqual(plain(["Bash", { name: "Write", edits: true }, { name: "Grep" }, null].map(toolIcon)), ["terminal", "file-pen", "eye", "wrench"]);
   assert.equal(thoughtLabel("\n**Planning** the fix\nthen"), "Planning the fix");
+  assert.equal(thoughtLabel("*  *\n\n> next"), "next");
+  assert.equal(thoughtLabel("**only marks**"), "only marks");
   assert.deepEqual(plain([{ context_tokens: 4200, context_window: 200000 }, { context_tokens: 84000, context_window: 200000 }, {}].map(contextUsed)), ["2.1%", "42%", null]);
   // The commands for a `/` being typed: names that start with it, then names that have it; none once the name is followed.
   const cmds = [{ name: "skill:review" }, { name: "Review" }, { name: "compact" }, { name: "plan" }];
@@ -310,7 +312,7 @@ function pane(entry = null, terms = []) {
   const tree = () => v_root(rows(p, t, p.chat), composer(p, t, p.chat));
   const v_root = (...kids) => { const r = element(); kids.flat().forEach((k) => r.child(k)); return r; };
   let drawn = tree();
-  for (const id of ["item-1", "item-2", "item-3", "item-4", "item-5", "item-6", "item-7", "working", "queued-8", "t4-chat-stop"]) assert.ok(kit.find(drawn, id), id);
+  for (const id of ["item-1", "item-2-row", "item-3", "item-4-row", "item-5", "item-6", "item-7", "working", "queued-8", "t4-chat-stop"]) assert.ok(kit.find(drawn, id), id);
   assert.ok(kit.strings(drawn).includes("From lead") && kit.strings(drawn).includes("Plan it"));
   assert.equal(kit.find(drawn, "item-4-output"), null, "shut");
   kit.fire(kit.find(drawn, "item-4-row"), "on_click", {}, cx);
@@ -507,6 +509,24 @@ function pane(entry = null, terms = []) {
   const rowsNow = rows(p, { foreground: "#fff", dim: "#888", muted: "#aaa", border: "#333", input: "#444" }, p.chat).length;
   p.render(cx);
   assert.equal(scrolled.at(-1), rowsNow + 1, "at its end again: new records follow to the new end mark");
+  p.close();
+
+  // Long histories show one page of items at a time, at most 150, with Show earlier and Show later at the ends.
+  p = pane({ port: 5, token: "tk", terminal: "t1" }, [hostTerm]);
+  await tick(2);
+  p.chat.items = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, kind: "text", parent: null, thinking: false, text: `m${i + 1}` }));
+  let pageTree = p.render(cx);
+  assert.ok(kit.find(pageTree, "t4-chat-earlier") && !kit.find(pageTree, "t4-chat-later"));
+  assert.ok(!kit.find(pageTree, "item-1") && kit.find(pageTree, "item-200"), "the newest page");
+  const beforePage = scrolled.length;
+  kit.fire(kit.find(pageTree, "t4-chat-earlier"), "on_click", {}, cx);
+  pageTree = p.render(cx);
+  assert.deepEqual(plain([scrolled.length, scrolled.at(-1), Boolean(kit.find(pageTree, "t4-chat-earlier")), Boolean(kit.find(pageTree, "t4-chat-later"))]),
+    [beforePage + 1, 0, false, true], "to the top of the earlier page");
+  assert.ok(kit.find(pageTree, "item-1") && !kit.find(pageTree, "item-200"));
+  kit.fire(kit.find(pageTree, "t4-chat-later"), "on_click", {}, cx);
+  pageTree = p.render(cx);
+  assert.ok(!kit.find(pageTree, "item-1") && kit.find(pageTree, "item-200") && !kit.find(pageTree, "t4-chat-later"));
   p.close();
 
   // Where chats are: a chat pane is the "t4-chat" mod pane whose props name it, at any depth of its tab.

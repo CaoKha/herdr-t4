@@ -18,6 +18,7 @@ The new chat's pane (`mods/t4-chat`): its rows and its composer, after T3 Code's
 - `Working…` (`muted`, 24 high) is the last row while the agent works.
 - Following: new records scroll to the end only when the view was at its end or the person just sent. It scrolls to a 0-high mark after the last row, as a plain scroll area reveals a row taller than the view by its top. A new host (a new token) numbers its items from 1 again, so what was opened or picked under the old one is dropped; a reconnect to the same host keeps it.
 - Scrolled up: a `Scroll to end` pill floats centered 10 above the timeline's bottom, clear of the composer, as T3's `ScrollToEndButton` (xs, `rounded-full`, `shadow-sm`): an outline button in place of T3's glass, with `chevron-down` 14 and the text `Scroll to end`. It shows only while the view is away from its end and its content is taller than the viewport, never when the rows fit, and is checked after layout on a wheel, a size change or a new draw. A click scrolls to the same end mark and follows new records again.
+- Long histories: at most 150 items are drawn at once, the newest page by default; `Show earlier` and `Show later` outline xs buttons centered above and below the page move by 150 items from its top (QuickJS interrupts a draw that builds too many rows). A page ending on an item stays there as new records arrive; a send returns to the newest page. `Scroll to end` also returns to the newest page and its end mark.
 
 ## In the layout
 

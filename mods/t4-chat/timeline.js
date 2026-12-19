@@ -29,8 +29,23 @@ export function toolIcon(call) {
 }
 
 export function thoughtLabel(text) {
-  const line = text.split("\n").map((l) => l.replace(/[*_#`>]/g, "").trim()).find(Boolean);
-  return line ?? "Thinking";
+  for (let at = 0; at < text.length; ) {
+    const end = text.indexOf("\n", at), stop = end < 0 ? text.length : end;
+    const line = text.slice(at, stop).replace(/[*_#`>]/g, "").trim();
+    if (line) return line;
+    if (end < 0) break;
+    at = end + 1;
+  }
+  return "Thinking";
+}
+
+const thoughtLabels = new WeakMap();
+function cachedThoughtLabel(item) {
+  const cached = thoughtLabels.get(item);
+  if (cached?.text === item.text) return cached.label;
+  const label = thoughtLabel(item.text);
+  thoughtLabels.set(item, { text: item.text, label });
+  return label;
 }
 
 const mono = () => String(settings()?.font_family ?? "") || "Menlo";
@@ -46,7 +61,7 @@ const mark = (t, name, color = t.muted, size = 16) => svg(icon(name)).size(size)
 function foldRow(view, t, id, { name, color = t.muted, label, open, more, trail = null }) {
   return h_flex().id(`${id}-row`).min_h(ui(24)).px(2).gap(6).items_center().rounded(6).text_color(t.dim)
     .when(more, (r) => r.cursor_pointer().hover((s) => s.bg(alpha(t.foreground, "0a"))).on_click((_e, cx) => view.toggle(id, cx)))
-    .child(div().w(24).h(24).flex_none().flex().items_center().justify_center().child(mark(t, name, color)))
+    .child(mark(t, name, color).ml(4).mr(4))
     .child(div().flex_1().min_w(0).truncate().child(label))
     .when(Boolean(trail), (r) => r.child(trail))
     .when(more, (r) => r.child(mark(t, open ? "chevron-down" : "chevron-right", t.muted, 12).opacity(0.7)));
@@ -60,9 +75,10 @@ function user(view, t, id, it) {
 
 function thought(view, t, id, it, live) {
   const open = view.open.has(id);
-  return v_flex().id(id).pb(8)
-    .child(foldRow(view, t, id, { name: "lightbulb", label: live ? "Thinking" : thoughtLabel(it.text), open, more: Boolean(it.text) }))
-    .when(open, (v) => v.child(div().id(`${id}-body`).ml(28).py(4).max_h(384).overflow_y_scroll().text_color(t.dim).child(markdown(view, `${id}-text`, it.text))));
+  const row = foldRow(view, t, id, { name: "lightbulb", label: live ? "Thinking" : cachedThoughtLabel(it), open, more: Boolean(it.text) });
+  if (!open) return row.mb(8);
+  return v_flex().id(id).pb(8).child(row)
+    .child(div().id(`${id}-body`).ml(28).py(4).max_h(384).overflow_y_scroll().text_color(t.dim).child(markdown(view, `${id}-text`, it.text)));
 }
 
 /** A path as the chat's folder names it. */
@@ -76,19 +92,23 @@ function fileLink(view, t, id, path) {
 function tool(view, t, id, it) {
   const open = view.open.has(id), failed = it.status === "failed", paths = it.call?.paths ?? [];
   const trail = failed ? mark(t, "x", t.ansi1, 12) : it.status === "stopped" ? div().text_size(ui(12)).text_color(t.muted).child("Stopped") : null;
-  const shown = it.output ? it.output.split("\n").length : 0;
-  // The whole output is the host's file, there while the host that wrote it runs.
-  const earlier = `… ${it.lines - shown} earlier lines`, whole = view.stand.phase === "linked";
+  const row = foldRow(view, t, id, { name: toolIcon(it.call), color: failed ? t.ansi1 : t.muted, label: toolLabel(it.call), open, more: Boolean(it.output || paths.length), trail });
+  if (!open && it.parent == null) return row.mb(2);
   return v_flex().id(id).pb(2).when(it.parent != null, (v) => v.pl(28))
-    .child(foldRow(view, t, id, { name: toolIcon(it.call), color: failed ? t.ansi1 : t.muted, label: toolLabel(it.call), open, more: Boolean(it.output || paths.length), trail }))
+    .child(row)
     .when(open && paths.length > 0, (v) => v.child(v_flex().ml(28).mt(2).mb(4).font_family(mono()).text_size(ui(12))
       .children(paths.map((p, i) => fileLink(view, t, `${id}-path-${i}`, p)))))
-    .when(open && Boolean(it.output), (v) => v.child(v_flex().id(`${id}-output`).ml(28).mt(2).mb(6).pb(8).max_h(256).overflow_y_scroll()
-      .font_family(mono()).text_size(ui(13)).text_color(t.dim)
-      .when(it.lines > shown, (o) => o.child(!whole ? div().text_color(t.muted).child(earlier)
-        : div().id(`${id}-whole`).cursor_pointer().text_color(t.muted).hover((s) => s.underline().text_color(t.foreground))
-          .on_click((_e, cx) => view.showOutput(it.id, cx)).child(`${earlier} · Show all in a terminal`)))
-      .child(div().child(it.output))));
+    .when(open && Boolean(it.output), (v) => {
+      const shown = it.output.split("\n").length;
+      // The whole output is the host's file, there while the host that wrote it runs.
+      const earlier = `… ${it.lines - shown} earlier lines`, whole = view.stand.phase === "linked";
+      return v.child(v_flex().id(`${id}-output`).ml(28).mt(2).mb(6).pb(8).max_h(256).overflow_y_scroll()
+        .font_family(mono()).text_size(ui(13)).text_color(t.dim)
+        .when(it.lines > shown, (o) => o.child(!whole ? div().text_color(t.muted).child(earlier)
+          : div().id(`${id}-whole`).cursor_pointer().text_color(t.muted).hover((s) => s.underline().text_color(t.foreground))
+            .on_click((_e, cx) => view.showOutput(it.id, cx)).child(`${earlier} · Show all in a terminal`)))
+        .child(div().child(it.output)));
+    });
 }
 
 /** The files a turn changed, each opening in Files, and its changes in Review. */
@@ -134,11 +154,11 @@ function notice(t, id, it) {
  * `cwd`, `stand` and the hand-offs (`openLink`, `openFile`, `review`, `showOutput`). A question or a choice is answered
  * in the composer's panel, an input in the composer, so neither has a row.
  */
-export function rows(view, t, chat) {
+export function rows(view, t, chat, from = 0, to = chat.items.length) {
   const busy = chat.status.phase === "busy", last = chat.items.at(-1);
   const out = [], edits = turnEdits(chat.items, busy);
-  chat.items.forEach((it, i) => {
-    const id = `item-${it.id}`;
+  for (let i = Math.max(0, from); i < Math.min(to, chat.items.length); i++) {
+    const it = chat.items[i], id = `item-${it.id}`;
     if (it.kind === "user") out.push(user(view, t, id, it));
     else if (it.kind === "text" && it.thinking) out.push(thought(view, t, id, it, busy && it === last));
     else if (it.kind === "text") out.push(div().id(id).px(4).pt(2).pb(8).when(it.parent != null, (d) => d.pl(32)).child(markdown(view, `${id}-text`, it.text)));
@@ -146,7 +166,7 @@ export function rows(view, t, chat) {
     else if (it.kind === "ask" && it.ask === "permission") out.push(permission(view, t, id, it));
     else if (it.kind === "notice") out.push(notice(t, id, it));
     if (edits.has(i)) out.push(changes(view, t, `${id}-changes`, edits.get(i)));
-  });
-  if (busy) out.push(div().id("working").h(ui(24)).px(4).flex().items_center().text_color(t.muted).child("Working…"));
+  }
+  if (busy && to >= chat.items.length) out.push(div().id("working").h(ui(24)).px(4).flex().items_center().text_color(t.muted).child("Working…"));
   return out;
 }

@@ -2,6 +2,7 @@
 
 ## 2026-12-19
 
+- A chat with a long history no longer fails to redraw with `This view could not be re-rendered`: it shows at most 150 items at once with **Show earlier** / **Show later** buttons, and thought labels and collapsed tool rows no longer rescan their text on every draw.
 - In a chat, a **Scroll to end** button floats over the bottom of the timeline while you are scrolled up from the end of a long chat; clicking it jumps back to the latest message and follows new records again. It stays hidden when the whole chat fits.
 - In Pull requests, an open pull request whose verdict says Ready to merge can be merged from its detail with GitHub's control: a button naming the method (**Merge pull request**, **Squash and merge** or **Rebase and merge**) and a chevron listing the methods the repository allows (**Create a merge commit**, **Squash and merge**, **Rebase and merge**), a check on the one chosen (your GitHub default picks the first). It asks first in a dialog naming the pull request and its base, sends the merge with the head sha the page read, shows the pull request Merged at once and reads the lists again. The control stays greyed with the verdict as the reason until it can merge and while another change is being sent.
 - **Continue as chat** on a Pi or omp agent resumed on an earlier conversation finds that conversation from the terminal's resume command, so a Pi whose process title hides its flags continues its history instead of opening an empty chat.
