@@ -60,3 +60,9 @@ assert.deepEqual(JSON.parse(JSON.stringify(seen.map((p) => [p.pane, p.terminal, 
 // Two chats in a tab: the hosts still go, and each chat stays a mod pane.
 const two = shownPanes([...tab(), { pane: "p4", terminal: null, mod: "chat", tab: "b" }], termList);
 assert.deepEqual(two.map((p) => [p.pane, p.mod ?? null]), [["p1", null], ["p3", "chat"], ["p4", "chat"]]);
+
+// This layout's own chat: its host's label and its "t4-chat" pane, the same way.
+const t4Host = { address: "t5", labels: { "t4-chat.chat": "c-9" } };
+const t4Tab = [{ pane: "p5", terminal: "t5", tab: "c", focused: false, status: "working" }, { pane: "p6", terminal: null, mod: "t4-chat", tab: "c", focused: true }];
+assert.equal(chatPaneOf("t5", t4Tab, [t4Host])?.pane, "p6");
+assert.deepEqual(shownPanes(t4Tab, [t4Host]).map((p) => [p.pane, p.terminal, p.status ?? null, p.chat ?? false]), [["p6", "t5", "working", true]]);

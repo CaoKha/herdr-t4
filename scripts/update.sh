@@ -93,8 +93,22 @@ theirs=false
 if [ -f "$app/mods/chat/.herdr-chat" ] || [ -f "$app/mods/new-chat/.herdr-chat" ]; then theirs=true; fi
 remove_chat=false
 if [ "$theirs" = false ] && { [ "$want_chat" = false ] || { [ -z "$want_chat" ] && [ -f "$chat_off" ]; }; }; then remove_chat=true; fi
+# The new chat's host (chat-host/, Rust), built per source under data/herdr-t4/chat-host/<sum>: a running chat keeps the
+# binary it started with. Its chats' registry is data/herdr-t4/chats.
+host_home="$app/data/herdr-t4/chat-host"
+t4_chats="$app/data/herdr-t4/chats"
+# The binaries the new chat's running hosts run, one per line: a registry's pid running `t4-chat-host serve`.
+t4_hosts_running() {
+  for f in "$t4_chats"/*.json; do
+    [ -f "$f" ] || continue
+    jq -r 'select(.pid and .exe) | "\(.pid) \(.exe)"' "$f" 2>/dev/null || :
+  done | while read -r pid exe; do
+    ! ps -o args= -p "$pid" 2>/dev/null | grep -q 't4-chat-host serve' || printf '%s\n' "$exe"
+  done
+}
 # A chat's host still running: its registry's pid runs the host (a crash leaves the pid, which another program may get).
 chat_running() {
+  [ -z "$(t4_hosts_running)" ] || return 0
   for f in "$app"/data/herdr-chat/chats/*.json; do
     [ -f "$f" ] || continue
     pid=$(jq -r '.pid // empty' "$f" 2>/dev/null) || continue
@@ -109,7 +123,7 @@ live_builds() {
   done | while read -r b pid; do ! kill -0 "$pid" 2>/dev/null || printf '%s\n' "$b"; done
 }
 # A running chat's pane would lose its mod.
-if [ "$remove_chat" = true ] && { [ -e "$app/mods/chat" ] || [ -e "$app/mods/new-chat" ]; } && chat_running; then
+if [ "$remove_chat" = true ] && { [ -e "$app/mods/chat" ] || [ -e "$app/mods/new-chat" ] || [ -e "$host_home" ]; } && chat_running; then
   echo "chat: a chat is still running, nothing changed: close your chats, then run update.sh --without-chat again" >&2
   exit 1
 fi
@@ -228,6 +242,25 @@ else
   fi
 fi
 
+# The new chat's host: the build for this source, else cargo builds it, in a cache the next build reuses (outside the
+# app, which a refused update leaves as it was).
+host=false
+host_target="${XDG_CACHE_HOME:-$HOME/.cache}/herdr-t4/chat-host-target"
+host_note=
+if [ "$remove_chat" = false ]; then
+  host_sum=$(cd "$src/chat-host" && find Cargo.toml Cargo.lock src -type f | LC_ALL=C sort | xargs cat | cksum | cut -d' ' -f1)
+  if [ -x "$host_home/$host_sum/t4-chat-host" ]; then
+    host=true
+  elif ! cargo=$(command -v cargo || command -v "$HOME/.cargo/bin/cargo"); then
+    # Nothing uses it yet: a home without Rust goes without, unsaid.
+    :
+  elif echo "chat host: building it with cargo" >&2 && "$cargo" build --release --locked --quiet --manifest-path "$src/chat-host/Cargo.toml" --target-dir "$host_target" >&2; then
+    host=true
+  else
+    host_note="chat host: cargo build failed (above), the one installed before stays"
+  fi
+fi
+
 # Keep the theme, valid stack selections, focus ring color and blocks for installed extras.
 # The Review bar keeps its props and goes right before tabs-end. Its companion page goes in panel-body.
 # The new-chat block takes the chat's commands (Continue as chat, its launcher key): it stays while a new-chat is installed.
@@ -334,6 +367,23 @@ if [ "$chat" = true ]; then
   # current: the build a new sub-agent starts on, named by the hc templates.
   ln -sfn "$chat_dir" "$chat_home/current"
 fi
+if [ "$host" = true ]; then
+  mkdir -p "$host_home"
+  rm -rf "$host_home"/.build.* "$host_home"/.gone.*
+  if [ ! -d "$host_home/$host_sum" ]; then
+    host_tmp=$(mktemp -d "$host_home/.build.XXXXXX")
+    cp "$host_target/release/t4-chat-host" "$host_tmp/"
+    mv "$host_tmp" "$host_home/$host_sum"
+  fi
+  # An older build goes once no chat's host runs it.
+  live=$(t4_hosts_running)
+  for d in "$host_home"/*/; do
+    n=$(basename "$d")
+    [ "$n" != "$host_sum" ] || continue
+    ! printf '%s\n' "$live" | grep -qxF "$host_home/$n/t4-chat-host" || continue
+    mv "$d" "$host_home/.gone.$n" && rm -rf "$host_home/.gone.$n"
+  done
+fi
 for t in "$src"/extras/themes/*.json; do [ ! -f "$app/themes/$(basename "$t")" ] || cp "$t" "$app/themes/"; done
 
 config_pending='Layout and keys were not replaced.'
@@ -390,7 +440,7 @@ fi
 if [ "$remove_chat" = true ]; then
   # What an install put in: its mods and builds, the templates it marked, its notes (by their record) and Pi's extension
   # while it's ours unchanged. The person's chat settings and chats' records in data/herdr-chat stay.
-  for d in "$app/mods/chat" "$app/mods/new-chat" "$chat_home"; do
+  for d in "$app/mods/chat" "$app/mods/new-chat" "$chat_home" "$host_home"; do
     [ ! -e "$d" ] || { rm -rf "$d" && chat_say "removed $d"; }
   done
   for f in "$tpl_dir"/*-chat.md; do
@@ -421,4 +471,5 @@ fi
 if [ -n "$key_changes" ]; then printf '%s\n' "$key_changes"; fi
 if [ -n "$removed_keys" ]; then printf '%s\n' "$removed_keys"; fi
 if [ -n "$chat_note" ]; then printf '%s\n' "$chat_note"; fi
+if [ -n "$host_note" ]; then printf '%s\n' "$host_note"; fi
 printf '%s' "$chat_lines" | grep . || :

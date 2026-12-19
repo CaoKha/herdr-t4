@@ -7,6 +7,7 @@
 - The chat comes with the layout: update installs it when Node 24.2 or newer, `npm` and herdr-core's `hc` are on PATH, and says why when it can't. If herdr-chat's own install is there, update leaves it alone: run its `install.sh --uninstall`, then update again. `cmd-i` (`ctrl-alt-i` on Linux) opens New chat.
 - **Continue as chat** on an agent you haven't sent a message yet starts a fresh chat in its place. A pinned agent stays pinned when it goes to a chat and back.
 - **Continue as terminal**, in a chat's menu and its pane's: the agent's terminal UI takes the chat's place for good, on the same conversation. `/tui` in the chat still opens the terminal UI in a window and comes back to the chat.
+- With Rust's `cargo` installed, update also builds the host of the new chat being written beside this one; nothing uses it yet. The first build takes a minute or two.
 - Update also sets up chat sub-agents: `pi-chat`, `claude-chat` and the rest for `hc run`, a note in each agent's instructions saying how to start them, and Pi's lock extension. `update.sh --without-chat` takes the chat out with its keys (each one said), its templates and notes (the notes need Node 24.2 or newer), and Pi's extension unless it was changed; later updates keep it out until `update.sh --with-chat`.
 
 ## 2026-12-18
