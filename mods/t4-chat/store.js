@@ -9,6 +9,8 @@ export const KEY = {
   home: "t4-tabs.home", compact: "t4-tabs.compact", recent: "t4-tabs.recent",
   agentsRows: "t4-agents.rows", actions: "t4-actions.actions", openTarget: "t4.openTarget",
   markdown: "t4-files.markdown",
+  // chats: each chat pane's agent, by pane (mods/t4-chat/place.js), for the layout's lists and tabs.
+  chats: "t4-chat.chats",
 };
 
 // How long the Undo notice can undo (notice.js); the bars that draw it read it too.

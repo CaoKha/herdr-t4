@@ -15,7 +15,7 @@ import { keyLabel } from "./tip.js";
 import { ui } from "./layout-settings.js";
 import { git } from "./git.js";
 import { placeOf } from "./project.js";
-import { CHAT_AGENT, chatInstalled, chatPaneOf, isChatHost, shownPanes } from "./chat.js";
+import { CHAT_AGENT, chatInstalled, chatPaneOf, isChatHost, shownPanes, withChats } from "./chat.js";
 
 // A space's checkout: "main" (a repo's own), "linked" (a worktree), or null.
 async function checkout(folder, on) {
@@ -72,7 +72,7 @@ function continueItems(address) {
 
 // An agent's menu, wherever it's right-clicked (an Agents row, a pane's sub-agent list): what it can do now, as T3's thread actions.
 function agentItems(address) {
-  const all = terminals(), every = agents();
+  const all = terminals(), every = withChats(agents(), panes(), spaces(), null);
   const byAddress = new Map(all.map((k) => [k.address, k])), byAgent = new Map(every.map((a) => [a.address, a]));
   const k = byAddress.get(address), a = byAgent.get(address), above = paneAncestors(byAddress, byAgent);
   if (!k) return [];
@@ -85,7 +85,8 @@ function agentItems(address) {
   const pinned = pinList().includes(address);
   return grouped(
     continueItems(address),
-    a && !head ?[[pinned ? "Unpin" : "Pin", `t4-tabs.${pinned ? "unpin" : "pin"}:${address}`, {}]] : [],
+    // Pinning a t4-chat comes later.
+    a && !head && !a.chat ? [[pinned ? "Unpin" : "Pin", `t4-tabs.${pinned ? "unpin" : "pin"}:${address}`, {}]] : [],
     [
       ...(rename ? [[tabLeads >= 2 ? "Rename tab" : "Rename", "tab.rename", { id: a.tab }]] : []),
       ["Copy address", "copy", { text: address }],

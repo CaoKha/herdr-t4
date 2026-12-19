@@ -7,7 +7,7 @@ const kit = require("./check-kit.js");
 const element = kit.elements();
 
 // A host the checks play: its registry entry, its terminals, hc's answer, and the sockets the pane opens.
-const host = { entry: null, terms: [], hc: { code: 0, stdout: '{"address":"t1"}', stderr: "" }, runs: [], sockets: [] };
+const host = { entry: null, terms: [], hc: { code: 0, stdout: '{"address":"t1"}', stderr: "" }, runs: [], sockets: [], doc: null, panes: [], focused: null, active: true };
 function socket() {
   const s = { written: [], queue: [], waiting: null, closed: false };
   s.push = (m) => { if (s.waiting) { s.waiting.ok(m); s.waiting = null; } else s.queue.push(m); };
@@ -29,14 +29,18 @@ const context = vm.createContext({
   TextView: { markdown: (id, text) => element("markdown", text).id(id) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
   ScrollHandle: { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 0 }), content_size: () => ({ height: 0 }), scroll_to_item: (i) => scrolled.push(i) }) },
   TextareaState: { new: () => ({ text: "", set_auto_grow() {}, on() {}, value() { return this.text; }, set_value(v) { this.text = v; }, focus() {} }) },
-  nextCommand: () => new Promise(() => {}), props: () => props, focused: () => null, spaces: () => [], run() {}, notify() {}, randomUUID: () => "0",
-  theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [], window: () => ({}), closeOverlay() {},
+  nextCommand: () => new Promise(() => {}), props: () => props, focused: () => host.focused, spaces: () => [], run() {}, notify() {}, randomUUID: () => "0",
+  theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [], window: () => ({ active: host.active }), closeOverlay() {},
+  // What `hc connect` answers doc.get with; the watch and the sweep run only when a check starts them.
+  exec: async () => ({ code: 0, stdout: `{"jsonrpc":"2.0","id":1,"result":{}}\n${JSON.stringify({ jsonrpc: "2.0", id: 2, result: { value: host.doc, version: 1 } })}\n`, stderr: "" }),
+  checking: () => true, panes: () => host.panes, localStorage: {},
+  knownAgents: async () => [{ key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: false, tile: null, color: null, run: ["claude"], installed: true }],
   Date, Math, Object, Array, String, Number, Boolean, JSON, Map, Set, Symbol, Promise, Error,
 });
 const scrolled = [];
 const read = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
-vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer };", context);
-const { apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer } = context.mod;
+vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
+const { apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
@@ -265,6 +269,82 @@ function pane(entry = null, terms = []) {
   p.render();
   assert.equal(scrolled.length, before);
   p.close();
+
+  // Where chats are: a chat pane is the "t4-chat" mod pane whose props name it, at any depth of its tab.
+  const node = (id, content, children) => ({ id, content, children });
+  host.doc = { spaces: [{ id: "s1", tabs: [{ id: "a", root: node("r", null, [node("p1", { terminal: "t1" }), node("r2", null, [node("p2", { mod: "t4-chat", props: { chat: "c-1" } })])]) },
+    { id: "b", root: node("p3", { mod: "t4-chat", props: { chat: "c-2" } }) }, { id: "c", root: node("p4", { mod: "t4-files", props: {} }) }] }] };
+  assert.deepEqual(plain(chatPanes(await readDoc())), [{ chat: "c-1", pane: "p2", tab: "a" }, { chat: "c-2", pane: "p3", tab: "b" }]);
+
+  // A host whose chat has no pane is ended once it has been so for ORPHAN_AFTER; one whose pane comes back, a document that
+  // can't be read, another machine's host (its chat is in its own document), one that ended or another terminal ends nothing.
+  const hostOf = (address, chat, state = "live") => ({ address, state, labels: { "t4-chat.chat": chat } });
+  const missing = new Map(), hosts = [hostOf("t5", "c-1"), hostOf("t6", "c-9"), hostOf("t7", "c-8"), hostOf("box/t5", "c-7"), hostOf("t4", "c-6", "exited"), { address: "t9", state: "live", labels: {} }];
+  assert.deepEqual(plain(orphans(host.doc, hosts, missing, 0)), []);
+  assert.deepEqual(plain(orphans(null, hosts, missing, ORPHAN_AFTER)), [], "no document");
+  const back = { spaces: [...host.doc.spaces, { id: "s2", tabs: [{ id: "d", root: node("p8", { mod: "t4-chat", props: { chat: "c-8" } }) }] }] };
+  assert.deepEqual(plain(orphans(back, hosts, missing, ORPHAN_AFTER - 1)), [], "not yet");
+  assert.deepEqual(plain(orphans(host.doc, hosts, missing, ORPHAN_AFTER)), ["t6"], "c-8's pane came back: its time starts again");
+  assert.deepEqual(plain([...missing.keys()]), ["t6", "t7"]);
+  assert.deepEqual(plain(orphans(host.doc, hosts, missing, 2 * ORPHAN_AFTER)), ["t6", "t7"]);
+  orphans(host.doc, [hosts[0]], missing, ORPHAN_AFTER);
+  assert.equal(missing.size, 0, "ended hosts are forgotten");
+
+  // The agent's word: an ask or a bad exit needs the person, busy works; no host, no word.
+  const words = [[{ phase: "failed" }, {}], [{ phase: "starting" }, {}], [{ phase: "linked" }, { phase: "exited", code: 1 }], [{ phase: "linked" }, { phase: "exited", code: 0 }],
+    [{ phase: "linked" }, { phase: "busy" }, [{ kind: "ask" }]], [{ phase: "linked" }, { phase: "busy" }], [{ phase: "linked" }, { phase: "idle" }], [{ phase: "linked" }, { phase: "waiting" }]];
+  assert.deepEqual(plain(words.map(([stand, status, items = []]) => chatWord({ status, items }, stand))), [null, null, "blocked", null, "blocked", "working", "idle", null]);
+
+  // Each chat by its pane; a chat gone takes its record, and so does one whose pane is gone while its view didn't close.
+  for (const k of Object.keys(shared)) delete shared[k];
+  const live = [{ pane: "p2" }, { pane: "p3" }];
+  report("p2", { tab: "a", status: "blocked" }, live);
+  report("p9", { tab: "a", status: "working" }, [...live, { pane: "p9" }]);
+  report("p3", { tab: "b", status: null }, live);
+  assert.deepEqual(plain(shared["t4-chat.chats"]), { p2: { tab: "a", status: "blocked" }, p3: { tab: "b", status: null } });
+  report("p2", null, live);
+  assert.deepEqual(Object.keys(shared["t4-chat.chats"]), ["p3"]);
+  for (const k of Object.keys(shared)) delete shared[k];
+
+  // A chat pane finds itself in the document, then says what its agent does: a run that ends unseen is done until the
+  // person looks at its tab in the active window, a link dropped meanwhile included; its host and Claude's program go
+  // with it; closing takes it back.
+  props = { chat: "c-1", agent: "claude", cwd: "/w" };
+  p = new Chat();
+  p.init(props, cx);
+  host.panes = [{ pane: "p2", tab: "a", mod: "t4-chat" }];
+  const watching = p.watch(cx);
+  await settle();
+  assert.equal(p.pane, "p2");
+  p.stand = { phase: "linked" };
+  p.hostAddress = "t5";
+  p.chat.status = { phase: "busy" };
+  host.focused = { tab: "b" };
+  await tick();
+  assert.deepEqual(plain(shared["t4-chat.chats"].p2), { tab: "a", host: "t5", status: "working", since: shared["t4-chat.chats"].p2.since, title: "Claude Code", agent: "claude",
+    program: { key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: false, tile: null, color: null, shell: false, agent: true } });
+  p.stand = { phase: "dropped" };
+  p.chat.status = { phase: "idle" };
+  await tick();
+  assert.deepEqual(plain([shared["t4-chat.chats"].p2.status, shared["t4-chat.chats"].p2.host]), ["working", "t5"], "a dropped link keeps the agent");
+  p.stand = { phase: "linked" };
+  await tick();
+  assert.equal(shared["t4-chat.chats"].p2.status, "done", "ended while another tab showed");
+  host.active = false;
+  host.focused = { tab: "a" };
+  await tick();
+  assert.equal(shared["t4-chat.chats"].p2.status, "done", "its tab, but the window is in the back");
+  host.active = true;
+  await tick();
+  assert.equal(shared["t4-chat.chats"].p2.status, "idle", "looked at");
+  host.focused = { tab: "b" };
+  await tick();
+  assert.equal(shared["t4-chat.chats"].p2.status, "idle", "stays read");
+  p.close();
+  await tick();
+  await watching;
+  assert.deepEqual(plain(shared["t4-chat.chats"]), {});
+  host.panes = [];
 
   // The link says hello with the token, ACKs each message as it reads it, and splits a message into its records.
   host.sockets = [];

@@ -16,7 +16,7 @@ import { prunePins, setPinned, endedIn } from "./pins.js";
 import { ui, zoom } from "./layout-settings.js";
 import { FADE } from "./tip.js";
 import { detailsGone } from "./details.js";
-import { withChatFocus } from "./chat.js";
+import { withChatFocus, withChats } from "./chat.js";
 const SORTS = [
   { id: "priority", label: "Priority", icon: "clock" },
   { id: "grouped", label: "Grouped by space", icon: "layers" },
@@ -108,7 +108,7 @@ export default class Agents extends View {
     for (const a of list) {
       const s = a.status === "done" ? "idle" : a.status;
       if (this.changed[a.address]?.s === s) continue;
-      this.changed[a.address] = { s, at: changedAt.get(a.tab) ?? now };
+      this.changed[a.address] = { s, at: a.chat ? a.since : changedAt.get(a.tab) ?? now };
       dirty = true;
     }
     if (!dirty) return;
@@ -177,7 +177,8 @@ export default class Agents extends View {
 
   // What every look owes, drawn or not: each agent's history, the done being read, and ended agents' pins and folds dropped.
   observe() {
-    const all = terminals(), every = withChatFocus(agents(), panes(), all, focused()?.pane), sp = spaces(), now = Date.now();
+    const all = terminals(), ps = panes(), sp = spaces(), now = Date.now(), at = focused()?.pane;
+    const every = withChatFocus(withChats(agents(), ps, sp, at), ps, all, at);
     const pins = this.prune(all);
     this.track(every, sp, now);
     this.hold(every);
@@ -188,7 +189,8 @@ export default class Agents extends View {
     const sort = sortOf(), { every, all, sp, now, pins } = this.observe(), f = focused(), ps = panes(), pinSet = new Set(pins);
     const listed = new Map(every.map((a) => [a.address, a.status]));
     // A mod pane has no agent of its own, and Herdr's is then the chosen one, else the first of all: it counts only in that tab.
-    const shown = f?.pane && !f.terminal && !every.some((a) => a.tab === f.tab && a.address === f.agent) ? null : f?.agent ?? f?.terminal;
+    const shown = every.find((a) => a.chat && a.pane === f?.pane)?.address
+      ?? (f?.pane && !f.terminal && !every.some((a) => a.tab === f.tab && a.address === f.agent) ? null : f?.agent ?? f?.terminal);
     // A kept sub-agent (one with a pane) is in agents() too: under its parent it gets no row of its own, unless pinned, as Herdr's list (#539).
     const nested = new Set(every.flatMap((a) => descendants(all, a.address).map((k) => k.address)));
     const list = every.filter((a) => pinSet.has(a.address) || !nested.has(a.address));

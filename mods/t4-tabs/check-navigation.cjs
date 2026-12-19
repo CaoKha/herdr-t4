@@ -846,6 +846,30 @@ async function check() {
     assert.ok(f.overlays.pop(), "the space's last pane asks too");
   }
 
+  {
+    // A t4-chat has no host pane: its pane, once its chat said, is its host's agent. Closing it asks, and the confirmed
+    // close ends the host at once.
+    const f = fixture();
+    f.spaces().splice(0, Infinity, { id: "s", active: true, tabs: [{ id: "o", name: "Other", active: true }, { id: "a", name: "Chat" }] });
+    f.terminals().splice(0, Infinity, { address: "t9", state: "live", labels: { "t4-chat.chat": "c-1" } });
+    f.panes().splice(0, Infinity, { pane: "po", tab: "o", terminal: null, mod: "t4-files" }, { pane: "pc", tab: "a", mod: "t4-chat", focused: true });
+    f.state["t4-chat.chats"] = { pc: { tab: "a", host: "t9", status: "working", since: 1, title: "Fix it", agent: "claude", program: null } };
+    Object.assign(f.shown, { tab: "o", pane: "po" });
+    const view = f.navigation();
+    view.advance();
+    f.answerHc(() => ({ code: 0, stdout: JSON.stringify({ pid: 1, foreground: { pid: 1, name: "t4-chat-host" } }) }));
+    await view.handle("close-pane:pc", f.cx);
+    assert.deepEqual(plain(f.overlays.pop().props.command), { name: "t4-tabs.close-pane-now:pc" }, "a running chat asks");
+    f.labelled.length = 0;
+    await view.handle("close-pane-now:pc", f.cx);
+    assert.deepEqual([f.calls.at(-1), f.labelled.at(-1)], [["pane.close", { pane: "pc" }], ["kill", "t9"]]);
+    await view.handle("close-tab:a", f.cx);
+    const asked = f.overlays.pop().props.command.name;
+    f.labelled.length = 0;
+    await view.handle(asked.slice("t4-tabs.".length), f.cx);
+    assert.deepEqual([f.calls.at(-1), f.labelled.at(-1)], [["tab.close", { id: "a", confirmed: true }], ["kill", "t9"]], "and so does its tab's");
+  }
+
   // Another window on the core finds Home by its own name, and nothing that only looks like it.
   {
     const f = fixture(), list = f.spaces(), tabs = f.navigation();

@@ -18,6 +18,16 @@ The new chat's pane (`mods/t4-chat`): its rows and its composer, after T3 Code's
 - `Working…` (`muted`, 24 high) is the last row while the agent works.
 - Following: new records scroll to the end only when the view was at its end or the person just sent. It scrolls to a 0-high mark after the last row, as a plain scroll area reveals a row taller than the view by its top. A new host (a new token) numbers its items from 1 again, so what was opened or picked under the old one is dropped; a reconnect to the same host keeps it.
 
+## In the layout
+
+The host has no pane ([ADR 0024](../../adr/0024-a-chat-host-has-no-pane.md)); the chat pane speaks for its agent (`place.js`), and `shared/chat.js` shows the pane as that agent wherever the layout shows panes and agents.
+
+- The pane looks for itself in the layout document every 500 ms for 10 tries, then every 5 s, until the document has it, and again if its pane leaves `panes()`; while it has it, it publishes every 500 ms. Its tab opens unnamed, so the chat's title names it.
+- Its word: `blocked` while an ask is open or after its agent exited non-zero (a failed turn needs the person, as `tree.js` `ownStatus` reads `error`); `working` while busy; `idle`; none while starting, waiting for a terminal UI, ended, failed or exited cleanly. A run that ends (from working or blocked) while its tab isn't the focused one in the active window is `done` until the person looks; a dropped link keeps the last word, so a run that ends while it reconnects counts. `since` changes with the word, not with a look.
+- Its title is the agent's session title, else the agent's name; its icon is its agent's.
+- The Agents list, tab bar, picker and pane header take a chat whose host runs and has a word as an agent of the host's address on its chat pane. Clicking its row or the keys that walk agents focus the chat pane; closing its pane or tab asks first, as for any running program, and the confirmed close kills its host at once; its row has no Pin yet, in its menu or on hover. A space it is in counts as at work for Clean up, and a terminal its agent starts is its sub-agent.
+- The commands block looks every 5 s, as a backstop for closes the layout didn't make (Herdr's own space close, a tab's menu): a live host on this computer whose chat has had no pane in the document for 10 s is killed. An unreadable document ends nothing; an app that quits leaves its panes in the document, so its hosts live on; another machine's hosts are its own commands block's.
+
 ## Composer
 
 - What's queued sits over the composer, 12 apart, each a dashed bubble (radius 16, 8 × 12, `muted` text and a 40% `muted` border) at the column's end with an `xs` ghost `x`, Remove from the queue.

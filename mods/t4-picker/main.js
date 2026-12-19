@@ -5,7 +5,7 @@ import { h_flex, v_flex, InputState } from "gpui-base";
 import { theme, spaces, panes, agents, terminals, focused, run, closeOverlay, props, shared, setShared } from "herdr";
 import { modStatus, namer, programOf } from "./name.js";
 import { focusPane } from "./zoom.js";
-import { shownPanes } from "./chat.js";
+import { shownPanes, withChats } from "./chat.js";
 import { ownStatus, subAgents, treeStatus } from "./tree.js";
 import { statusMark } from "./status-mark.js";
 import { projectMark } from "./project.js";
@@ -39,7 +39,7 @@ export default class Picker extends View {
   // space's, then its machine's, as New orders spaces, each space's in tab order; the pane you're in last. Typing, a name that
   // matches goes before a folder or space that does. `all`, `ps`: terminals() and the panes shown, read once a draw (each read copies them).
   items(all = terminals(), ps = shownPanes(panes(), all)) {
-    const q = this.filter.toLowerCase(), every = spaces(), runs = agents(), name = namer({ terminals: all, spaces: every, agents: runs }), kids = subAgents(runs, all), home = shared(KEY.home);
+    const q = this.filter.toLowerCase(), every = spaces(), runs = withChats(agents(), ps, every, null), name = namer({ terminals: all, spaces: every, agents: runs }), kids = subAgents(runs, all), home = shared(KEY.home);
     const mine = every.find((s) => s.active)?.machine ?? null;
     const rank = (s) => (s.active ? 0 : (s.machine ?? null) === mine ? 1 : 2);
     // Home has its own key and nothing to find.

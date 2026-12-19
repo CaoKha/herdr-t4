@@ -1,12 +1,13 @@
 // t4-chat: a chat with an agent, drawn from what its host (chat-host/) sends, and the person's messages and answers sent
 // back. The host owns the chat; this pane draws its copy (records.js) and starts the host when none runs.
 //
-// As a pane (props {chat, agent, cwd}): the chat. As the layout's empty floating block (props {role: "commands"}), the
-// commands another mod or a key runs while no chat is open: `t4-chat.dev-new:<agent>` (claude or pi) opens a chat in a
-// new tab, for the focused terminal's folder, else the space's. Nothing points the person here yet.
+// As a pane (props {chat, agent, cwd}): the chat, which also tells the layout what its agent does (place.js). As the
+// layout's empty floating block (props {role: "commands"}), the commands another mod or a key runs while no chat is open:
+// `t4-chat.dev-new:<agent>` (claude or pi) opens a chat in a new tab, for the focused terminal's folder, else the space's;
+// and it ends the hosts whose chat pane closed. Nothing points the person here yet.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, TextareaState } from "gpui-base";
-import { focused, nextCommand, notify, props, run, spaces, theme } from "herdr";
+import { checking, focused, hc, knownAgents, nextCommand, notify, panes, props, run, spaces, terminals, theme, window } from "herdr";
 import { randomUUID } from "crypto";
 import { apply, emptyChat } from "./records.js";
 import { connect } from "./link.js";
@@ -16,10 +17,16 @@ import { ui } from "./layout-settings.js";
 import { closeInlineMenu, inlineMenuKey } from "./inline-menu.js";
 import { COLUMN, rows } from "./timeline.js";
 import { answerOf, composer, inputAsk } from "./chat-composer.js";
+import { chatPanes, chatWord, orphans, readDoc, report } from "./place.js";
 
 const AGENTS = { claude: "Claude Code", pi: "Pi" };
 // How often the pane looks for its host while it starts.
 const POLL = 200;
+// How often the pane tells the layout what its agent does, and looks for itself in the layout document (after a few quick
+// tries, slower: the document may never have it, as with no core to ask); how often the commands block looks for hosts
+// whose chat closed.
+const LOOK = 500;
+const SWEEP = 5000;
 const MENU_KEYS = ["up", "down", "home", "end", "enter", "escape"];
 const KEYS = [
   { keystroke: "enter", action: "t4chat_send", context: "T4Chat > Input" },
@@ -41,7 +48,17 @@ function openChat(agent) {
   const cwd = f?.cwd || space?.folder;
   if (!cwd) throw new Error("No folder for the chat: focus a terminal or a space with a folder.");
   const chat = `c-${randomUUID().replace(/-/g, "").slice(0, 12)}`;
-  run("tab.new", { name: AGENTS[agent], mod: "t4-chat", props: { chat, agent, cwd } });
+  run("tab.new", { mod: "t4-chat", props: { chat, agent, cwd } });
+}
+
+/** Ends the hosts whose chat pane closed (place.js orphans). An app that quits leaves its panes: their hosts live on. */
+async function sweep(cx) {
+  const missing = new Map();
+  for (;;) {
+    const all = terminals(), doc = all.some((t) => t.labels?.["t4-chat.chat"]) ? await readDoc() : null;
+    for (const address of orphans(doc, all, missing, Date.now())) await hc(["kill", address]);
+    await cx.sleep(SWEEP);
+  }
 }
 
 async function commands() {
@@ -61,6 +78,7 @@ export default class Chat extends View {
     if (p.role === "commands") {
       this.commandsOnly = true;
       cx.spawn(commands);
+      if (!checking()) cx.spawn((cx) => sweep(cx));
       return;
     }
     if (!keysBound) keysBound = cx.bind_keys(KEYS) > 0;
@@ -69,6 +87,14 @@ export default class Chat extends View {
     this.cwd = p.cwd;
     this.chat = emptyChat();
     this.link = null;
+    /** This chat's pane, once the layout document names it, and what the layout was last told of its agent. */
+    this.pane = null;
+    this.hostAddress = null;
+    this.base = null;
+    this.since = 0;
+    /** A run ended while the person wasn't looking: its idle is a done until they look. */
+    this.unseen = false;
+    this.program = null;
     this.closed = false;
     /** @type {import("./host.js").Stand} */
     this.stand = { phase: "new" };
@@ -94,6 +120,11 @@ export default class Chat extends View {
     this.other.on("change", (_e, cx) => cx.notify());
     this.scroll = ScrollHandle.new();
     cx.spawn((cx) => this.reach(cx));
+    if (!checking()) cx.spawn((cx) => this.watch(cx));
+    knownAgents().then((list) => {
+      const a = list.find((x) => x.key === this.agent);
+      if (a) this.program = { key: a.key, name: a.name, icon: a.icon, tint: a.tint, tile: a.tile, color: a.color, shell: false, agent: true };
+    }, () => {});
     cx.spawn(async () => {
       for (;;) if ((await nextCommand()) === "focus") this.input.focus();
     });
@@ -137,6 +168,7 @@ export default class Chat extends View {
     try {
       if (!open()) return;
       this.link = link;
+      this.hostAddress = entry.terminal ?? null;
       // Each host run has its own token, and numbers its items from 1 again; a reconnect to the same one keeps them.
       if (entry.token !== this.hostToken) {
         this.hostToken = entry.token;
@@ -237,9 +269,45 @@ export default class Chat extends View {
     cx.notify();
   }
 
+  /** Finds this chat's pane in the layout document, then keeps what the layout sees of its agent up to date; again if the
+   *  pane goes from panes() while this view lives. */
+  async watch(cx) {
+    for (let tries = 0; !this.closed; ) {
+      if (!this.pane) {
+        const at = chatPanes(await readDoc()).find((c) => c.chat === this.id);
+        if (at && panes().some((p) => p.pane === at.pane)) this.pane = at.pane;
+        else await cx.sleep(tries++ < 10 ? LOOK : SWEEP);
+        continue;
+      }
+      tries = 0;
+      this.publish();
+      await cx.sleep(LOOK);
+    }
+  }
+
+  /** A run that ends while its tab isn't in view in the active window is done until the person looks; a dropped link
+   *  keeps the word it had, so a run that ended while it reconnected still counts. */
+  publish() {
+    const ps = panes(), p = ps.find((x) => x.pane === this.pane);
+    if (!p) {
+      report(this.pane, null, ps);
+      this.pane = null;
+      return;
+    }
+    const dropped = this.stand.phase === "dropped", base = dropped ? this.base : chatWord(this.chat, this.stand);
+    if (p.tab === focused()?.tab && window()?.active) this.unseen = false;
+    else if ((this.base === "working" || this.base === "blocked") && base === "idle") this.unseen = true;
+    if (base !== this.base) this.since = Date.now();
+    this.base = base;
+    const running = this.stand.phase === "linked" || dropped;
+    report(this.pane, { tab: p.tab, host: running ? this.hostAddress : null, status: base === "idle" && this.unseen ? "done" : base, since: this.since,
+      title: this.chat.state?.title ?? AGENTS[this.agent] ?? "Chat", agent: this.agent, program: this.program }, ps);
+  }
+
   close() {
     this.closed = true;
     this.link?.close();
+    if (this.pane) report(this.pane, null, panes());
   }
 
   render() {

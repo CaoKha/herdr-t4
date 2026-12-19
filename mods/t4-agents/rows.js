@@ -214,7 +214,8 @@ export function agentEntries(view, t, { list, all, shown, ps, sp, now, byPriorit
         .child(ghost ? h_flex().h(24).min_w(32).flex_none().items_center().justify_end().child(time)
           : h_flex().id(`when-${a.address}`).relative().h(24).min_w(32).flex_none().items_center().justify_end()
             .child(time)
-            .child(div().absolute().top(0).right(0).child(tip(view, t, pinId, isPinned ? "Unpin" : "Pin", pinButton()))))
+            // Pinning a t4-chat comes later, as in its menu.
+            .when(!a.chat, el => el.child(div().absolute().top(0).right(0).child(tip(view, t, pinId, isPinned ? "Unpin" : "Pin", pinButton())))))
         .child(agentStatus(view, t, { status: st }, fromKid ? " (sub-agent)" : "", ghost ? undefined : `status-${a.address}`)));
     if (ghost) return base;
     return stop(view, t, rowId, base

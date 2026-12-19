@@ -2,7 +2,7 @@ import { checking, exec, spaces, panes, agents, terminals, machines, run, openOv
 import { namer, programOf, isSubAgent } from "./name.js";
 import { subAgents, terminalByAddress } from "./tree.js";
 import { focusAgent, focusPane } from "./zoom.js";
-import { chatFor, shownPanes } from "./chat.js";
+import { chatFor, shownPanes, withChats } from "./chat.js";
 import { agentStep } from "./agent-step.js";
 import { newChat, newTab, placeOf } from "./project.js";
 import { lookAgents } from "./known-agents.js";
@@ -162,7 +162,7 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
 
   // Idle shells: terminals with no agent, at their own prompt, outside the tab you're on (scanCleanup asks each).
   function cleanupScope() {
-    const sp = spaces(), ps = panes(), ags = agents(), all = terminals();
+    const sp = spaces(), ps = panes(), ags = withChats(agents(), ps, sp, null), all = terminals();
     const tabNow = focused()?.tab ?? sp.find(s => s.active)?.tabs.find(c => c.active)?.id;
     const id = homeId(), openSpaces = sp.filter(s => s.id !== id && !namedHome(s));
     const tabs = new Set(openSpaces.flatMap(s => s.tabs.map(c => c.id)));
@@ -308,16 +308,25 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     // Home can take several frames to arrive. Recheck in the same turn as the destructive command.
     const now = tabCloseScope(id);
     if (!now || now.space !== start.space) return;
-    if (covers(now)) run("tab.close", { id, confirmed: true });
-    else if (!askTabClose(now, idle, cx)) run("tab.close", { id });
+    if (covers(now)) {
+      run("tab.close", { id, confirmed: true });
+      endChats(now.mine);
+    } else if (!askTabClose(now, idle, cx)) run("tab.close", { id });
   }
 
   const onScreen = () => shownPanes(panes(), terminals());
+  // A t4-chat's host has no pane to close with its chat (docs/adr/0024): a close the person confirmed ends it now, not at
+  // the chat's sweep.
+  const endChats = (ps) => {
+    const all = terminals();
+    for (const p of ps) if (p.chat && all.find(k => k.address === p.terminal)?.labels?.["t4-chat.chat"]) hc(["kill", p.terminal]);
+  };
 
   async function closePaneNow(pane) {
     const ps = onScreen(), tab = ps.find(p => p.pane === pane)?.tab;
     if (ps.filter(p => p.tab === tab).length === 1) await leave(tab);
     run("pane.close", { pane });
+    endChats(ps.filter(p => p.pane === pane));
   }
 
   // Home is one thing alone (docs/adr/0005): its own tab, a lone pane that is the setting's mod or, set so, a shell. Another mod
@@ -375,7 +384,8 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     const last = ps.filter(q => tabs.includes(q.tab)).length === 1, inHome = space?.id === homeId();
     // Home's last pane stays: a key doesn't empty Home.
     if (inHome && last) return;
-    // A space's last pane closes the space, and Herdr asks that itself; not a chat's, as Herdr counts its host's hidden pane.
+    // A space's last pane closes the space, and Herdr asks that itself; not a chat's: Herdr counts herdr-chat's hidden host
+    // pane, and sees no program in a t4-chat's.
     if (!p.terminal || (last && !p.chat) || await atPrompt(p.terminal)) return closePaneNow(pane);
     ask([namer()(p)], "", `t4-tabs.close-pane-now:${pane}`, cx);
   }
@@ -438,7 +448,8 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
     // Until a close's target shows, what shows is Herdr's pick, not somewhere the person went.
     if (space && tab && !isHome && !going) trail[space.id] = [tab.id, ...(trail[space.id] ?? []).filter(id => id !== tab.id && alive(id))];
     inView = tab && !isHome && !going ? { tab: tab.id, space: space.id, agent: every.some(a => a.tab === tab.id) } : null;
-    return { spaces: all, panes: ps, space, every, all: terms, home: isHome };
+    // Herdr's unread marks above are its agents' alone; the bar draws chats' too.
+    return { spaces: all, panes: ps, space, every: withChats(every, ps, all, focused()?.pane), all: terms, home: isHome };
   }
 
   // For what focuses a pane without zoom.js going first, Herdr's own: a toast, hc, the palette, its keys. Its focus moved and the

@@ -26,7 +26,7 @@ export function isSubAgent(address, byAddress) {
   while (parent && !visited.has(parent)) {
     const k = byAddress.get(parent);
     if (k?.state !== "live") return false;
-    if (k.status != null || Boolean(k.program?.agent)) return true;
+    if (k.status != null || Boolean(k.program?.agent) || k.labels?.["t4-chat.chat"]) return true;
     visited.add(parent);
     parent = k.parent;
   }

@@ -107,6 +107,17 @@ delete terms[0].labels["pi.session"];
   terms.splice(terms.length - 3, 3);
   tabList = [tab];
 
+  // A t4-chat's host is its agent: one it started is a sub-agent, though the host reports no status of its own.
+  terms.push(
+    { address: "t7", state: "live", status: null, program: shell.program, labels: { "t4-chat.chat": "c-1" } },
+    { address: "t8", parent: "t7", state: "live", status: "idle", program, labels: {} },
+  );
+  agentList = [{ address: "t8", tab: "b2" }];
+  tabList = [tab, kidTab];
+  assert.equal(named({ ...grand, terminal: "t8" }), "Pi", "a chat's sub-agent never inherits tab name");
+  terms.splice(terms.length - 2, 2);
+  tabList = [tab];
+
   // Parent cycle between non-agent shells terminates cleanly and treats the agent as top-level.
   terms.push({ address: "s-loop", parent: "t3", state: "live", status: null, program: shell.program, labels: {} });
   terms[1].parent = "s-loop";

@@ -1,19 +1,20 @@
-// herdr-chat's chats: a host's chat pane is found in its tab, it counts as the viewed agent there, and focusing it goes to the chat.
+// Chats: herdr-chat's host's chat pane is found in its tab, it counts as the viewed agent there, and focusing it goes to the
+// chat; this layout's are the agents their chat panes publish.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-let paneList = [], termList = [], ran = [];
-const src = ["chat.js", "zoom.js"].map((f) => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n")
+let paneList = [], termList = [], ran = [], sharedValues = {};
+const src = ["store.js", "chat.js", "zoom.js"].map((f) => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n")
   .replace(/^import .*;\r?\n/gm, "").replace(/^export (function|const) /gm, "$1 ")
-  + "\nglobalThis.chat = { chatPaneOf, withChatFocus, focusAgent, shownPanes, chatFor };";
+  + "\nglobalThis.chat = { chatPaneOf, withChatFocus, withChats, focusAgent, shownPanes, chatFor };";
 const context = vm.createContext({
   panes: () => paneList, terminals: () => termList, spaces: () => [], prepareSpace() {},
-  run: (name, args) => ran.push([name, args]),
+  run: (name, args) => ran.push([name, args]), shared: (k) => sharedValues[k], localStorage: {},
 });
 vm.runInContext(src, context);
-const { chatPaneOf, withChatFocus, focusAgent, shownPanes, chatFor } = context.chat;
+const { chatPaneOf, withChatFocus, withChats, focusAgent, shownPanes, chatFor } = context.chat;
 
 // New tab's agent rows open a chat by default: here, with the chat installed, for an agent it has; else its terminal UI.
 const withChat = { floating: [{ content: { mod: "new-chat", props: { role: "commands" } } }] }, here = { machine: null };
@@ -61,8 +62,28 @@ assert.deepEqual(JSON.parse(JSON.stringify(seen.map((p) => [p.pane, p.terminal, 
 const two = shownPanes([...tab(), { pane: "p4", terminal: null, mod: "chat", tab: "b" }], termList);
 assert.deepEqual(two.map((p) => [p.pane, p.mod ?? null]), [["p1", null], ["p3", "chat"], ["p4", "chat"]]);
 
-// This layout's own chat: its host's label and its "t4-chat" pane, the same way.
-const t4Host = { address: "t5", labels: { "t4-chat.chat": "c-9" } };
-const t4Tab = [{ pane: "p5", terminal: "t5", tab: "c", focused: false, status: "working" }, { pane: "p6", terminal: null, mod: "t4-chat", tab: "c", focused: true }];
-assert.equal(chatPaneOf("t5", t4Tab, [t4Host])?.pane, "p6");
-assert.deepEqual(shownPanes(t4Tab, [t4Host]).map((p) => [p.pane, p.terminal, p.status ?? null, p.chat ?? false]), [["p6", "t5", "working", true]]);
+// This layout's own chat has no host pane: its chat pane publishes its agent, which joins agents() in space and tab order
+// once its host runs, and focusing that agent goes to the chat pane.
+const sp = [{ id: "s1", name: "one", tabs: [{ id: "a", name: "A" }, { id: "c", name: "C" }] }, { id: "s2", name: "two", tabs: [{ id: "d", name: "D" }] }];
+const t4Panes = [{ pane: "p1", terminal: "t1", tab: "a" }, { pane: "p6", terminal: null, mod: "t4-chat", tab: "c" }, { pane: "p7", terminal: null, mod: "t4-chat", tab: "c" }];
+sharedValues["t4-chat.chats"] = {
+  p6: { tab: "c", host: "t5", status: "working", since: 7, title: "Fix it", agent: "claude", program: { key: "claude" } },
+  p7: { tab: "c", host: "t7", status: null, since: 0, title: "Pi", agent: "pi", program: null },
+  p9: { tab: "c", host: "t9", status: "idle", since: 1, title: "gone", agent: "pi", program: null },
+};
+const agentsNow = [{ address: "t1", tab: "a" }, { address: "t3", tab: "d" }];
+const joined = withChats(agentsNow, t4Panes, sp, "p6");
+assert.deepEqual(JSON.parse(JSON.stringify(joined.map((a) => [a.address, a.pane ?? null, a.status ?? null, a.space ?? null, a.tab_index ?? null, a.focused ?? null]))),
+  [["t1", null, null, null, null, null], ["t5", "p6", "working", "s1", 1, true], ["t3", null, null, null, null, null]], "no word, or a pane gone: no agent");
+assert.equal(withChats(agentsNow, [t4Panes[0]], sp, null), agentsNow);
+assert.equal(chatPaneOf("t5", t4Panes, [])?.pane, "p6");
+assert.equal(chatPaneOf("t9", [...t4Panes, { pane: "p10", terminal: "t9", tab: "d" }, { pane: "p11", terminal: null, mod: "chat", tab: "d" }],
+  [{ address: "t9", labels: { "herdr-chat.chat": "x" } }])?.pane, "p11", "a gone pane's record doesn't take its host's address");
+// The pane, once its chat said, is its agent: its host's address (none while none runs), word, program and title.
+assert.deepEqual(JSON.parse(JSON.stringify(shownPanes(t4Panes, []).map((p) => [p.pane, p.mod ?? null, p.terminal, p.status ?? null, p.title ?? null, p.chat ?? false]))),
+  [["p1", null, "t1", null, null, false], ["p6", null, "t5", "working", "Fix it", true], ["p7", null, "t7", null, "Pi", true]]);
+ran = [];
+paneList = t4Panes;
+focusAgent("t5");
+assert.deepEqual(JSON.parse(JSON.stringify(ran)), [["pane.focus", { pane: "p6" }]]);
+console.log("ok: chats: found, focused, shown, and this layout's joined to agents()");
