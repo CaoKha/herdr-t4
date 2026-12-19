@@ -159,13 +159,30 @@ fn a_new_session_is_resumed_only_once_a_prompt_has_gone_to_it() {
 }
 
 #[test]
-fn a_loaded_session_shows_none_of_its_replay_and_resumes_as_itself() {
+fn a_loaded_session_shows_its_replay_and_resumes_as_itself() {
     let (mut rig, open) = Rig::<Devin>::starting(Some("popular-puck"), Defaults::default());
     assert_eq!((method(&open), open["params"]["sessionId"].as_str()), ("session/load", Some("popular-puck")));
-    rig.line(json!({ "method": "session/update", "params": { "sessionId": "popular-puck", "update": { "sessionUpdate": "user_message_chunk", "content": { "type": "text", "text": "old" } } } }));
-    rig.line(json!({ "method": "session/update", "params": { "sessionId": "popular-puck", "update": { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "old answer" } } } }));
+    let update = |u: Value| json!({ "method": "session/update", "params": { "sessionId": "popular-puck", "update": u } });
+    rig.line(update(json!({ "sessionUpdate": "user_message_chunk", "content": { "type": "text", "text": "fix " } })));
+    rig.line(update(json!({ "sessionUpdate": "user_message_chunk", "content": { "type": "text", "text": "it" } })));
+    rig.line(update(json!({ "sessionUpdate": "agent_thought_chunk", "content": { "type": "text", "text": "look" } })));
+    rig.line(update(json!({ "sessionUpdate": "tool_call", "toolCallId": "c1", "title": "ls", "kind": "execute", "status": "in_progress" })));
+    rig.line(update(json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "old " } })));
+    rig.line(update(json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "answer" } })));
+    rig.line(update(json!({ "sessionUpdate": "user_message_chunk", "content": { "type": "text", "text": "thanks" } })));
     rig.answer(&open, json!({}));
-    assert!(rig.tl.items().is_empty());
+    let shown: Vec<String> = rig
+        .tl
+        .items()
+        .iter()
+        .map(|it| match &it.body {
+            Body::User { text, .. } => format!("user: {text}"),
+            Body::Text { thinking, text, .. } => format!("{}: {text}", if *thinking { "thought" } else { "text" }),
+            Body::Tool(t) => format!("tool: {:?}", t.status),
+            other => format!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(shown, ["user: fix it", "thought: look", "tool: Stopped", "text: old answer", "user: thanks"]);
     assert_eq!(rig.acp.tui_args(), ["--resume", "popular-puck"]);
 }
 
@@ -173,7 +190,9 @@ fn a_loaded_session_shows_none_of_its_replay_and_resumes_as_itself() {
 fn a_session_that_cant_be_loaded_starts_a_new_one_and_says_so() {
     let (mut rig, open) = Rig::<Omp>::starting(Some("gone"), Defaults::default());
     assert_eq!(rig.acp.session(), Some("gone"), "until the agent says otherwise, the chat keeps its session");
+    rig.line(json!({ "method": "session/update", "params": { "sessionId": "gone", "update": { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "half a replay" } } } }));
     rig.refuse(&open);
+    assert!(rig.tl.items().iter().all(|it| !matches!(it.body, Body::Text { .. })), "the replay goes with the session");
     let wrote = rig.wrote();
     assert_eq!(wrote.iter().map(method).collect::<Vec<_>>(), ["session/new"]);
     rig.answer(&wrote[0], json!({ "sessionId": SESSION }));

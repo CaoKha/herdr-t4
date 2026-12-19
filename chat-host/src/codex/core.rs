@@ -3,8 +3,8 @@
 use super::tools;
 use super::wire::{
     Answered, Answers, Call, Capabilities, ClientInfo, Collaboration, CollaborationSettings, CommandApproval, Decided, Delta, Envelope, ErrorEvent,
-    FileApproval, Granted, INVALID_REQUEST, Input, Item, ItemEvent, METHOD_NOT_FOUND, Models, NameEvent, Notify, Opened, Patch, PermissionsApproval,
-    Refusal, RefusalError, Reply, Request, RequestId, Rerouted, Resolved, RpcError, Settings, SettingsEvent, Started, TurnEvent, TurnStatus,
+    FileApproval, Granted, INVALID_REQUEST, Input, Item, ItemEvent, METHOD_NOT_FOUND, Models, NameEvent, Notify, Opened, PastTurn, Patch, PermissionsApproval,
+    Refusal, RefusalError, Reply, Request, RequestId, Rerouted, Resolved, RpcError, Settings, SettingsEvent, Started, TurnEvent, TurnStatus, Turns,
     UsageEvent, UserContent, UserInput, WarningEvent,
 };
 use crate::adapter::{Adapter, Answer, How, Setting, Writes, said};
@@ -17,6 +17,8 @@ use std::path::PathBuf;
 
 const RETRY: &str = "retry";
 const COMPACT: &str = "compact";
+/// How many of a resumed thread's latest turns show.
+const HISTORY_TURNS: u32 = 50;
 const DECLINE: &str = "decline";
 
 /// A mode the chat offers: an approval policy and a sandbox, as Codex's terminal UI's presets pair them.
@@ -117,6 +119,8 @@ enum Thread {
 /// `stop`: the person asked to stop it.
 #[derive(Debug)]
 enum Turn {
+    /// The resumed thread's past turns haven't come: a message waits, so it shows after them.
+    Loading,
     Idle,
     /// A turn/start Codex hasn't answered.
     Starting { stop: bool },
@@ -127,6 +131,7 @@ enum Turn {
 enum Effect {
     Initialize,
     Open { resumed: bool },
+    History,
     Models,
     Start(ItemId),
     Steer(ItemId),
@@ -261,6 +266,23 @@ impl Codex {
         }
     }
 
+    /// The past turns, which Codex lists newest first, as their items would have drawn live; then the messages that
+    /// waited. The timeline is idle: an item an interrupted turn left in progress shows stopped.
+    fn replay(&mut self, turns: Vec<PastTurn>, tl: &mut Timeline, out: &mut Writes) {
+        self.turn = Turn::Idle;
+        if let Thread::Open { id, .. } = &self.thread {
+            let thread = id.clone();
+            for raw in turns.into_iter().rev().flat_map(|t| t.items) {
+                let done = raw["status"] != "inProgress";
+                if let Ok(item) = serde_json::from_value(raw) {
+                    self.on_item(&thread, item, done, tl);
+                }
+            }
+            self.items.clear();
+        }
+        self.flush(tl, out);
+    }
+
     fn own(&self, thread: &str) -> bool {
         matches!(&self.thread, Thread::Open { id, .. } if id == thread)
     }
@@ -294,7 +316,7 @@ impl Codex {
                     self.sent.push(Sent { id, taken: false });
                 }
             }
-            Turn::Starting { .. } => {}
+            Turn::Loading | Turn::Starting { .. } => {}
         }
     }
 
@@ -373,8 +395,25 @@ impl Codex {
                 self.current.show(tl);
                 tl.update_state(|s| s.title = thread.name.filter(|n| !n.is_empty()));
                 self.rpc.call(Call::ModelList {}, Effect::Models, out);
-                self.flush(tl, out);
+                if let (true, Thread::Open { id, .. }) = (resumed, &self.thread) {
+                    self.turn = Turn::Loading;
+                    self.rpc.call(Call::TurnsList { thread_id: id, limit: HISTORY_TURNS, sort_direction: "desc", items_view: "full" }, Effect::History, out);
+                } else {
+                    self.flush(tl, out);
+                }
             }
+            Effect::History => match read::<Turns>(result) {
+                Ok(Turns { data, next_cursor }) => {
+                    if next_cursor.is_some() {
+                        tl.notice(Level::Info, format!("Showing the last {HISTORY_TURNS} turns of this conversation."), None);
+                    }
+                    self.replay(data, tl, out);
+                }
+                Err(e) => {
+                    tl.notice(Level::Warning, format!("Couldn't show the conversation's history: {e}"), None);
+                    self.replay(Vec::new(), tl, out);
+                }
+            },
             Effect::Models => {
                 let Models { data } = read(result)?;
                 let models = data.into_iter().filter(|m| !m.hidden).map(|m| Model { id: m.model.unwrap_or(m.id), name: m.display_name }).collect();
@@ -420,6 +459,10 @@ impl Codex {
             Effect::Open { resumed: false } => {
                 tl.notice(Level::Error, format!("Codex couldn't start a conversation: {why}"), None);
                 self.fail(tl);
+            }
+            Effect::History => {
+                tl.notice(Level::Warning, format!("Couldn't show the conversation's history: {why}"), None);
+                self.replay(Vec::new(), tl, out);
             }
             Effect::Models => {}
             Effect::Start(id) => {
@@ -818,7 +861,7 @@ impl Adapter for Codex {
             tl.unsend(id);
         }
         match &mut self.turn {
-            Turn::Idle => {}
+            Turn::Loading | Turn::Idle => {}
             Turn::Starting { stop } => *stop = true,
             Turn::Running { stop, .. } => {
                 *stop = true;

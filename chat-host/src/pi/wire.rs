@@ -293,6 +293,84 @@ pub struct ToolCall {
     pub arguments: Value,
 }
 
+/// `get_messages`' answer. Each message stays raw: one this Pi's chat can't read is left out, not the history.
+#[derive(Debug, Deserialize)]
+pub struct Messages {
+    pub messages: Vec<Value>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "role", rename_all = "camelCase")]
+pub enum Past {
+    User {
+        #[serde(default)]
+        content: Value,
+    },
+    Assistant {
+        #[serde(default)]
+        content: Vec<PastBlock>,
+    },
+    #[serde(rename_all = "camelCase")]
+    ToolResult {
+        tool_call_id: String,
+        #[serde(default)]
+        content: Value,
+        #[serde(default)]
+        is_error: bool,
+    },
+    /// A `!command` the person ran.
+    #[serde(rename_all = "camelCase")]
+    BashExecution {
+        command: String,
+        #[serde(default)]
+        output: String,
+        exit_code: Option<i64>,
+        #[serde(default)]
+        cancelled: bool,
+    },
+    CompactionSummary {},
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum PastBlock {
+    Text { text: String },
+    Thinking { thinking: String },
+    ToolCall(ToolCall),
+    #[serde(other)]
+    Other,
+}
+
+/// A message as the person typed it: Pi keeps each leading `/skill:name` expanded to the skill's block.
+pub fn typed(text: &str) -> String {
+    let mut skills = Vec::new();
+    let mut rest = text;
+    while let Some(name) = rest.strip_prefix("<skill name=\"").and_then(|r| r.split_once('"')).map(|(name, _)| name)
+        && let Some((_, after)) = rest.split_once("</skill>")
+    {
+        skills.push(format!("/skill:{name}"));
+        rest = after.trim_start();
+    }
+    if skills.is_empty() {
+        return text.to_owned();
+    }
+    if !rest.is_empty() {
+        skills.push(rest.to_owned());
+    }
+    skills.join(" ")
+}
+
+/// A message's text: a string, or its text blocks.
+pub fn text_of(content: &Value) -> String {
+    match content {
+        Value::String(s) => s.clone(),
+        Value::Array(blocks) => blocks.iter().filter_map(|b| b["text"].as_str()).collect::<Vec<_>>().join("\n"),
+        _ => String::new(),
+    }
+}
+
 /// An extension's request: a dialog that waits for an answer, or a note that doesn't. Read in two steps, so one whose
 /// fields the chat can't read still gets an answer by its id.
 #[derive(Debug, Deserialize)]
@@ -380,6 +458,9 @@ pub enum Out<'a> {
         id: &'a str,
     },
     GetSessionStats {
+        id: &'a str,
+    },
+    GetMessages {
         id: &'a str,
     },
     SetModel {

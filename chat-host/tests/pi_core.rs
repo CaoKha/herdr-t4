@@ -403,3 +403,49 @@ fn a_tool_an_extension_runs_shows_and_a_path_resolves_as_pi_resolves_it() {
     let Some(Call::Known(k)) = rig.tl.tool(tool).map(|t| &t.call) else { panic!("a known call") };
     assert_eq!(k.paths, ["/w/src/a.rs"]);
 }
+
+#[test]
+fn a_resumed_session_shows_its_messages_first() {
+    let mut rig = Rig { pi: Pi::new("/w".into(), Some("/s/1.jsonl".into())), tl: Timeline::default(), out: Writes::default() };
+    rig.pi.initialize(&mut rig.tl, &mut rig.out);
+    let asked = rig.wrote().remove(0);
+    assert_eq!(asked["type"], "get_messages", "asked first");
+    let messages = json!([
+        { "role": "user", "content": [{ "type": "text", "text": "list it" }] },
+        { "role": "assistant", "content": [
+            { "type": "thinking", "thinking": "ls first" },
+            { "type": "toolCall", "id": "c1", "name": "bash", "arguments": { "command": "ls" } },
+            { "type": "toolCall", "id": "c2", "name": "bash", "arguments": { "command": "sleep 99" } },
+        ] },
+        { "role": "toolResult", "toolCallId": "c1", "toolName": "bash", "content": [{ "type": "text", "text": "a.rs" }], "isError": false },
+        { "role": "somethingNew", "content": "x" },
+        { "role": "bashExecution", "command": "make", "output": "boom", "exitCode": 2, "cancelled": false },
+        { "role": "compactionSummary", "summary": "s", "tokensBefore": 1000 },
+        { "role": "assistant", "content": [{ "type": "text", "text": "Here." }] },
+        { "role": "user", "content": "<skill name=\"review\" location=\"/s/review/SKILL.md\">\nReferences are relative to /s/review.\n\nRead the diff.\n</skill>\n\nsrc/" },
+    ]);
+    rig.respond(&asked, true, json!({ "messages": messages }));
+    let shown: Vec<String> = rig
+        .tl
+        .items()
+        .iter()
+        .map(|it| match &it.body {
+            Body::User { text, .. } => format!("user: {text}"),
+            Body::Text { thinking, text, .. } => format!("{}: {text}", if *thinking { "thought" } else { "text" }),
+            Body::Tool(t) => format!("tool: {:?}", t.status),
+            Body::Notice { text, .. } => format!("notice: {text}"),
+            other => format!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        ["user: list it", "thought: ls first", "tool: Ok", "tool: Stopped", "tool: Failed", "notice: Compacted the conversation.", "text: Here.", "user: /skill:review src/"]
+    );
+}
+
+#[test]
+fn a_new_session_asks_for_no_history() {
+    let mut rig = Rig::new();
+    rig.pi.initialize(&mut rig.tl, &mut rig.out);
+    assert!(rig.wrote().iter().all(|w| w["type"] != "get_messages"));
+}

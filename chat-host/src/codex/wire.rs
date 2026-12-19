@@ -25,6 +25,8 @@ pub enum Call<'a> {
     ThreadStart { cwd: &'a Path },
     #[serde(rename = "thread/resume", rename_all = "camelCase")]
     ThreadResume { thread_id: &'a str, exclude_turns: bool, cwd: &'a Path },
+    #[serde(rename = "thread/turns/list", rename_all = "camelCase")]
+    TurnsList { thread_id: &'a str, limit: u32, sort_direction: &'static str, items_view: &'static str },
     #[serde(rename = "model/list")]
     ModelList {},
     #[serde(rename = "turn/start", rename_all = "camelCase")]
@@ -158,6 +160,20 @@ pub struct Opened {
 pub struct Thread {
     pub id: String,
     pub name: Option<String>,
+}
+
+/// A page of a thread's turns. Items stay raw: one this Codex can't read is left out, not the page.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Turns {
+    pub data: Vec<PastTurn>,
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PastTurn {
+    #[serde(default)]
+    pub items: Vec<Value>,
 }
 
 #[derive(Debug, Deserialize)]

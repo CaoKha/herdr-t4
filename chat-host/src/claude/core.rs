@@ -1,6 +1,6 @@
 //! Claude Code's stream-json and control protocol: each line Claude prints and each command from the host becomes calls
 //! on the timeline and records for Claude's input.
-use super::tools;
+use super::{history, tools};
 use super::wire::{
     AssistantMessage, BlockStart, Cancelled, CompactResult, Content, Decision, Delta, Initialized, Input, LimitStatus, Lifecycle, Out,
     OutMessage, OutRequest, OutResponse, Outcome, PermissionMode, PermissionUpdate, Priority, RateLimit, Record, Request, Response,
@@ -13,6 +13,7 @@ use serde::de::Error as _;
 use serde_json::{Map, Value};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 const ARGS: [&str; 14] = [
@@ -86,6 +87,8 @@ pub struct Claude {
     sent: HashMap<Uuid, ItemId>,
     requests: HashMap<String, Effect>,
     next_request: u64,
+    /// The resumed session's transcript, shown before Claude starts.
+    history: Option<PathBuf>,
 }
 
 /// AskUserQuestion's input, as the chat reads it.
@@ -204,6 +207,34 @@ impl Claude {
             sent: HashMap::new(),
             requests: HashMap::new(),
             next_request: 0,
+            history: None,
+        }
+    }
+
+    /// Shows the session's transcript, `file`, first.
+    #[must_use]
+    pub fn with_history(mut self, file: PathBuf) -> Self {
+        self.history = Some(file);
+        self
+    }
+
+    /// The transcript's active branch, as the live records would have drawn it. The timeline is idle: a call the
+    /// transcript leaves unanswered shows stopped.
+    fn replay(&mut self, file: &Path, tl: &mut Timeline, out: &mut Writes) {
+        let Ok(bytes) = std::fs::read(file) else {
+            tl.notice(Level::Warning, format!("Couldn't read the conversation's history ({}).", file.display()), None);
+            return;
+        };
+        // A torn last write costs that line, not the history.
+        let text = String::from_utf8_lossy(&bytes);
+        for line in history::branch(&text) {
+            let Ok(rec) = serde_json::from_str::<Value>(line) else { continue };
+            if let Some(text) = history::prompt(&rec) {
+                tl.add_user(text);
+            } else if rec["type"] == "assistant" || rec["type"] == "user" || rec["subtype"] == "compact_boundary" {
+                // A record the live stream doesn't know (an older CLI's) is left out.
+                let _ = self.on_line(line, tl, out);
+            }
         }
     }
 
@@ -512,7 +543,10 @@ impl Adapter for Claude {
         self.saved.then_some(self.session.as_str())
     }
 
-    fn initialize(&mut self, _tl: &mut Timeline, out: &mut Writes) {
+    fn initialize(&mut self, tl: &mut Timeline, out: &mut Writes) {
+        if let Some(file) = self.history.take() {
+            self.replay(&file, tl, out);
+        }
         self.control(OutRequest::Initialize, Effect::Initialize, out);
     }
 

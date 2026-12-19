@@ -275,7 +275,10 @@ pub enum Update {
     Mode { current_mode_id: String },
     #[serde(rename = "session_info_update")]
     Info { title: Option<String> },
-    /// The person's own messages (a load's replay), plans, commands…
+    /// The person's own message, which only a load's replay says.
+    #[serde(rename = "user_message_chunk")]
+    User { content: Content },
+    /// Plans, commands…
     #[serde(other)]
     Other,
 }

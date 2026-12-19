@@ -205,7 +205,10 @@ fn resume_approvals_a_denied_command_fails_and_the_thread_is_resumed() {
     let r = replay("resume-approvals");
     assert_eq!(r.replies[&1]["result"], json!({ "decision": "decline" }));
     let statuses: Vec<ToolStatus> = tools(&r.tl).iter().map(|t| t.status).collect();
-    assert_eq!(statuses, [ToolStatus::Ok, ToolStatus::Failed, ToolStatus::Ok, ToolStatus::Ok]);
+    assert_eq!(statuses[..3], [ToolStatus::Ok; 3], "the thread's past turns show first");
+    assert_eq!(statuses[3..], [ToolStatus::Ok, ToolStatus::Failed, ToolStatus::Ok, ToolStatus::Ok]);
+    // The recording asked for its turns oldest first, so they show reversed here; codex_core checks the order.
+    assert_eq!(users(&r.tl).len(), 6, "the five past prompts, then the new one");
     assert_eq!(r.codex.session(), Some("08ea03b5-cdee-75eb-b603-562895f4af09"));
 }
 

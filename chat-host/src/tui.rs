@@ -295,14 +295,7 @@ fn claude(config: &Path, tui: &Tui) -> Result<Option<String>, Refused> {
             Some((r.session_id, r.cwd.map_or_else(|| tui.cwd.clone(), |c| real(&c))))
         })
         .ok_or(Refused::Unregistered)?;
-    let name = format!("{id}.jsonl");
-    // Claude Code's folder name: every character but a letter or digit becomes `-`; a long one is cut and hashed, so
-    // it is looked for in every folder too.
-    let project: String = folder.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
-    let here = config.join("projects").join(project).join(&name);
-    let transcript = Some(here).filter(|p| p.exists()).or_else(|| {
-        std::fs::read_dir(config.join("projects")).ok()?.flatten().map(|d| d.path().join(&name)).find(|p| p.exists())
-    });
+    let transcript = crate::claude::history::transcript(config, &folder, &id);
     let Some(transcript) = transcript else { return Ok(None) };
     let code_mode = std::fs::File::open(&transcript).is_ok_and(|f| {
         BufReader::new(f).lines().map_while(Result::ok).filter(|l| l.contains("\"repl-mode\"")).any(|l| {

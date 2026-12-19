@@ -2,14 +2,14 @@
 //! Pi's input.
 use super::tools;
 use super::wire::{
-    AssistantEvent, Cleared, CommandSource, Commands, Disposition, Levels, Message, Models, NotifyLevel, Out, Prompted, Record, Response,
-    State, Stats, StopReason, Streaming, UiCall, UiReply, UiRequest,
+    AssistantEvent, Cleared, CommandSource, Commands, Disposition, Levels, Message, Messages, Models, NotifyLevel, Out, Past, PastBlock, Prompted,
+    Record, Response, State, Stats, StopReason, Streaming, UiCall, UiReply, UiRequest, text_of, typed,
 };
 use crate::adapter::{Adapter, Answer, How, Setting, Writes};
 use crate::timeline::{Ask, Call, Done, ItemId, Level, Mode, Model, Timeline};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -87,6 +87,8 @@ enum Effect {
     Abort,
     /// A model or thinking level: Pi may clamp it, so the header reads it back.
     Setting,
+    /// The resumed session's messages.
+    History,
 }
 
 #[derive(Debug)]
@@ -215,6 +217,46 @@ impl Pi {
         name.is_some_and(|name| self.commands.iter().any(|c| c == name))
     }
 
+    /// The session's messages, as the live records would have drawn them. The timeline is idle: a call they leave
+    /// unanswered shows stopped.
+    fn replay(&mut self, messages: Vec<Value>, tl: &mut Timeline) {
+        for past in messages.into_iter().filter_map(|m| serde_json::from_value(m).ok()) {
+            match past {
+                Past::User { content } => {
+                    let text = typed(&text_of(&content));
+                    if !text.is_empty() {
+                        tl.add_user(text);
+                    }
+                }
+                Past::Assistant { content } => {
+                    for block in content {
+                        match block {
+                            PastBlock::Text { text } if !text.is_empty() => _ = tl.add_text(None, false, &text),
+                            PastBlock::Thinking { thinking } if !thinking.is_empty() => _ = tl.add_text(None, true, &thinking),
+                            PastBlock::ToolCall(c) => {
+                                let item = tl.add_tool(None, tools::call(&self.cwd, c.name, c.arguments));
+                                self.tools.insert(c.id, item);
+                            }
+                            PastBlock::Text { .. } | PastBlock::Thinking { .. } | PastBlock::Other => {}
+                        }
+                    }
+                }
+                Past::ToolResult { tool_call_id, content, is_error } => {
+                    if let Some(&item) = self.tools.get(&tool_call_id) {
+                        tl.finish_tool(item, !is_error, &text_of(&content));
+                    }
+                }
+                Past::BashExecution { command, output, exit_code, cancelled } => {
+                    let item = tl.add_tool(None, tools::call(&self.cwd, "bash".to_owned(), json!({ "command": command })));
+                    tl.finish_tool(item, !cancelled && exit_code.unwrap_or(0) == 0, &output);
+                }
+                Past::CompactionSummary {} => tl.notice(Level::Info, "Compacted the conversation.", None),
+                Past::Other => {}
+            }
+        }
+        self.tools.clear();
+    }
+
     fn on_response(&mut self, response: Response, tl: &mut Timeline, out: &mut Writes) {
         let Response { id, success, data, error } = response;
         let Some(effect) = id.and_then(|id| self.requests.remove(&id)) else { return };
@@ -237,6 +279,7 @@ impl Pi {
                     self.cancels.retain(|id| sent.iter().any(|s| s.id == *id && s.said == Said::Nothing));
                     tl.notice(Level::Warning, format!("Pi didn't take the message back: {why}"), None);
                 }
+                Effect::History => tl.notice(Level::Warning, format!("Couldn't show the conversation's history: {why}"), None),
                 Effect::State | Effect::Models | Effect::Levels | Effect::Stats | Effect::Commands | Effect::Resent | Effect::Setting => {
                     tl.notice(Level::Warning, format!("Pi said no: {why}"), None);
                 }
@@ -244,6 +287,10 @@ impl Pi {
             return;
         }
         match effect {
+            Effect::History => {
+                let Some(Messages { messages }) = read(data, tl) else { return };
+                self.replay(messages, tl);
+            }
             Effect::State => {
                 let Some(state) = read::<State>(data, tl) else { return };
                 self.session = state.session_file;
@@ -460,6 +507,10 @@ impl Adapter for Pi {
     }
 
     fn initialize(&mut self, _tl: &mut Timeline, out: &mut Writes) {
+        // First, so it shows before anything Pi says after.
+        if self.session.is_some() {
+            self.command(Effect::History, out, |id| Out::GetMessages { id });
+        }
         self.command(Effect::State, out, |id| Out::GetState { id });
         self.command(Effect::Models, out, |id| Out::GetAvailableModels { id });
         self.command(Effect::Levels, out, |id| Out::GetAvailableThinkingLevels { id });

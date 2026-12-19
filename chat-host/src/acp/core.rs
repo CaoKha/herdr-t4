@@ -201,6 +201,8 @@ pub struct Acp<P: Profile> {
     refs: Refs,
     /// The turn's tool calls by the agent's id: their card, and the call as far as it's known.
     tools: HashMap<String, (ItemId, ToolUpdate)>,
+    /// The person's message a load's replay is spelling out.
+    past_prompt: String,
     settings: Settings,
     defaults: Defaults,
     /// The defaults' settings not answered yet.
@@ -225,6 +227,7 @@ impl<P: Profile> Acp<P> {
             streaming: None,
             refs: Refs::default(),
             tools: HashMap::new(),
+            past_prompt: String::new(),
             settings: Settings::default(),
             defaults,
             settling: 0,
@@ -314,6 +317,7 @@ impl<P: Profile> Acp<P> {
                     self.fail(tl);
                     return Ok(());
                 };
+                self.end_replay(tl);
                 self.session = Session::Open { id, saved: loaded };
                 self.settings.read(opened);
                 self.settings.show(tl);
@@ -359,6 +363,9 @@ impl<P: Profile> Acp<P> {
                 self.fail(tl);
             }
             Effect::Open { loaded: true } => {
+                // What the replay showed belongs to the session that didn't load.
+                self.end_replay(tl);
+                tl.reset();
                 tl.notice(Level::Warning, format!("Couldn't resume the {} session ({why}); started a new one.", P::NAME), None);
                 self.session = Session::Pending(None);
                 self.open_session(out);
@@ -400,6 +407,19 @@ impl<P: Profile> Acp<P> {
         }
     }
 
+    fn show_past_prompt(&mut self, tl: &mut Timeline) {
+        if !self.past_prompt.is_empty() {
+            tl.add_user(std::mem::take(&mut self.past_prompt));
+        }
+    }
+
+    /// The load's replay is over. The timeline is idle, so a call it left running shows stopped.
+    fn end_replay(&mut self, tl: &mut Timeline) {
+        self.show_past_prompt(tl);
+        self.close_text(tl);
+        self.tools.clear();
+    }
+
     fn on_update(&mut self, update: Update, tl: &mut Timeline) {
         match update {
             Update::Message { content: Content::Text { text } } => self.say(false, &text, tl),
@@ -419,7 +439,7 @@ impl<P: Profile> Acp<P> {
                 self.settings.show(tl);
             }
             Update::Info { title: Some(title) } if !title.is_empty() => tl.update_state(|s| s.title = Some(title)),
-            Update::Message { content: Content::Other } | Update::Thought { content: Content::Other } | Update::Info { .. } | Update::Other => {}
+            Update::Message { content: Content::Other } | Update::Thought { content: Content::Other } | Update::Info { .. } | Update::User { .. } | Update::Other => {}
         }
     }
 
@@ -545,11 +565,18 @@ impl<P: Profile> Adapter for Acp<P> {
                 let UpdateEvent { session_id, update } = read(params)?;
                 if self.own(&session_id) {
                     self.on_update(update, tl);
-                } else if matches!(&self.session, Session::Pending(Some(id)) if *id == session_id)
-                    && matches!(update, Update::Usage { .. } | Update::Info { .. } | Update::Mode { .. } | Update::Options { .. })
-                {
-                    // A load replays the session before it answers: only where it stands shows.
-                    self.on_update(update, tl);
+                } else if matches!(&self.session, Session::Pending(Some(id)) if *id == session_id) {
+                    // A load replays the session before it answers, as it streamed.
+                    match update {
+                        Update::User { content: Content::Text { text } } => {
+                            self.close_text(tl);
+                            self.past_prompt.push_str(&text);
+                        }
+                        update => {
+                            self.show_past_prompt(tl);
+                            self.on_update(update, tl);
+                        }
+                    }
                 }
                 Ok(())
             }

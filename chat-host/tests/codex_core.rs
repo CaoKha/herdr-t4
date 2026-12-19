@@ -106,6 +106,69 @@ fn a_thread_that_cant_be_resumed_starts_a_new_one_and_says_so() {
 }
 
 #[test]
+fn a_resumed_thread_shows_its_latest_turns_then_sends_what_waited() {
+    let (mut rig, open) = Rig::starting(Some(THREAD));
+    rig.answer(&open, json!({ "thread": { "id": THREAD } }));
+    let list = rig.wrote().into_iter().find(|w| w["method"] == "thread/turns/list").expect("the turns are asked for");
+    assert_eq!((list["params"]["threadId"].as_str(), list["params"]["sortDirection"].as_str()), (Some(THREAD), Some("desc")));
+    let (_, wrote) = rig.send("next", How::Send);
+    assert!(Rig::methods(&wrote).is_empty(), "the message waits for the history");
+    let turns = json!([
+        { "items": [
+            { "type": "userMessage", "id": "i3", "content": [{ "type": "text", "text": "and then?" }] },
+            { "type": "someNewKind", "id": "i4" },
+            { "type": "agentMessage", "id": "i5", "text": "Then this." },
+        ] },
+        { "items": [
+            { "type": "userMessage", "id": "i1", "content": [{ "type": "text", "text": "first" }] },
+            { "type": "agentMessage", "id": "i2", "text": "Done." },
+            { "type": "commandExecution", "id": "i6", "command": "make", "cwd": "/w", "status": "inProgress", "commandActions": [] },
+            { "type": "commandExecution", "unreadable": true },
+        ] },
+    ]);
+    rig.answer(&list, json!({ "data": turns, "nextCursor": "older" }));
+    let shown: Vec<String> = rig
+        .tl
+        .items()
+        .iter()
+        .map(|it| match &it.body {
+            Body::User { text, .. } => format!("user: {text}"),
+            Body::Text { text, .. } => format!("text: {text}"),
+            Body::Notice { text, .. } => format!("notice: {text}"),
+            Body::Tool(t) => format!("Tool({:?})", t.status),
+            other => format!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        ["notice: Showing the last 50 turns of this conversation.", "user: first", "text: Done.", "Tool(Stopped)", "user: and then?", "text: Then this."]
+    );
+    assert_eq!(Rig::methods(&rig.wrote()), ["turn/start"], "then what waited goes");
+}
+
+#[test]
+fn history_codex_cant_list_is_said_and_the_chat_goes_on() {
+    let (mut rig, open) = Rig::starting(Some(THREAD));
+    rig.answer(&open, json!({ "thread": { "id": THREAD } }));
+    let list = rig.wrote().into_iter().find(|w| w["method"] == "thread/turns/list").expect("the turns are asked for");
+    rig.send("next", How::Send);
+    rig.refuse(&list, -32601);
+    assert!(rig.notices(Level::Warning)[0].starts_with("Couldn't show the conversation's history"));
+    assert_eq!(Rig::methods(&rig.wrote()), ["turn/start"]);
+}
+
+#[test]
+fn history_codex_answers_unreadably_is_said_and_the_chat_goes_on() {
+    let (mut rig, open) = Rig::starting(Some(THREAD));
+    rig.answer(&open, json!({ "thread": { "id": THREAD } }));
+    let list = rig.wrote().into_iter().find(|w| w["method"] == "thread/turns/list").expect("the turns are asked for");
+    rig.send("next", How::Send);
+    rig.answer(&list, json!({ "data": "not a list" }));
+    assert!(rig.notices(Level::Warning)[0].starts_with("Couldn't show the conversation's history"));
+    assert_eq!(Rig::methods(&rig.wrote()), ["turn/start"]);
+}
+
+#[test]
 fn a_message_sent_during_a_turn_waits_for_it_and_can_be_taken_back() {
     let mut rig = Rig::open();
     rig.running("one", "u-1");

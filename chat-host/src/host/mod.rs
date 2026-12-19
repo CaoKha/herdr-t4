@@ -7,7 +7,7 @@ mod terminal;
 
 use crate::acp::{self, Acp, Agy, Defaults, Devin, Omp};
 use crate::adapter::{Adapter, How};
-use crate::claude::Claude;
+use crate::claude::{self, Claude};
 use crate::codex::Codex;
 use crate::pi::Pi;
 use crate::shell::{self, COMMANDS_WAITING, Command, Listener, Start, View};
@@ -277,7 +277,11 @@ pub async fn serve(o: Options) -> Result<(), Error> {
     let start = Start { program: o.program.unwrap_or_else(|| o.agent.id().into()), cwd: o.cwd.clone(), after_pid: o.after_pid };
     match o.agent {
         Agent::Agy => shell::run(Acp::<Agy>::new(o.cwd, o.session, acp::agy_defaults()), start, rx, view).await,
-        Agent::Claude => shell::run(Claude::new(o.session), start, rx, view).await,
+        Agent::Claude => {
+            let history = o.session.as_deref().and_then(|id| claude::history::transcript(&crate::tui::Dirs::from_env().claude, &o.cwd, id));
+            let claude = Claude::new(o.session);
+            shell::run(match history { Some(f) => claude.with_history(f), None => claude }, start, rx, view).await
+        }
         Agent::Codex => shell::run(Codex::new(o.cwd, o.session), start, rx, view).await,
         Agent::Devin => shell::run(Acp::<Devin>::new(o.cwd, o.session, Defaults::default()), start, rx, view).await,
         Agent::Omp => shell::run(Acp::<Omp>::new(o.cwd, o.session, Defaults::default()), start, rx, view).await,
