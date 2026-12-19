@@ -417,27 +417,18 @@ if [ "$chat" = true ]; then
     f="$tpl_dir/$a-chat.md"
     if [ -f "$f" ] && ! grep -qx 'installed-by: herdr-chat' "$f"; then continue; fi
     case $a in (pi) name=Pi ;; (claude) name="Claude Code" ;; (codex) name=Codex ;; (agy) name=Antigravity ;; (devin) name=Devin ;; (*) name=$a ;; esac
-    # The new chat's host, once one is installed (this run's or an earlier one's), runs the agents it knows.
+    # The new chat's host, once one is installed (this run's or an earlier one's).
     command="'$chat_home/current/bin/herdr-chat-subagent' --provider $a"
-    case $a in (claude|pi) [ ! -x "$host_home/current/t4-chat-host" ] || command="'$host_home/current/t4-chat-host' run --agent $a --program '$(printf '%s' "$agents" | jq -r --arg a "$a" '.[$a]')' --hc '$hc'" ;; esac
+    [ ! -x "$host_home/current/t4-chat-host" ] || command="'$host_home/current/t4-chat-host' run --agent $a --program '$(printf '%s' "$agents" | jq -r --arg a "$a" '.[$a]')' --hc '$hc'"
     { mkdir -p "$tpl_dir" && cat > "$f"; } 2>/dev/null <<EOF || chat_say "couldn't write $f"
 ---
-description: $name as a sub-agent the person can open as a chat in Herdr (its row in the agents list). Give it the task in hc run.
+description: Use this for any $name sub-agent, so the person can open it as a chat in Herdr; \`hc run -- $a\` only when you need its terminal UI. Give it the task in hc run.
 command: env 'HERDR_APP_HOME=$app' $command
 installed-by: herdr-chat
 ---
 You are a sub-agent: another agent started you with hc run and gave you the task below. Stay within it. The person may also write to you here.
 EOF
   done
-  # The note telling each agent to start its sub-agents so, in its own instruction file (~/.claude/CLAUDE.md, …), with the
-  # record of what it added in data/herdr-chat.
-  mkdir -p "$app/data/herdr-chat"
-  if out=$("$node" "$src/chat/install/instructions.ts" install "$app" 2>&1); then
-    chat_lines="$chat_lines$(printf '%s\n' "$out" | grep -E 'added the sub-agents note|updated the sub-agents note' | sed 's/^herdr-chat: /chat: /')
-"
-  else
-    chat_say "the sub-agents notes weren't written: $out"
-  fi
   # Pi's lock extension: a TUI doesn't write a session a chat has open, and labels its terminal with its session.
   pi_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
   ext="$pi_dir/extensions/herdr-chat-lock.ts"
@@ -450,7 +441,7 @@ EOF
   fi
 fi
 if [ "$remove_chat" = true ]; then
-  # What an install put in: its mods and builds, the templates it marked, its notes (by their record) and Pi's extension
+  # What an install put in: its mods and builds, the templates it marked and Pi's extension
   # while it's ours unchanged. The person's chat settings and chats' records in data/herdr-chat stay.
   for d in "$app/mods/chat" "$app/mods/new-chat" "$chat_home" "$host_home"; do
     [ ! -e "$d" ] || { rm -rf "$d" && chat_say "removed $d"; }
@@ -459,25 +450,23 @@ if [ "$remove_chat" = true ]; then
     [ -f "$f" ] && grep -qx 'installed-by: herdr-chat' "$f" && grep -qF "HERDR_APP_HOME=$app'" "$f" || continue
     if rm -f "$f"; then chat_say "removed $f"; else chat_say "couldn't remove $f"; fi
   done
-  if [ -f "$app/data/herdr-chat/install-instructions.json" ]; then
-    # The note names the templates, one set for every home: it stays while another home's are there.
-    other=$(grep -lx 'installed-by: herdr-chat' "$tpl_dir"/*-chat.md 2>/dev/null | head -n 1 || :)
-    if [ -n "$other" ]; then
-      chat_say "kept the sub-agents notes: another home's chat templates use them ($other)"
-    elif ! node_ok; then
-      chat_say "the sub-agents notes stay: taking them out needs Node 24.2 or newer; then run update.sh --without-chat again"
-    elif out=$("$node" "$src/chat/install/instructions.ts" uninstall "$app" 2>&1); then
-      chat_lines="$chat_lines$(printf '%s\n' "$out" | sed 's/^herdr-chat: /chat: /')
-"
-    else
-      chat_say "the sub-agents notes weren't taken out: $out"
-    fi
-  fi
   ext="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/extensions/herdr-chat-lock.ts"
   if cmp -s "$src/chat/extension/herdr-chat-lock.ts" "$ext"; then
     if rm -f "$ext"; then chat_say "removed $ext (restart running Pi TUIs to unload it)"; else chat_say "couldn't remove $ext"; fi
   elif [ -f "$ext" ] && [ "$want_chat" = false ]; then
     chat_say "kept $ext: it isn't this version's, so it may be yours or another install's; delete it if nothing uses it"
+  fi
+fi
+# The sub-agents note older updates put in the agents' instructions: the templates' descriptions say it now. herdr-chat's
+# own install keeps its record there too.
+if [ "$theirs" = false ] && [ -f "$app/data/herdr-chat/install-instructions.json" ]; then
+  if ! command -v node >/dev/null; then
+    chat_say "the old sub-agents note stays in your agents' instructions: taking it out needs node; run update.sh again with node on PATH"
+  elif out=$(node "$src/scripts/remove-subagents-note.mjs" "$app" 2>&1); then
+    [ -z "$out" ] || chat_lines="$chat_lines$(printf '%s\n' "$out" | sed 's/^/chat: /')
+"
+  else
+    chat_say "the old sub-agents note wasn't taken out: $out"
   fi
 fi
 if [ -n "$key_changes" ]; then printf '%s\n' "$key_changes"; fi

@@ -119,6 +119,13 @@ mkdir -p "$app/data/herdr-t4/chat/donor"
 cp "$src/chat/package-lock.json" "$app/data/herdr-t4/chat/donor/"
 cp -R "$src/chat/node_modules" "$app/data/herdr-t4/chat/donor/"
 : > "$NPM_LOG"
+# An older update's sub-agents note: it goes the once its record says, with the separator it added, and a file it made.
+note=$(printf '%s\n' '<!-- herdr-chat:subagents begin -->' '## Sub-agents in Herdr' 'old text' '<!-- herdr-chat:subagents end -->')
+printf 'mine\n\n%s\n' "$note" > "$HOME/.claude/CLAUDE.md"
+printf '%s\n' "$note" > "$HOME/.pi/agent/AGENTS.md"
+mkdir -p "$app/data/herdr-chat"
+jq -n --arg c "$HOME/.claude/CLAUDE.md" --arg p "$HOME/.pi/agent/AGENTS.md" \
+  '{files: {($c): {sep: "\n", created: false}, ($p): {sep: "", created: true}}}' > "$app/data/herdr-chat/install-instructions.json"
 out=$(update)
 if [ "$(mode "$layout")" != 644 ] || [ "$(mode "$app/keys.json")" != 640 ]; then
   echo 'FAIL check-update: update changed layout or keys permissions'
@@ -173,18 +180,22 @@ ok test ! -e "$app/data/herdr-t4/chat/donor"
 ok test "$("$host" build | jq -r .build)" = "$(jq -r .build "$cfg")"
 is '[.host, .node, .hc, .build] | map(type) | unique' "$cfg" '["string"]'
 is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands,t4-chat-commands
-# Sub-agents: an hc template per agent on PATH naming the current build, the new chat's host for the agents it runs (one
-# that isn't the chat's is left alone), the note in each agent's instructions, once however often it runs, and Pi's lock
-# extension.
+# Sub-agents: an hc template per agent on PATH naming the new chat's host (one that isn't the chat's is left alone), the
+# old note out of the agents' instructions, and Pi's lock extension.
 tpl="$XDG_CONFIG_HOME/herdr-core/templates"
 # (Templates are the person's, one set: the last home updated is the one they name.)
 ok grep -qxE "command: env 'HERDR_APP_HOME=.*' '.*/data/herdr-t4/chat-host/current/t4-chat-host' run --agent pi --program '$tmp/bin/pi' --hc '$tmp/bin/hc'" "$tpl/pi-chat.md"
 ok test "$(cat "$tpl/claude-chat.md")" = mine
 ok test "$(readlink "$app/data/herdr-t4/chat/current")" = "$(basename "$(dirname "$(dirname "$host")")")"
 ok cmp -s "$src/chat/extension/herdr-chat-lock.ts" "$HOME/.pi/agent/extensions/herdr-chat-lock.ts"
-ok grep -qF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md"
-ok test -f "$app/data/herdr-chat/install-instructions.json"
-printf '%s\n' "$out" | grep -F "weren't written" && { echo "FAIL check-update: the notes were reported unwritten"; fail=1; }
+echo mine > "$tmp/mine"
+ok cmp -s "$tmp/mine" "$HOME/.claude/CLAUDE.md"
+ok test ! -e "$HOME/.pi/agent/AGENTS.md"
+ok test ! -e "$app/data/herdr-chat/install-instructions.json"
+printf '%s\n' "$out" | grep -F "chat: took the sub-agents note out of $HOME/.claude/CLAUDE.md" >/dev/null || { echo "FAIL check-update: the note's removal wasn't said: $out"; fail=1; }
+# A note with no record (another install's) stays.
+printf '\n%s\n' "$note" >> "$HOME/.claude/CLAUDE.md"
+cp "$HOME/.claude/CLAUDE.md" "$tmp/claude.md"
 # The new chat's host: cargo builds it once, into a build named by its source.
 host_home="$app/data/herdr-t4/chat-host"
 host_builds() { find "$host_home" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -exec basename {} \; | sort | tr '\n' ' '; }
@@ -213,7 +224,7 @@ chmod +x "$tmp/elsewhere-zz"
 jq --arg p "$tmp/elsewhere-zz" '.devin = $p | .agy = "/nowhere/agy"' "$cfg" > "$tmp/cfg.json" && cp "$tmp/cfg.json" "$cfg"
 PATH="$tmp/bin:$(dirname "$(command -v node)"):/usr/bin:/bin" HERDR_APP_HOME="$app" "$src/scripts/update.sh" >/dev/null
 is .devin "$cfg" "$tmp/elsewhere-zz"
-ok grep -qxE "command: env 'HERDR_APP_HOME=.*' '.*/data/herdr-t4/chat/current/bin/herdr-chat-subagent' --provider devin" "$tpl/devin-chat.md"
+ok grep -qxE "command: env 'HERDR_APP_HOME=.*' '.*/data/herdr-t4/chat-host/current/t4-chat-host' run --agent devin --program '$tmp/elsewhere-zz' --hc '$tmp/bin/hc'" "$tpl/devin-chat.md"
 is 'has("agy")' "$cfg" false
 ok test "$(jq -r .host "$cfg")" = "$host"
 ok test ! -e "$app/data/herdr-t4/chat/old1-1"
@@ -222,7 +233,7 @@ ok test "$(host_builds)" = "$built""hold2 hold3 "
 ok test "$(readlink "$host_home/current")" = "${built% }"
 ok test "$(wc -l < "$CARGO_LOG")" -eq "$builds"
 is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands,t4-chat-commands
-ok test "$(grep -c '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md")" = 1
+ok cmp -s "$tmp/claude.md" "$HOME/.claude/CLAUDE.md"
 ok test -d "$app/data/herdr-t4/chat/current/host"
 
 # A template it can't write (read-only, a dotfiles manager's) is said, and the rest still installs.
@@ -253,22 +264,20 @@ sed "s|HERDR_APP_HOME=$app'|HERDR_APP_HOME=/other'|" "$tpl/pi-chat.md" > "$tpl/c
 ext="$HOME/.pi/agent/extensions/herdr-chat-lock.ts"
 echo '// mine' >> "$ext"
 echo '{}' > "$app/data/herdr-chat/settings.json"
+echo '{"files":{}}' > "$app/data/herdr-chat/install-instructions.json"
 jq '.["layout:herdr-t4"]["cmd-j"] = "mod.open:new-chat"' "$app/keys.json" > "$tmp/keys.json" && cp "$tmp/keys.json" "$app/keys.json"
 out=$(HERDR_APP_HOME="$app" "$src/scripts/update.sh" --without-chat)
-for gone in "$app/mods/chat" "$app/mods/new-chat" "$app/data/herdr-t4/chat" "$host_home" "$tpl/pi-chat.md"; do
+for gone in "$app/mods/chat" "$app/mods/new-chat" "$app/data/herdr-t4/chat" "$host_home" "$tpl/pi-chat.md" "$app/data/herdr-chat/install-instructions.json"; do
   ok test ! -e "$gone"
 done
 ok test -f "$tpl/codex-chat.md"
 ok test -f "$ext"
 printf '%s\n' "$out" | grep -F "kept $ext" >/dev/null || { echo "FAIL check-update: a kept Pi extension wasn't said: $out"; fail=1; }
 printf '%s\n' "$out" | grep -F 'removed: cmd-j = mod.open:new-chat in layout:herdr-t4' >/dev/null || { echo "FAIL check-update: a removed key wasn't said: $out"; fail=1; }
-# The note names the templates: it stays while the other home's are there, and goes with them.
-ok grep -qF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md"
 rm "$tpl/codex-chat.md" "$ext"
 HERDR_APP_HOME="$app" "$src/scripts/update.sh" --without-chat >/dev/null
 ok test "$(cat "$tpl/claude-chat.md")" = mine
 ok test -f "$app/data/herdr-chat/settings.json"
-grep -qsF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md" && { echo "FAIL check-update: the note stayed"; fail=1; }
 is '[.floating[].id] | join(",")' "$layout" tabs-keys
 is '[.. | strings | select(. == "mod.open:new-chat")] | length' "$app/keys.json" 0
 is 'has("mod:new-chat")' "$app/keys.json" false
@@ -281,7 +290,6 @@ HERDR_APP_HOME="$app" "$src/scripts/update.sh" --with-chat >/dev/null
 ok test -f "$app/mods/new-chat/main.js"
 is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands,t4-chat-commands
 is '.["layout:herdr-t4"]["cmd-i"]' "$app/keys.json" mod.open:new-chat
-ok grep -qF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md"
 out=$(update)
 ok test -f "$app/mods/new-chat/main.js"
 
@@ -307,12 +315,18 @@ ok test ! -e "$no_npm/home/mods/new-chat"
 is '[.floating[].id] | join(",")' "$no_npm/home/layouts/herdr-t4.json" tabs-keys,t4-chat-commands
 printf '%s\n' "$out" | grep -F 'not installed, npm ci failed' >/dev/null || { echo "FAIL check-update: npm failing wasn't reported: $out"; fail=1; }
 # herdr-chat's own install (its mods marked .herdr-chat) is left as it is, with the block its new-chat answers.
+# Its note stays, with the record it keeps where the layout's older updates kept theirs.
 theirs="$tmp/theirs"
 cp -R "$app/." "$theirs"
 rm -rf "$theirs/mods/chat" "$theirs/mods/new-chat"
 mkdir -p "$theirs/mods/chat" "$theirs/mods/new-chat"
 touch "$theirs/mods/chat/.herdr-chat" "$theirs/mods/new-chat/main.js"
+mkdir -p "$HOME/.codex" && printf '%s\n' "$note" > "$HOME/.codex/AGENTS.md"
+echo '{"files":{}}' > "$theirs/data/herdr-chat/install-instructions.json"
 out=$(HERDR_APP_HOME="$theirs" "$src/scripts/update.sh")
+ok test -f "$theirs/data/herdr-chat/install-instructions.json"
+ok grep -qF '## Sub-agents in Herdr' "$HOME/.codex/AGENTS.md"
+rm "$HOME/.codex/AGENTS.md"
 ok test ! -e "$theirs/mods/chat/main.js"
 ok test ! -s "$theirs/mods/new-chat/main.js"
 is '[.floating[].id] | join(",")' "$theirs/layouts/herdr-t4.json" tabs-keys,new-chat-commands,t4-chat-commands
