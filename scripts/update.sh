@@ -398,7 +398,11 @@ if [ "$remove_chat" = true ]; then
     if rm -f "$f"; then chat_say "removed $f"; else chat_say "couldn't remove $f"; fi
   done
   if [ -f "$app/data/herdr-chat/install-instructions.json" ]; then
-    if ! node_ok; then
+    # The note names the templates, one set for every home: it stays while another home's are there.
+    other=$(grep -lx 'installed-by: herdr-chat' "$tpl_dir"/*-chat.md 2>/dev/null | head -n 1 || :)
+    if [ -n "$other" ]; then
+      chat_say "kept the sub-agents notes: another home's chat templates use them ($other)"
+    elif ! node_ok; then
       chat_say "the sub-agents notes stay: taking them out needs Node 24.2 or newer; then run update.sh --without-chat again"
     elif out=$("$node" "$src/chat/install/instructions.ts" uninstall "$app" 2>&1); then
       chat_lines="$chat_lines$(printf '%s\n' "$out" | sed 's/^herdr-chat: /chat: /')

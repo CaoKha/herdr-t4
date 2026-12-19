@@ -224,7 +224,10 @@ ok test -f "$tpl/codex-chat.md"
 ok test -f "$ext"
 printf '%s\n' "$out" | grep -F "kept $ext" >/dev/null || { echo "FAIL check-update: a kept Pi extension wasn't said: $out"; fail=1; }
 printf '%s\n' "$out" | grep -F 'removed: cmd-j = mod.open:new-chat in layout:herdr-t4' >/dev/null || { echo "FAIL check-update: a removed key wasn't said: $out"; fail=1; }
+# The note names the templates: it stays while the other home's are there, and goes with them.
+ok grep -qF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md"
 rm "$tpl/codex-chat.md" "$ext"
+HERDR_APP_HOME="$app" "$src/scripts/update.sh" --without-chat >/dev/null
 ok test "$(cat "$tpl/claude-chat.md")" = mine
 ok test -f "$app/data/herdr-chat/settings.json"
 grep -qsF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md" && { echo "FAIL check-update: the note stayed"; fail=1; }
@@ -462,4 +465,21 @@ worker=
 is '.traffic_lights' "$held/layouts/herdr-t4.json" "$(jq -c .traffic_lights "$src/layouts/herdr-t4.json")"
 is '[.. | objects | select(.id? == "sidebar") | .min][0]' "$held/layouts/herdr-t4.json" 208
 is .theme "$held/layouts/herdr-t4.json" win98
+
+# A save that stops --without-chat (here once the layout is swapped, before the chat goes) keeps the choice: the plain run
+# it asks for takes the chat out.
+conflict="$tmp/conflict"
+mkdir -p "$conflict/mods/workspace-status"
+touch "$conflict/mods/workspace-status/main.js"
+echo '{}' > "$conflict/keys.json"
+HERDR_APP_HOME="$conflict" "$src/scripts/update.sh" >/dev/null
+echo '{"global":{"mine":"binding"}}' > "$tmp/saved-keys.json"
+if PATH="$tmp/bin:$PATH" CHECK_UPDATE_ROLE=late HERDR_APP_HOME="$conflict" "$src/scripts/update.sh" --without-chat >/dev/null 2>&1; then
+  echo "FAIL check-update: a save didn't stop --without-chat"
+  fail=1
+fi
+ok test -f "$conflict/mods/chat/main.js"
+HERDR_APP_HOME="$conflict" "$src/scripts/update.sh" >/dev/null
+ok test ! -e "$conflict/mods/chat"
+is .global.mine "$conflict/keys.json" binding
 exit "$fail"
