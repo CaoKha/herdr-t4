@@ -139,16 +139,19 @@ pub enum PermissionMode {
     Default,
     AcceptEdits,
     Plan,
+    /// Claude decides per tool call.
+    Auto,
 }
 
 impl PermissionMode {
-    pub const ALL: [Self; 3] = [Self::Default, Self::AcceptEdits, Self::Plan];
+    pub const ALL: [Self; 4] = [Self::Default, Self::AcceptEdits, Self::Plan, Self::Auto];
 
     pub const fn id(self) -> &'static str {
         match self {
             Self::Default => "default",
             Self::AcceptEdits => "acceptEdits",
             Self::Plan => "plan",
+            Self::Auto => "auto",
         }
     }
 
@@ -157,6 +160,7 @@ impl PermissionMode {
             Self::Default => "Ask before edits",
             Self::AcceptEdits => "Accept edits",
             Self::Plan => "Plan",
+            Self::Auto => "Auto",
         }
     }
 }

@@ -203,6 +203,8 @@ fn settings_change_once_claude_says_yes() {
     assert_eq!((rig.tl.state().mode.as_deref(), rig.notices(Level::Warning).len()), (None, 1), "a refusal is said, the mode stays");
     rig.claude.set(Setting::Mode, "yolo".into(), &mut rig.tl, &mut rig.out);
     assert_eq!((rig.wrote().len(), rig.notices(Level::Warning).len()), (0, 2), "a mode Claude doesn't have isn't asked for");
+    rig.claude.set(Setting::Mode, "auto".into(), &mut rig.tl, &mut rig.out);
+    assert_eq!(rig.wrote().remove(0)["request"], json!({ "subtype": "set_permission_mode", "mode": "auto" }), "Claude's auto mode is offered");
 }
 
 #[test]
