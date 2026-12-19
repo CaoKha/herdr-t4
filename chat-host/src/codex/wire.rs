@@ -2,6 +2,7 @@
 //! adapter reads and writes them. Fields the chat doesn't use are left out; an item it doesn't know parses as `Other`.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -29,17 +30,19 @@ pub enum Call<'a> {
     TurnsList { thread_id: &'a str, limit: u32, sort_direction: &'static str, items_view: &'static str },
     #[serde(rename = "model/list")]
     ModelList {},
+    #[serde(rename = "skills/list")]
+    SkillsList { cwds: [&'a Path; 1] },
     #[serde(rename = "turn/start", rename_all = "camelCase")]
     TurnStart {
         thread_id: &'a str,
-        input: [Input<'a>; 1],
+        input: Vec<Input<'a>>,
         client_user_message_id: String,
         /// Thinking shows only summed up; once set, it sticks.
         #[serde(skip_serializing_if = "Option::is_none")]
         summary: Option<&'static str>,
     },
     #[serde(rename = "turn/steer", rename_all = "camelCase")]
-    TurnSteer { thread_id: &'a str, expected_turn_id: &'a str, input: [Input<'a>; 1], client_user_message_id: String },
+    TurnSteer { thread_id: &'a str, expected_turn_id: &'a str, input: Vec<Input<'a>>, client_user_message_id: String },
     #[serde(rename = "turn/interrupt", rename_all = "camelCase")]
     TurnInterrupt { thread_id: &'a str, turn_id: &'a str },
     #[serde(rename = "thread/settings/update", rename_all = "camelCase")]
@@ -66,7 +69,9 @@ pub struct Capabilities {
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Input<'a> {
-    Text { text: &'a str, text_elements: [(); 0] },
+    Text { text: Cow<'a, str>, text_elements: [(); 0] },
+    /// A skill the message names as `$name`.
+    Skill { name: &'a str, path: &'a str },
 }
 
 /// A change to the thread's settings, as the next turns take them.
@@ -179,6 +184,51 @@ pub struct PastTurn {
 #[derive(Debug, Deserialize)]
 pub struct Started {
     pub turn: Turn,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Skills {
+    #[serde(default)]
+    pub data: Vec<SkillsEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SkillsEntry {
+    #[serde(default)]
+    pub skills: Vec<Skill>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Skill {
+    pub name: String,
+    pub path: String,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    pub description: Option<String>,
+    pub short_description: Option<String>,
+    pub interface: Option<SkillInterface>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillInterface {
+    pub short_description: Option<String>,
+}
+
+impl Skill {
+    /// Its short description, else its description.
+    pub fn summary(&self) -> Option<String> {
+        [self.interface.as_ref().and_then(|i| i.short_description.as_ref()), self.short_description.as_ref(), self.description.as_ref()]
+            .into_iter()
+            .flatten()
+            .find(|d| !d.is_empty())
+            .cloned()
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -436,6 +486,8 @@ impl Item {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum UserContent {
     Text { text: String },
+    /// A skill the message names as `$name`.
+    Skill { name: String },
     #[serde(other)]
     Other,
 }

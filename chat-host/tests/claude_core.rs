@@ -395,3 +395,13 @@ fn the_result_says_the_cost_and_the_context_window() {
     let u = rig.tl.state().usage;
     assert_eq!((u.context_window, u.cost), (Some(1_000_000), Some(0.5)));
 }
+
+#[test]
+fn its_commands_are_what_a_message_can_start_with() {
+    let mut rig = Rig::new();
+    rig.claude.initialize(&mut rig.tl, &mut rig.out);
+    let init = rig.wrote().remove(0);
+    rig.respond(&init, json!({ "commands": [{ "name": "review", "description": "Review a diff", "argumentHint": "" }, { "name": "compact", "description": "" }, { "name": "theme", "description": "Change the theme" }] }));
+    let c: Vec<_> = rig.tl.state().commands.iter().map(|c| (c.name.as_str(), c.description.as_deref())).collect();
+    assert_eq!(c, [("review", Some("Review a diff")), ("compact", None)]);
+}

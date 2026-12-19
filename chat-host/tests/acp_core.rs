@@ -535,3 +535,12 @@ fn a_loads_replay_shows_where_the_session_stands() {
     rig.answer(&open, json!({}));
     assert_eq!((rig.tl.state().usage.context_tokens, rig.tl.state().title.as_deref()), (Some(4200), Some("Old")));
 }
+
+#[test]
+fn its_commands_are_the_ones_it_says_are_available() {
+    let mut rig = Rig::<Omp>::open();
+    rig.line(json!({ "method": "session/update", "params": { "sessionId": SESSION, "update": { "sessionUpdate": "available_commands_update",
+        "availableCommands": [{ "name": "plan", "description": "Plan first", "input": null }] } } }));
+    let c: Vec<_> = rig.tl.state().commands.iter().map(|c| (c.name.as_str(), c.description.as_deref())).collect();
+    assert_eq!(c, [("plan", Some("Plan first"))]);
+}

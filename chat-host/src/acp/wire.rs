@@ -275,12 +275,20 @@ pub enum Update {
     Mode { current_mode_id: String },
     #[serde(rename = "session_info_update")]
     Info { title: Option<String> },
+    #[serde(rename = "available_commands_update", rename_all = "camelCase")]
+    Commands { available_commands: Vec<AvailableCommand> },
     /// The person's own message, which only a load's replay says.
     #[serde(rename = "user_message_chunk")]
     User { content: Content },
     /// Plans, commands…
     #[serde(other)]
     Other,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AvailableCommand {
+    pub name: String,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

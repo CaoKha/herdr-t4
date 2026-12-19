@@ -7,7 +7,7 @@ use super::wire::{
     SessionState, SetMode, Status, StreamEvent, Suggestion, System, ToolRequest, UnknownMode, UserBlock, UserContent,
 };
 use crate::adapter::{Adapter, Answer, How, Picked, Setting, Writes, said};
-use crate::timeline::{Ask, Call, Choice, ChoiceKind, Done, ItemId, Level, Mode, Model, Question, QuestionOption, Timeline};
+use crate::timeline::{Ask, Call, Choice, ChoiceKind, Command, Done, ItemId, Level, Mode, Model, Question, QuestionOption, Timeline};
 use serde::Deserialize;
 use serde::de::Error as _;
 use serde_json::{Map, Value};
@@ -193,6 +193,12 @@ fn decide<'a>(pending: &'a PendingAsk, ask: &'a Ask, answer: &'a Answer) -> Opti
     }
 }
 
+/// Claude Code's commands that do something only in its terminal UI.
+const TUI_ONLY: &[&str] = &[
+    "doctor", "color", "focus", "reload-plugins", "theme", "login", "logout", "config", "terminal-setup", "statusline", "vim", "ide", "resume", "exit",
+    "quit", "install-github-app", "keybindings",
+];
+
 impl Claude {
     /// For `session`, a conversation to continue, else a new one.
     pub fn new(session: Option<String>) -> Self {
@@ -302,6 +308,7 @@ impl Claude {
                     }
                     s.models = init.models.into_iter().map(|m| Model { id: m.value, name: m.display_name }).collect();
                     s.modes = PermissionMode::ALL.map(|m| Mode { id: m.id().to_owned(), label: m.label().to_owned() }).into();
+                    s.commands = init.commands.into_iter().filter(|c| !TUI_ONLY.contains(&c.name.as_str())).map(|c| Command::new(c.name, c.description)).collect();
                     if let Some(mode) = init.current_permission_mode {
                         s.mode = Some(mode);
                     }

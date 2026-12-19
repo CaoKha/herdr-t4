@@ -7,7 +7,7 @@ use super::wire::{
     Permitted, Prompted, Refusal, Reply, Request, RequestId, RpcError, StopReason, ToolUpdate, Update, UpdateEvent, Initialize,
 };
 use crate::adapter::{Adapter, Answer, How, Setting, Writes, said};
-use crate::timeline::{Ask, Call as Shown, Choice, ChoiceKind, Done, ItemId, Known, Level, Mode, Model, Timeline};
+use crate::timeline::{Ask, Call as Shown, Choice, ChoiceKind, Command, Done, ItemId, Known, Level, Mode, Model, Timeline};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
@@ -439,6 +439,9 @@ impl<P: Profile> Acp<P> {
                 self.settings.show(tl);
             }
             Update::Info { title: Some(title) } if !title.is_empty() => tl.update_state(|s| s.title = Some(title)),
+            Update::Commands { available_commands } => tl.update_state(|s| {
+                s.commands = available_commands.into_iter().map(|c| Command::new(c.name, c.description)).collect();
+            }),
             Update::Message { content: Content::Other } | Update::Thought { content: Content::Other } | Update::Info { .. } | Update::User { .. } | Update::Other => {}
         }
     }

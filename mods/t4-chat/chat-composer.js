@@ -6,11 +6,14 @@ import { v_flex, h_flex, Textarea, TextView } from "gpui-base";
 import { alpha } from "./color.js";
 import { button, ghostButton } from "./button.js";
 import { inlineMenu } from "./inline-menu.js";
+import { menuRow } from "./menu-row.js";
 import { glow, tip } from "./tip.js";
 import { ui } from "./layout-settings.js";
 import { COLUMN, icon } from "./timeline.js";
 
 export const inputAsk = (chat) => chat.items.find((x) => x.kind === "ask" && x.ask === "input") ?? null;
+/** The open question or choice, which has its panel on the composer. */
+export const panelAsk = (chat) => chat.items.find((x) => x.kind === "ask" && (x.ask === "question" || x.ask === "choose")) ?? null;
 
 /**
  * One question's answer, as T3's: what was typed (where the question takes it) goes in place of the pick where only one
@@ -22,6 +25,15 @@ export function answerOf(q, picks, typed) {
   const options = other && !q.multiple ? [] : [...picks].sort((a, b) => a - b);
   if (!other && !options.length) return null;
   return other ? { options, other } : { options };
+}
+
+/** The commands a message typed so far as `/query` can become, at most `max`: names that start with the query, then
+ *  names that have it. None once anything follows the name. */
+export function slashMatches(text, commands, max = 8) {
+  const m = /^\/(\S*)$/.exec(text);
+  if (!m || !commands?.length) return [];
+  const q = m[1].toLowerCase(), name = (c) => c.name.toLowerCase();
+  return [...commands.filter((c) => name(c).startsWith(q)), ...commands.filter((c) => !name(c).startsWith(q) && name(c).includes(q))].slice(0, max);
 }
 
 /** "42%" of the context window, one decimal under 10. */
@@ -115,11 +127,25 @@ function footer(view, t, chat) {
     .child(primary(view, t, { busy, typed, linked: Boolean(view.link), answers: Boolean(inputAsk(chat)) }));
 }
 
+// The commands for the `/` being typed, on the box's top edge as a question's panel, in menu rows.
+function slashPanel(view, t, items) {
+  return v_flex().id("t4-chat-slash").mx(22).mb(-1).p(4).rounded_t(16).border_1().border_color(t.border).bg(t.popover)
+    .children(items.map((c, i) => menuRow(view, t, `t4-chat-slash-${i}`, {
+      at: [view.slash, "at", i],
+      label: h_flex().gap(8).min_w(0).child(div().flex_none().child(`/${c.name}`))
+        .when(Boolean(c.description), (h) => h.child(div().flex_1().min_w(0).truncate().text_size(ui(12)).text_color(t.dim).child(c.description))),
+      pick: (cx) => { view.pickSlash(c); cx.notify(); },
+      also: (row) => row.accessibility_label(`/${c.name}`),
+    })));
+}
+
 export function composer(view, t, chat) {
-  const ask = chat.items.find((x) => x.kind === "ask" && (x.ask === "question" || x.ask === "choose")), input = inputAsk(chat);
-  return h_flex().flex_none().w_full().px(16).pb(16).justify_center().child(v_flex().w_full().max_w(COLUMN)
+  const ask = panelAsk(chat), input = inputAsk(chat), slash = view.slashItems();
+  // Inside it, while commands show, the keys that pick one win over sending and stopping.
+  return h_flex().when(slash.length > 0, (h) => h.key_context("T4ChatSlash")).flex_none().w_full().px(16).pb(16).justify_center().child(v_flex().w_full().max_w(COLUMN)
     .when(chat.queue.length > 0, (v) => v.child(v_flex().pb(16).gap(12).children(chat.queue.map((m) => queued(view, t, m)))))
     .when(Boolean(ask), (v) => v.child(panel(view, t, ask)))
+    .when(slash.length > 0, (v) => v.child(slashPanel(view, t, slash)))
     .child(v_flex().rounded(16).border_1().border_color(t.border).bg(t.raised).shadow_xs()
       .child(div().px(16).pt(16).pb(8).child(Textarea.new(view.input).w_full().text_size(ui(14)).accessibility_label(input ? input.title : "Message")))
       .when(Boolean(input), (v) => v.child(h_flex().px(16).pb(4).gap(8).items_center().text_size(ui(12)).text_color(t.dim)

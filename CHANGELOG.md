@@ -2,6 +2,7 @@
 
 ## 2026-12-19
 
+- Typing `/` at the start of a chat message lists the agent's skills and commands, narrowing as you type: ↑/↓ choose, Enter or Tab puts one in the message, Escape closes the list. A Codex skill picked this way runs as the skill.
 - A chat that carries on a conversation (**Continue as chat**, a chat sub-agent's, a chat opened again) shows the conversation so far, as it would have shown it live: Claude Code's whole transcript (a sub-agent's steps not yet), Codex's last 50 turns, Pi's since its last compaction, and Antigravity's, omp's and Devin's as they replay it. A tool call the conversation left unanswered shows as stopped.
 - A file link or a tool's file in a chat opens in the Files panel, not in an editor. A file outside the space's folder gets a notice instead. Without the panel (another layout) or in a space over ssh, it still opens in an editor.
 - An agent picked in a tab's `+` menu opens in a chat (Claude Code, Codex, Pi, Antigravity, omp, Devin), in that space's folder. Settings → Agents → New agents open as: Terminal brings back its terminal UI. A space on another machine still gets the terminal UI.

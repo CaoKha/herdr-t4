@@ -6,7 +6,7 @@ use super::wire::{
     Record, Response, State, Stats, StopReason, Streaming, UiCall, UiReply, UiRequest, text_of, typed,
 };
 use crate::adapter::{Adapter, Answer, How, Setting, Writes};
-use crate::timeline::{Ask, Call, Done, ItemId, Level, Mode, Model, Timeline};
+use crate::timeline::{Ask, Call, Command, Done, ItemId, Level, Mode, Model, Timeline};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -319,7 +319,9 @@ impl Pi {
             }
             Effect::Commands => {
                 let Some(c) = read::<Commands>(data, tl) else { return };
-                self.commands = c.commands.into_iter().filter(|c| c.source == CommandSource::Extension).map(|c| c.name).collect();
+                self.commands = c.commands.iter().filter(|c| c.source == CommandSource::Extension).map(|c| c.name.clone()).collect();
+                let commands = c.commands.into_iter().map(|c| Command::new(c.name, c.description)).collect();
+                tl.update_state(|s| s.commands = commands);
             }
             Effect::Prompt(id) => match read::<Prompted>(data, tl).map(|p| p.disposition) {
                 Some(Disposition::Queued) => {

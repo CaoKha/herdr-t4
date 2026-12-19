@@ -115,7 +115,16 @@ pub enum Response {
 pub struct Initialized {
     #[serde(default)]
     pub models: Vec<ModelInfo>,
+    /// Its slash commands and skills.
+    #[serde(default)]
+    pub commands: Vec<CommandInfo>,
     pub current_permission_mode: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CommandInfo {
+    pub name: String,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

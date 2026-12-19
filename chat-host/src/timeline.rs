@@ -187,6 +187,22 @@ pub struct AgentState {
     pub mode: Option<String>,
     pub modes: Vec<Mode>,
     pub usage: Usage,
+    /// What a message can start with as `/name`.
+    pub commands: Vec<Command>,
+}
+
+/// A skill, a prompt or a command the agent runs when a message starts with `/name`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Command {
+    pub name: String,
+    pub description: Option<String>,
+}
+
+impl Command {
+    /// An empty description is none.
+    pub fn new(name: String, description: Option<String>) -> Self {
+        Self { name, description: description.filter(|d| !d.is_empty()) }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

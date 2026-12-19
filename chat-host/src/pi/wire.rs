@@ -123,6 +123,7 @@ pub struct Commands {
 #[derive(Debug, Deserialize)]
 pub struct CommandInfo {
     pub name: String,
+    pub description: Option<String>,
     pub source: CommandSource,
 }
 

@@ -29,7 +29,8 @@ const context = vm.createContext({
   View: class {}, div: element, svg: (src) => element("svg", src), h_flex: element, v_flex: element, Textarea: { new: () => element() },
   TextView: { markdown: (id, text) => element("markdown", text).id(id) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
   ScrollHandle: { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 0 }), content_size: () => ({ height: 0 }), scroll_to_item: (i) => scrolled.push(i) }) },
-  TextareaState: { new: () => ({ text: "", set_auto_grow() {}, on() {}, value() { return this.text; }, set_value(v) { this.text = v; }, focus() {} }) },
+  TextareaState: { new: () => ({ text: "", changed: [], set_auto_grow() {}, on(e, h) { if (e === "change") this.changed.push(h); }, value() { return this.text; },
+    set_value(v) { this.text = v; this.changed.forEach((h) => h({}, { notify() {} })); }, set_selected_range(r) { this.cursor = r; }, focus() {} }) },
   nextCommand: () => host.commands?.length ? Promise.resolve(host.commands.shift()) : new Promise(() => {}), props: () => props, focused: () => host.focused, spaces: () => host.spaces ?? [], run: (n, a) => { ran.push([n, a ?? null]); }, notify: (n) => { notes.push(n.title); }, randomUUID: () => "0",
   theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [], window: () => ({ active: host.active }), closeOverlay() {},
   // What `hc connect` answers doc.get with; the watch and the sweep run only when a check starts them.
@@ -40,8 +41,8 @@ const context = vm.createContext({
 });
 const scrolled = [];
 const read = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
-vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { commands, continueAsChat, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
-const { commands, continueAsChat, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
+vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { commands, continueAsChat, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, slashMatches, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
+const { commands, continueAsChat, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, slashMatches, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
@@ -221,6 +222,11 @@ function pane(entry = null, terms = []) {
   assert.deepEqual(plain(["Bash", { name: "Write", edits: true }, { name: "Grep" }, null].map(toolIcon)), ["terminal", "file-pen", "eye", "wrench"]);
   assert.equal(thoughtLabel("\n**Planning** the fix\nthen"), "Planning the fix");
   assert.deepEqual(plain([{ context_tokens: 4200, context_window: 200000 }, { context_tokens: 84000, context_window: 200000 }, {}].map(contextUsed)), ["2.1%", "42%", null]);
+  // The commands for a `/` being typed: names that start with it, then names that have it; none once the name is followed.
+  const cmds = [{ name: "skill:review" }, { name: "Review" }, { name: "compact" }, { name: "plan" }];
+  assert.deepEqual(plain(["/", "/re", "/RE", "/view", "/review ", "re", "/x", " /re"].map((x) => slashMatches(x, cmds).map((c) => c.name))),
+    [["skill:review", "Review", "compact", "plan"], ["Review", "skill:review"], ["Review", "skill:review"], ["skill:review", "Review"], [], [], [], []]);
+  assert.equal(slashMatches("/", Array.from({ length: 20 }, (_, i) => ({ name: `c${i}` }))).length, 8);
   // A question's answer, in the shapes the host takes: typed text in place of the pick where one goes, beside the picks
   // where several do, ignored where the question doesn't take it; nothing is no answer.
   const one = { multiple: false, other: true }, several = { multiple: true, other: true }, closed = { multiple: true, other: false };
@@ -275,6 +281,37 @@ function pane(entry = null, terms = []) {
   assert.deepEqual(host.sockets[0].written.slice(-3), [{ t: "answer", id: 5, answer: { pick: 1 } }, { t: "cancel", id: 8 }, { t: "stop" }]);
   p.input.set_value("more");
   assert.ok(kit.find(tree(), "t4-chat-send") && !kit.find(tree(), "t4-chat-stop"), "typed while busy: send queues it");
+  // A `/` offers the agent's commands; ↑/↓ light one, Enter (or Tab, or a click) puts it in the box, Escape closes them.
+  p.chat.state = { ...p.chat.state, commands: [{ name: "review", description: "Review a diff" }, { name: "compact", description: null }] };
+  p.input.set_value("/");
+  drawn = tree();
+  assert.ok(kit.find(drawn, "t4-chat-slash-0") && kit.find(drawn, "t4-chat-slash-1") && kit.strings(drawn).includes("Review a diff"));
+  p.slashKey("down", cx);
+  p.slashKey("enter", cx);
+  assert.deepEqual(plain([p.input.value(), p.input.cursor]), ["/compact ", { start: 9, end: 9 }]);
+  assert.equal(kit.find(tree(), "t4-chat-slash"), null, "the name is typed: the list goes");
+  p.input.set_value("/re");
+  kit.fire(kit.find(tree(), "t4-chat-slash-0"), "on_click", {}, cx);
+  assert.equal(p.input.value(), "/review ");
+  p.input.set_value("/");
+  assert.equal(composer(p, t, p.chat).style.key_context, "T4ChatSlash", "the box's keys pick, outside it they stop");
+  p.slashKey("escape", cx);
+  assert.equal(kit.find(tree(), "t4-chat-slash"), null, "Escape closes it");
+  p.input.set_value("");
+  p.input.set_value("/");
+  assert.ok(kit.find(tree(), "t4-chat-slash"), "until the text changes, even back to the same");
+  // The pointer left the list: nothing lit, ↓ lights the first, Enter with none lit sends.
+  p.slash.at = -1;
+  p.slashKey("down", cx);
+  assert.equal(p.slash.at, 0);
+  p.slash.at = -1;
+  p.slashKey("up", cx);
+  assert.equal(p.slash.at, 1);
+  p.slash.at = -1;
+  p.slashKey("enter", cx);
+  assert.equal(p.input.value(), "", "sent as typed");
+  assert.equal(composer(p, t, p.chat).style.key_context, undefined);
+  p.input.set_value("more");
 
   // Links: a web page; a file from the chat's folder, without the line it names; file:// on this computer only; other schemes no.
   assert.deepEqual(plain(["https://x.dev/a", "src/a.js:12:3", "./b.md#L4-L9", "/etc/hosts", "file:///tmp/a%20b", "file://server/x", "file:x", "mailto:a@b", "", "//server/x"].map((u) => linkTarget(u, "/w/"))),

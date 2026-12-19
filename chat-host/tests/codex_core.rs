@@ -115,7 +115,7 @@ fn a_resumed_thread_shows_its_latest_turns_then_sends_what_waited() {
     assert!(Rig::methods(&wrote).is_empty(), "the message waits for the history");
     let turns = json!([
         { "items": [
-            { "type": "userMessage", "id": "i3", "content": [{ "type": "text", "text": "and then?" }] },
+            { "type": "userMessage", "id": "i3", "content": [{ "type": "text", "text": "$review and then?" }, { "type": "skill", "name": "review", "path": "/s" }] },
             { "type": "someNewKind", "id": "i4" },
             { "type": "agentMessage", "id": "i5", "text": "Then this." },
         ] },
@@ -141,7 +141,7 @@ fn a_resumed_thread_shows_its_latest_turns_then_sends_what_waited() {
         .collect();
     assert_eq!(
         shown,
-        ["notice: Showing the last 50 turns of this conversation.", "user: first", "text: Done.", "Tool(Stopped)", "user: and then?", "text: Then this."]
+        ["notice: Showing the last 50 turns of this conversation.", "user: first", "text: Done.", "Tool(Stopped)", "user: /review and then?", "text: Then this."]
     );
     assert_eq!(Rig::methods(&rig.wrote()), ["turn/start"], "then what waited goes");
 }
@@ -468,4 +468,19 @@ fn thinking_is_asked_summed_up_until_codex_says_how() {
     rig.codex.set(Setting::Mode, "plan".into(), &mut rig.tl, &mut rig.out);
     let settings = &rig.wrote()[0]["params"]["collaborationMode"]["settings"];
     assert_eq!((settings["model"].as_str(), settings["reasoning_effort"].as_str()), (Some("m1"), Some("high")), "a mode keeps the model and effort");
+}
+
+#[test]
+fn a_message_that_starts_with_a_skill_names_it_as_codex_does() {
+    let (mut rig, open) = Rig::starting(None);
+    rig.answer(&open, json!({ "thread": { "id": THREAD } }));
+    let skills = rig.wrote().into_iter().find(|w| w["method"] == "skills/list").expect("the skills are asked for");
+    rig.answer(&skills, json!({ "data": [{ "cwd": "/w", "errors": [], "skills": [
+        { "name": "review", "path": "/s/review/SKILL.md", "enabled": true, "description": "Long", "interface": { "shortDescription": "Review a diff" } },
+        { "name": "off", "path": "/s/off/SKILL.md", "enabled": false, "description": "Off" },
+    ] }] }));
+    let c: Vec<_> = rig.tl.state().commands.iter().map(|c| (c.name.as_str(), c.description.as_deref())).collect();
+    assert_eq!(c, [("review", Some("Review a diff"))]);
+    let (_, wrote) = rig.send("/review  src/", How::Send);
+    assert_eq!(wrote[0]["params"]["input"], json!([{ "type": "text", "text": "$review  src/", "text_elements": [] }, { "type": "skill", "name": "review", "path": "/s/review/SKILL.md" }]));
 }

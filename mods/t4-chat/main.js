@@ -19,7 +19,7 @@ import { button } from "./button.js";
 import { ui } from "./layout-settings.js";
 import { closeInlineMenu, inlineMenuKey } from "./inline-menu.js";
 import { COLUMN, rows } from "./timeline.js";
-import { answerOf, composer, inputAsk } from "./chat-composer.js";
+import { answerOf, composer, inputAsk, panelAsk, slashMatches } from "./chat-composer.js";
 import { chatPanes, chatWord, orphans, readDoc, report } from "./place.js";
 
 /** Herdr's own keys for an agent, where they aren't its program's name. */
@@ -36,6 +36,7 @@ const SPLIT_WITHIN = 5000, QUIT_WITHIN = 10000, IDLE_WITHIN = 3000;
 const LOOK = 500;
 const SWEEP = 5000;
 const MENU_KEYS = ["up", "down", "home", "end", "enter", "escape"];
+const SLASH_KEYS = ["up", "down", "tab", "enter", "escape"];
 const KEYS = [
   { keystroke: "enter", action: "t4chat_send", context: "T4Chat > Input" },
   { keystroke: "alt-enter", action: "t4chat_steer", context: "T4Chat > Input" },
@@ -44,6 +45,8 @@ const KEYS = [
   { keystroke: "enter", action: "t4chat_next", context: "T4ChatAnswer > Input" },
   // While a model or mode menu is open the root is T4ChatMenu: these keys drive it, not the message box.
   ...MENU_KEYS.flatMap((k) => ["T4ChatMenu", "T4ChatMenu > Input"].map((context) => ({ keystroke: k, action: `t4chat_menu_${k}`, context }))),
+  // While the box offers commands for the `/` being typed, these keys pick among them.
+  ...SLASH_KEYS.map((k) => ({ keystroke: k, action: `t4chat_slash_${k}`, context: "T4ChatSlash > Input" })),
 ];
 let keysBound = false;
 
@@ -209,7 +212,9 @@ export default class Chat extends View {
     this.fs = null;
     this.input = TextareaState.new({ placeholder: "Ask anything" });
     this.input.set_auto_grow(2, 9);
-    this.input.on("change", (_e, cx) => cx.notify());
+    // The lit command (-1: none), and whether Escape closed the list; a change opens it again on the first.
+    this.slash = { at: 0, closed: false };
+    this.input.on("change", (_e, cx) => { this.slash = { at: 0, closed: false }; cx.notify(); });
     this.other = TextareaState.new({ placeholder: "Or type your own answer" });
     this.other.set_auto_grow(1, 5);
     this.other.on("change", (_e, cx) => cx.notify());
@@ -335,6 +340,33 @@ export default class Chat extends View {
 
   answer(id, answer) {
     this.send({ t: "answer", id, answer });
+  }
+
+  /** The commands the box offers for what's typed: none while a menu or an ask's panel is open, or once Escape closed them. */
+  slashItems() {
+    if (this.menu || this.slash.closed || panelAsk(this.chat) || inputAsk(this.chat)) return [];
+    return slashMatches(this.input.value(), this.chat.state?.commands);
+  }
+
+  /** With no row lit (the pointer left the list), ↓ lights the first, ↑ the last, and Enter sends what's typed. */
+  slashKey(key, cx) {
+    const items = this.slashItems(), n = items.length;
+    if (!n) return;
+    const at = this.slash.at < n ? this.slash.at : -1;
+    if (key === "up") this.slash.at = (at <= 0 ? n : at) - 1;
+    else if (key === "down") this.slash.at = (at + 1) % n;
+    else if (key === "escape") this.slash.closed = true;
+    else if (at >= 0) this.pickSlash(items[at]);
+    else if (key === "tab") this.pickSlash(items[0]);
+    else return this.submit("send", cx);
+    cx.notify();
+  }
+
+  pickSlash(c) {
+    const text = `/${c.name} `;
+    this.input.set_value(text);
+    this.input.set_selected_range({ start: text.length, end: text.length });
+    this.input.focus();
   }
 
   toggle(id, cx) {
@@ -490,6 +522,7 @@ export default class Chat extends View {
         .children(list.map((r) => r.w_full().max_w(COLUMN))).child(div().id("t4-chat-end").h(0)))
       .child(composer(this, t, this.chat));
     for (const key of MENU_KEYS) root = root.on_action(`t4chat_menu_${key}`, (_e, cx) => inlineMenuKey(this, { key }, cx));
+    for (const key of SLASH_KEYS) root = root.on_action(`t4chat_slash_${key}`, (_e, cx) => this.slashKey(key, cx));
     return root;
   }
 

@@ -4,11 +4,11 @@ use super::tools;
 use super::wire::{
     Answered, Answers, Call, Capabilities, ClientInfo, Collaboration, CollaborationSettings, CommandApproval, Decided, Delta, Envelope, ErrorEvent,
     FileApproval, Granted, INVALID_REQUEST, Input, Item, ItemEvent, METHOD_NOT_FOUND, Models, NameEvent, Notify, Opened, PastTurn, Patch, PermissionsApproval,
-    Refusal, RefusalError, Reply, Request, RequestId, Rerouted, Resolved, RpcError, Settings, SettingsEvent, Started, TurnEvent, TurnStatus, Turns,
+    Refusal, RefusalError, Reply, Request, RequestId, Rerouted, Resolved, RpcError, Settings, SettingsEvent, Skill, Skills, Started, TurnEvent, TurnStatus, Turns,
     UsageEvent, UserContent, UserInput, WarningEvent,
 };
 use crate::adapter::{Adapter, Answer, How, Setting, Writes, said};
-use crate::timeline::{Ask, Call as Shown, Choice, ChoiceKind, Done, ItemId, Level, Message, Mode, Model, Question, QuestionOption, Timeline};
+use crate::timeline::{Ask, Call as Shown, Choice, ChoiceKind, Command, Done, ItemId, Level, Message, Mode, Model, Question, QuestionOption, Timeline};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -133,6 +133,7 @@ enum Effect {
     Open { resumed: bool },
     History,
     Models,
+    Skills,
     Start(ItemId),
     Steer(ItemId),
     Interrupt,
@@ -182,6 +183,7 @@ impl Rpc {
 #[derive(Debug)]
 pub struct Codex {
     cwd: PathBuf,
+    skills: Vec<SkillRef>,
     thread: Thread,
     turn: Turn,
     /// A retry's notice shows until Codex says something again.
@@ -203,8 +205,34 @@ fn read<T: DeserializeOwned>(params: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(params)
 }
 
-fn input(m: &Message) -> [Input<'_>; 1] {
-    [Input::Text { text: &m.text, text_elements: [] }]
+/// A message as Codex takes it: one that starts with a skill's `/name` names it as `$name`, as Codex's own UI does, with
+/// the skill.
+fn input<'a>(m: &'a Message, skills: &'a [SkillRef]) -> Vec<Input<'a>> {
+    let word = m.text.split(char::is_whitespace).next().unwrap_or_default();
+    let skill = word.strip_prefix('/').and_then(|name| skills.iter().find(|s| s.name == name));
+    match skill {
+        Some(s) => {
+            let text = format!("${}{}", s.name, &m.text[word.len()..]);
+            vec![Input::Text { text: text.into(), text_elements: [] }, Input::Skill { name: &s.name, path: &s.path }]
+        }
+        None => vec![Input::Text { text: m.text.as_str().into(), text_elements: [] }],
+    }
+}
+
+/// A message as the person typed it: a skill it names as `$name` at its start, as `/name`.
+fn typed(text: String, content: &[UserContent]) -> String {
+    let named = content.iter().find_map(|c| match c {
+        UserContent::Skill { name } => text.strip_prefix('$').and_then(|t| t.strip_prefix(name.as_str())).filter(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace)).map(|rest| format!("/{name}{rest}")),
+        UserContent::Text { .. } | UserContent::Other => None,
+    });
+    named.unwrap_or(text)
+}
+
+/// A skill a message can name: its `/name` and its SKILL.md.
+#[derive(Debug)]
+struct SkillRef {
+    name: String,
+    path: String,
 }
 
 fn reply(rpc: &RequestId, result: impl Serialize, out: &mut Writes) {
@@ -246,6 +274,7 @@ impl Codex {
     pub fn new(cwd: PathBuf, session: Option<String>) -> Self {
         Self {
             cwd,
+            skills: Vec::new(),
             thread: Thread::Pending(session),
             turn: Turn::Idle,
             retrying: false,
@@ -300,7 +329,7 @@ impl Codex {
             Turn::Idle => {
                 let Some((id, m)) = std::iter::from_fn(|| self.waiting.pop_front()).find_map(|(id, _)| Some((id, tl.sent(id)?))) else { return };
                 let summary = self.current.summary.is_none().then_some("auto");
-                self.rpc.call(Call::TurnStart { thread_id: thread, input: input(m), client_user_message_id: id.to_string(), summary }, Effect::Start(id), out);
+                self.rpc.call(Call::TurnStart { thread_id: thread, input: input(m, &self.skills), client_user_message_id: id.to_string(), summary }, Effect::Start(id), out);
                 self.sent.push(Sent { id, taken: false });
                 self.turn = Turn::Starting { stop: false };
                 for (id, _) in &self.waiting {
@@ -311,7 +340,7 @@ impl Codex {
                 let steers;
                 (steers, self.waiting) = std::mem::take(&mut self.waiting).into_iter().partition::<VecDeque<_>, _>(|(_, how)| *how == How::Steer);
                 for (id, m) in steers.into_iter().filter_map(|(id, _)| Some((id, tl.sent(id)?))) {
-                    let call = Call::TurnSteer { thread_id: thread, expected_turn_id: turn, input: input(m), client_user_message_id: id.to_string() };
+                    let call = Call::TurnSteer { thread_id: thread, expected_turn_id: turn, input: input(m, &self.skills), client_user_message_id: id.to_string() };
                     self.rpc.call(call, Effect::Steer(id), out);
                     self.sent.push(Sent { id, taken: false });
                 }
@@ -395,6 +424,7 @@ impl Codex {
                 self.current.show(tl);
                 tl.update_state(|s| s.title = thread.name.filter(|n| !n.is_empty()));
                 self.rpc.call(Call::ModelList {}, Effect::Models, out);
+                self.rpc.call(Call::SkillsList { cwds: [&self.cwd] }, Effect::Skills, out);
                 if let (true, Thread::Open { id, .. }) = (resumed, &self.thread) {
                     self.turn = Turn::Loading;
                     self.rpc.call(Call::TurnsList { thread_id: id, limit: HISTORY_TURNS, sort_direction: "desc", items_view: "full" }, Effect::History, out);
@@ -418,6 +448,12 @@ impl Codex {
                 let Models { data } = read(result)?;
                 let models = data.into_iter().filter(|m| !m.hidden).map(|m| Model { id: m.model.unwrap_or(m.id), name: m.display_name }).collect();
                 tl.update_state(|s| s.models = models);
+            }
+            Effect::Skills => {
+                let Skills { data } = read(result)?;
+                let skills: Vec<Skill> = data.into_iter().flat_map(|d| d.skills).filter(|s| s.enabled).collect();
+                tl.update_state(|s| s.commands = skills.iter().map(|k| Command::new(k.name.clone(), k.summary())).collect());
+                self.skills = skills.into_iter().map(|s| SkillRef { name: s.name, path: s.path }).collect();
             }
             Effect::Start(id) => {
                 self.took(id);
@@ -464,7 +500,7 @@ impl Codex {
                 tl.notice(Level::Warning, format!("Couldn't show the conversation's history: {why}"), None);
                 self.replay(Vec::new(), tl, out);
             }
-            Effect::Models => {}
+            Effect::Models | Effect::Skills => {}
             Effect::Start(id) => {
                 self.sent.retain(|s| s.id != id);
                 tl.unsend(id);
@@ -611,7 +647,7 @@ impl Codex {
                 // A sub-agent's task shows in the call that started it.
                 if done && parent.is_none() {
                     let text: Vec<&str> = content.iter().filter_map(|c| if let UserContent::Text { text } = c { Some(text.as_str()) } else { None }).collect();
-                    self.echo(client_id.as_deref(), &text.join("\n"), tl);
+                    self.echo(client_id.as_deref(), &typed(text.join("\n"), content), tl);
                 }
                 return;
             }

@@ -449,3 +449,16 @@ fn a_new_session_asks_for_no_history() {
     rig.pi.initialize(&mut rig.tl, &mut rig.out);
     assert!(rig.wrote().iter().all(|w| w["type"] != "get_messages"));
 }
+
+#[test]
+fn its_commands_are_its_extensions_prompts_and_skills() {
+    let mut rig = Rig::new();
+    rig.pi.initialize(&mut rig.tl, &mut rig.out);
+    let commands = rig.wrote().into_iter().find(|w| w["type"] == "get_commands").expect("asked for");
+    rig.respond(&commands, true, json!({ "commands": [
+        { "name": "lock", "description": "Lock it", "source": "extension" },
+        { "name": "skill:review", "description": "Review a diff", "source": "skill" },
+    ] }));
+    let c: Vec<_> = rig.tl.state().commands.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(c, ["lock", "skill:review"]);
+}
