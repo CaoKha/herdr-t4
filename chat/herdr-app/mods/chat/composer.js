@@ -295,8 +295,9 @@ export class Composer {
     let wrap = div().id("composer-box").w_full().min_w(0).key_context(this.context());
     for (const a of ACTIONS) wrap = wrap.on_action(a, (_e, cx) => c.action(a, cx));
     if (PLATFORM.pasteChords.length) wrap = wrap.on_action("herdrchat_paste", (_e, cx) => this.pasteKey(cx));
-    wrap = wrap.child(Textarea.new(this.ta).w_full().px(14).pt(12).pb(4).text_size(14).text_color(t.foreground).bg(alpha(t.background, 0))
-      .token((tok, _cx) => skillPillEl(tok, t)));
+    // Padding on a wrapper: on the textarea it isn't taken off the wrap width, so lines scroll sideways under their bar.
+    wrap = wrap.child(div().w_full().min_w(0).px(14).pt(12).pb(4).child(Textarea.new(this.ta).w_full().text_size(14).text_color(t.foreground).bg(alpha(t.background, 0))
+      .token((tok, _cx) => skillPillEl(tok, t))));
     const working = c.working;
     const typed = Boolean(this.value.trim() || this.chips.length);
     const stop = working && !typed;
