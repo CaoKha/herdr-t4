@@ -27,6 +27,12 @@ export function putBack(before, took) {
   if (back.length) setPinned(current);
 }
 
+// An agent that moved to another terminal (Continue as chat, Continue as terminal) keeps its pin, where it stood.
+export function repin(from, to) {
+  const pins = pinList();
+  if (pins.includes(from)) setPinned([...new Set(pins.map((p) => (p === from ? to : p)))]);
+}
+
 const machineOf = (addr) => (addr.includes("/") ? addr.split("/")[0] : "");
 
 // Whether an address's agent ended, only for machines `all` has heard from: while starting or connecting, a machine's agents

@@ -1,0 +1,30 @@
+// herdr-chat's chats, when it's installed: a chat's agent is a host terminal in a hidden pane of its tab, which panes() lists
+// like any other, and a "chat" mod pane draws it.
+
+export const isChatHost = (t) => Boolean(t?.labels?.["herdr-chat.chat"]);
+
+/** The "chat" pane that draws chat host `address`, or null. Two chats in one tab: null, as panes() doesn't say whose is whose. */
+export function chatPaneOf(address, ps, all) {
+  if (!isChatHost(all.find((t) => t.address === address))) return null;
+  const tab = ps.find((p) => p.terminal === address)?.tab;
+  const chats = ps.filter((p) => p.tab === tab && p.mod === "chat");
+  return chats.length === 1 ? chats[0] : null;
+}
+
+/** `ps` (panes()) as the person sees them: no chat host's hidden pane, and a chat pane stands for its host's agent (its name,
+ *  status and program) with its own pane id, focus and zoom, marked `chat`. */
+export function shownPanes(ps, all) {
+  const hosts = new Set(all.filter(isChatHost).map((t) => t.address));
+  return ps.filter((p) => !hosts.has(p.terminal)).map((p) => {
+    if (p.mod !== "chat") return p;
+    const host = ps.filter((q) => q.tab === p.tab && hosts.has(q.terminal)), chats = ps.filter((q) => q.tab === p.tab && q.mod === "chat");
+    if (host.length !== 1 || chats.length !== 1) return p;
+    const { mod: _, ...agent } = host[0];
+    return { ...agent, chat: true, pane: p.pane, focused: p.focused, zoomed: p.zoomed, movable: p.movable };
+  });
+}
+
+/** `list` (agents()) with a chat's agent focused while its chat pane is the window's `focusedPane`: Herdr focuses only the
+ *  host's own, hidden, pane. */
+export const withChatFocus = (list, ps, all, focusedPane) =>
+  list.map((a) => (!a.focused && focusedPane && chatPaneOf(a.address, ps, all)?.pane === focusedPane ? { ...a, focused: true } : a));

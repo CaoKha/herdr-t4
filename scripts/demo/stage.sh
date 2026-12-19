@@ -116,7 +116,7 @@ layout() {
 
 install_app() {
   gen="--exclude gpui-kit.d.ts --exclude jsconfig.json"
-  for d in "$src"/mods/t4-*/ "$src"/extras/mods/*/ "$src"/scripts/demo/mods/*/; do rsync -a $gen "$d" "$A/mods/$(basename "$d")/"; done
+  for d in "$src"/mods/t4-*/ "$src"/extras/mods/*/ "$src"/chat/herdr-app/mods/*/ "$src"/scripts/demo/mods/*/; do rsync -a $gen "$d" "$A/mods/$(basename "$d")/"; done
   cp "$src/shared/store.js" "$A/mods/demo-stage/"
   layout
   cp "$src/layouts/herdr-t4.svg" "$A/layouts/"; cp "$src"/extras/themes/*.json "$A/themes/"; cp "$src/keys.json" "$A/"

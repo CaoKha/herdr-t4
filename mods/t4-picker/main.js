@@ -5,6 +5,7 @@ import { h_flex, v_flex, InputState } from "gpui-base";
 import { theme, spaces, panes, agents, terminals, focused, run, closeOverlay, props, shared, setShared } from "herdr";
 import { modStatus, namer, programOf } from "./name.js";
 import { focusPane } from "./zoom.js";
+import { shownPanes } from "./chat.js";
 import { ownStatus, subAgents, treeStatus } from "./tree.js";
 import { statusMark } from "./status-mark.js";
 import { projectMark } from "./project.js";
@@ -36,8 +37,8 @@ export default class Picker extends View {
 
   // Every pane: the ones you were in lately first, newest first (the tab bar keeps them, t4-tabs.recent); then the current
   // space's, then its machine's, as New orders spaces, each space's in tab order; the pane you're in last. Typing, a name that
-  // matches goes before a folder or space that does. `ps`, `all`: panes() and terminals(), read once a draw (each read copies them).
-  items(ps = panes(), all = terminals()) {
+  // matches goes before a folder or space that does. `all`, `ps`: terminals() and the panes shown, read once a draw (each read copies them).
+  items(all = terminals(), ps = shownPanes(panes(), all)) {
     const q = this.filter.toLowerCase(), every = spaces(), runs = agents(), name = namer({ terminals: all, spaces: every, agents: runs }), kids = subAgents(runs, all), home = shared(KEY.home);
     const mine = every.find((s) => s.active)?.machine ?? null;
     const rank = (s) => (s.active ? 0 : (s.machine ?? null) === mine ? 1 : 2);
@@ -98,7 +99,7 @@ export default class Picker extends View {
   }
 
   render() {
-    const t = theme(), ps = panes(), all = terminals(), items = this.items(ps, all);
+    const t = theme(), all = terminals(), ps = shownPanes(panes(), all), items = this.items(all, ps);
     // Opens on the first row: the pane you were in before, or another; never the one you're in, where Enter would go nowhere.
     // Editing the query replaces this token. A missing pane clears the highlight instead of choosing the new first row.
     const selection = this.selection ??= { pane: undefined };

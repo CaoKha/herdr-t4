@@ -17,7 +17,7 @@ import { sidebarRail, toggleLeft } from "./sidebar.js";
 import { navigation, nameOf } from "./navigation.js";
 import { KEY, LIVE_MS, closedKey } from "./store.js";
 import { rememberNotice, undoNotice } from "./notice.js";
-import { pinList, pin, unpin, putBack } from "./pins.js";
+import { pinList, pin, unpin, putBack, repin } from "./pins.js";
 import { openMenu } from "./menu.js";
 import { panelState, togglePanel, syncPanel, restorePanel, reviewRepo, layoutNode } from "./panel.js";
 import { rememberTerminal } from "./terminal-context.js";
@@ -129,6 +129,8 @@ export default class Tabs extends View {
         // An agent's menu (t4-menu) and an Agents row's pin.
         else if (command.startsWith("unpin:")) this.unpin(command.slice("unpin:".length), cx);
         else if (command.startsWith("pin:")) pin(command.slice("pin:".length));
+        // `repin:<from>:<to>`: the chat, when its agent changes terminal.
+        else if (command.startsWith("repin:")) repin(...command.slice("repin:".length).split(":"));
         else if (command === "undo") await undoNotice(cx);
         else await this.navigation.handle(command, cx);
       }

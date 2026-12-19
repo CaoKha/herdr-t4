@@ -1,4 +1,4 @@
-// Loads pins.js in a fake herdr: pinning, unpinning, undo (putBack), and pruning ended agents per heard machine.
+// Loads pins.js in a fake herdr: pinning, unpinning, undo (putBack), moving to a new terminal (repin), and pruning ended agents per heard machine.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -15,9 +15,9 @@ const context = vm.createContext({
 const src = ["store.js", "pins.js"]
   .map((f) => kit.strip(fs.readFileSync(path.join(__dirname, f), "utf8")))
   .join("\n")
-  + "\nglobalThis.pins = { pinList, setPinned, pin, unpin, putBack, prunePins };";
+  + "\nglobalThis.pins = { pinList, setPinned, pin, unpin, putBack, prunePins, repin };";
 vm.runInContext(src, context);
-const { pinList, setPinned, pin, unpin, putBack, prunePins } = context.pins;
+const { pinList, setPinned, pin, unpin, putBack, prunePins, repin } = context.pins;
 
 // pin prepends and ignores duplicates.
 pin("a");
@@ -48,6 +48,16 @@ assert.deepEqual([...pinList()], ["p0", "p1", "p2", "p3", "p4"]);
 const writesBeforeNoopPut = sharedWrites;
 putBack(before, ["p2"]);
 assert.equal(sharedWrites, writesBeforeNoopPut, "already-present pins are a no-op");
+
+// repin moves a pin to the agent's new terminal in its place; an address not pinned changes nothing.
+setPinned(["p1", "p2", "p3"]);
+repin("p2", "n2");
+assert.deepEqual([...pinList()], ["p1", "n2", "p3"]);
+const writesBeforeNoopRepin = sharedWrites;
+repin("missing", "n9");
+assert.equal(sharedWrites, writesBeforeNoopRepin);
+repin("p3", "p1");
+assert.deepEqual([...pinList()], ["p1", "n2"], "onto an address already pinned: once");
 
 // prunePins drops non-live pins only on heard machines, preserving pins on unheard machines.
 setPinned(["local-live", "local-dead", "local-gone", "vps/live", "vps/dead", "vps/gone", "devbox/unheard"]);
