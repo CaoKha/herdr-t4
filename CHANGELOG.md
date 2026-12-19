@@ -2,6 +2,7 @@
 
 ## 2026-12-19
 
+- In Pull requests, an open pull request whose verdict says Ready to merge can be merged from its detail with GitHub's control: a button naming the method (**Merge pull request**, **Squash and merge** or **Rebase and merge**) and a chevron listing the methods the repository allows (**Create a merge commit**, **Squash and merge**, **Rebase and merge**), a check on the one chosen (your GitHub default picks the first). It asks first in a dialog naming the pull request and its base, sends the merge with the head sha the page read, shows the pull request Merged at once and reads the lists again. The control stays greyed with the verdict as the reason until it can merge and while another change is being sent.
 - In a chat, Enter sends and Shift+Enter starts a new line, also after an update: an update used to leave Enter typing a new line until Herdr restarted.
 - Typing `/` at the start of a chat message lists the agent's skills and commands, narrowing as you type: ↑/↓ choose, Enter or Tab puts one in the message, Escape closes the list. A Codex skill picked this way runs as the skill.
 - A chat that carries on a conversation (**Continue as chat**, a chat sub-agent's, a chat opened again) shows the conversation so far, as it would have shown it live: Claude Code's whole transcript (a sub-agent's steps not yet), Codex's last 50 turns, Pi's since its last compaction, and Antigravity's, omp's and Devin's as they replay it. A tool call the conversation left unanswered shows as stopped.

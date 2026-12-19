@@ -138,6 +138,31 @@ export function verdict(pr) {
   return { text: "Ready to merge", tone: "good" };
 }
 
+// The ways a PR can be merged from here, in GitHub's words: the button's (`label`) and the method menu's (`menuLabel`), each
+// gated by the repository's own setting.
+const MERGE_METHODS = [
+  { method: "merge", label: "Merge pull request", menuLabel: "Create a merge commit", flag: "mergeCommitAllowed" },
+  { method: "squash", label: "Squash and merge", menuLabel: "Squash and merge", flag: "squashMergeAllowed" },
+  { method: "rebase", label: "Rebase and merge", menuLabel: "Rebase and merge", flag: "rebaseMergeAllowed" },
+];
+
+/** Whether the viewer can push to the repository (unknown, as a GitHub App returns, is left to GitHub). */
+export const canPush = (pr) => ["WRITE", "MAINTAIN", "ADMIN", null, undefined].includes(pr.viewerPermission);
+
+/** The merge methods the viewer can use on an open PR. */
+export function mergeMethods(pr) {
+  return pr.state === "OPEN" && canPush(pr) ? MERGE_METHODS.filter((m) => pr[m.flag] === true).map(({ method, label, menuLabel }) => ({ method, label, menuLabel })) : [];
+}
+
+/** The method the control shows: the person's pick, else GitHub's viewer default, else the first allowed. */
+export function mergeChoice(pr, methods, chosen = null) {
+  const pick = (method) => methods.find((m) => m.method === method);
+  return pick(chosen) ?? pick({ MERGE: "merge", SQUASH: "squash", REBASE: "rebase" }[pr.viewerDefaultMergeMethod]) ?? methods[0] ?? null;
+}
+
+/** Whether the page's verdict allows merging now; the merge control stays disabled with the verdict as the reason otherwise. */
+export const mergeReady = (pr) => verdict(pr).text === "Ready to merge";
+
 /** The status line's counts after the verdict: checks passed of those counted (skipped aside), reviews approved of those asked. */
 export function tallies(pr) {
   const c = checkCounts(pr), r = askedReviewers(pr);

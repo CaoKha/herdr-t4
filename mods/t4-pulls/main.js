@@ -3,19 +3,22 @@
 // a PR's changes in the Review extra. One copy serves every space, here or on another machine, each one's state kept by its id.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { checking, spaces, exec, theme, nextCommand } from "herdr";
+import { checking, spaces, exec, theme, nextCommand, openOverlay, closeOverlay } from "herdr";
 import { panelState, closeSurface, openReview, REVIEW_PROBLEMS } from "./panel.js";
-import { tint, GROUP_GAP, keepPress } from "./button.js";
+import { tint, GROUP_GAP, keepPress, split } from "./button.js";
 import { loadingState, emptyState, errorBar, noticeBar, copyable } from "./panel-states.js";
-import { stopsInit, enter, stop, focusedStop } from "./focus.js";
+import { stopsInit, enter, stop, focusedStop, within } from "./focus.js";
 import { keycap } from "./palette.js";
 import { listPRs, prDetail, writePR, reviewerCandidates, OPEN_PAGE } from "./gh.js";
 import { discoverRepo, ghProblem, githubParts, ownerName } from "./github.js";
 import { ownBranchPRs, stackedOn, prState, rollupKind, CHECK_LOOK, checksOf, reviewersOf, REVIEW_LOOK, verdict, tallies, TONE_COLOR, stackOf, matches,
-  fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace, threadRows, suggestionRows, threadShut, checksOpenByDefault, sectionSummary, withRequest, reviewerChoices } from "./model.js";
+  fetchArgs, fetchHeadShas, comparePage, linearReview, conversationEntries, threadPlace, threadRows, suggestionRows, threadShut, checksOpenByDefault, sectionSummary, withRequest, reviewerChoices,
+  mergeMethods, mergeChoice, mergeReady } from "./model.js";
 import { initPictures } from "./pictures.js";
 import { codeFont, diffRowsOf, hunkView, languageOf } from "./code.js";
-import { inlineMenu } from "./inline-menu.js";
+import { inlineMenu, menuPopup } from "./inline-menu.js";
+import { opener } from "./trigger.js";
+import { tip } from "./tip.js";
 import { initPage, stateFor, refreshPage, freshness, pageFrame, sectionOpen, toggleSection, section, control, textButton, note, line, rich, said,
   stateIcon, browse, writeError, draftKey, since, closePage, ghFailed } from "./page.js";
 import { initComposer, sent, commentBox, replyBox, replyButton, BUSY } from "./composer.js";
@@ -57,6 +60,11 @@ export default class Pulls extends View {
     this.threadsOpen = new Map();
     /** @type {{ key: string } | null} */
     this.copied = null;
+    /** @type {string | null} */
+    this.asking = null;
+    // The merge method picked from the dropdown, per PR, for this run; unset, GitHub's viewer default.
+    /** @type {Map<string, string>} */
+    this.mergePick = new Map();
     initPictures(this, cx, "cache/t4-pulls");
     this.fs = /** @type {any} */ (null);
     stopsInit(this, cx);
@@ -71,6 +79,7 @@ export default class Pulls extends View {
           const sp = spaces().find((s) => s.active);
           if (sp) this.pick(stateFor(this, sp), Number(c.slice(5)), cx);
         }
+        else if (c.startsWith("merge:")) this.mergeConfirmed(c, cx);
         cx.notify();
       }
     });
@@ -152,16 +161,17 @@ export default class Pulls extends View {
   }
 
   /**
-   * Sends one write for PR `pr` of `st`'s repository (gh.js writePR): `{ kind, thread?, body?, reviewer? }`, `thread` the review
-   * thread object, `draft` the draft it empties. Resolve and Reopen show at once and are each other's undo; a review request
-   * asked or taken back shows at once, taking it back offering Undo; a failure puts either back. Text sent clears its draft only
-   * once GitHub has it; a failure keeps it. Then the detail shown is read again.
+   * Sends one write for PR `pr` of `st`'s repository (gh.js writePR): `{ kind, thread?, body?, reviewer?, method?, sha? }`,
+   * `thread` the review thread object, `draft` the draft it empties. Resolve and Reopen show at once and are each other's undo; a
+   * review request asked or taken back shows at once, taking it back offering Undo; a failure puts either back. Text sent clears
+   * its draft only once GitHub has it; a failure keeps it. A merge shows the PR Merged once GitHub has it, then reads the lists
+   * and detail; otherwise the detail shown is read again.
    */
-  write(st, pr, { kind, thread = null, body = undefined, reviewer = undefined }, cx, draft = null) {
+  write(st, pr, { kind, thread = null, body = undefined, reviewer = undefined, method = undefined, sha = undefined }, cx, draft = null) {
     if (st.writing || !st.info) return;
     const repo = st.info.repo, n = pr.number, flip = kind === "resolve" || kind === "reopen", d = st.details.get(n);
     const shown = reviewer && d?.pr ? withRequest(d.pr, kind, reviewer) : null;
-    st.writing = { kind, thread: thread?.id ?? null };
+    st.writing = { kind, thread: thread?.id ?? null, method };
     st.actionError = null;
     st.undo = kind === "unrequest" ? { repo, n, reviewer } : null;
     // A thread resolved here stays open, its Reopen where Resolve was.
@@ -171,9 +181,14 @@ export default class Pulls extends View {
     cx.spawn(async (cx) => {
       let done = false;
       try {
-        await writePR(repo, n, { kind, thread: thread?.id, body, reviewer });
+        await writePR(repo, n, { kind, thread: thread?.id, body, reviewer, method, sha: sha ?? pr.headRefOid });
         done = true;
         if (draft) sent(this, draft);
+        // GitHub took it: the PR is merged now, not when the re-read lands.
+        if (kind === "merge") {
+          const cur = st.details.get(n);
+          if (cur?.pr === pr) st.details.set(n, { ...cur, pr: { ...pr, state: "MERGED" } });
+        }
       } catch (e) {
         if (flip) thread.isResolved = kind !== "resolve";
         if (shown && st.details.get(n)?.pr === shown) st.details.set(n, d);
@@ -186,12 +201,44 @@ export default class Pulls extends View {
         // lands at a time, so a written PR no longer shown is forgotten, to be read when it shows again.
         const now = this.shownNumber(st);
         if (this.states.get(st.id) === st && st.info?.repo === repo) {
-          if (done && now !== n) st.details.delete(n);
-          if (now != null && (done || now !== n)) this.readDetail(st, now, cx);
+          if (done && kind === "merge") this.read(st, cx);
+          else {
+            if (done && now !== n) st.details.delete(n);
+            if (now != null && (done || now !== n)) this.readDetail(st, now, cx);
+          }
         }
         cx.notify();
       }
     });
+  }
+
+  // A confirmed merge carries the PR, method and head sha read when the dialog opened: a push since then is GitHub's 409.
+  mergeConfirmed(command, cx) {
+    const m = /^merge:([1-9][0-9]*):(merge|squash):([0-9a-f]{7,64}):(.+)$/.exec(command);
+    if (!m) return;
+    const [, number, method, sha, space] = m, n = Number(number), st = this.states.get(space);
+    if (!st) return;
+    const pr = st.details.get(n)?.pr ?? this.card(st, n);
+    if (!st.info) st.actionError = st.problem ?? "This tab has no repository to merge from: refresh and try again.";
+    else if (st.writing) st.actionError = BUSY;
+    else if (!pr) st.actionError = `#${n} is no longer shown: refresh and try again.`;
+    else this.write(st, pr, { kind: "merge", method, sha }, cx);
+    cx.notify();
+  }
+
+  // Merge asks first, as closing a terminal does; the dialog names the PR, its base and the method, its button GitHub's
+  // Confirm merge / Confirm squash and merge / Confirm rebase and merge.
+  askMerge(st, pr, method, cx) {
+    if (!mergeMethods(pr).some((m) => m.method === method) || !pr.headRefOid) return;
+    if (this.asking) closeOverlay(this.asking);
+    const base = pr.baseRefName, n = pr.number;
+    const ask = { merge: [`Merge #${n} into ${base}?`, `Adds #${n}'s commits to ${base}`, "Confirm merge"],
+      squash: [`Squash and merge #${n} into ${base}?`, `Combines #${n}'s commits into one on ${base}`, "Confirm squash and merge"],
+      rebase: [`Rebase and merge #${n} into ${base}?`, `Rebases #${n}'s commits onto ${base}`, "Confirm rebase and merge"] }[method];
+    this.asking = openOverlay({ mod: "t4-actions", kind: "dialog", frame: "none", width: 512, props: {
+      actions: "confirm", title: ask[0], detail: `${ask[1]}. This can't be undone here.`, yes: ask[2],
+      command: { name: `t4-pulls.merge:${n}:${method}:${pr.headRefOid}:${st.id}` } } });
+    cx.notify();
   }
 
   // The PR whose detail shows: the one picked, else a branch's only PR.
@@ -386,6 +433,7 @@ export default class Pulls extends View {
           .child(div().min_w(0).truncate().child(`→ ${pr.baseRefName}`))
           .child(div().flex_none().child(`· ${s.label}, ${since(pr.updatedAt, now)}`)))
         .child(full ? this.status(pr, t) : div().pt(8).text_size(ui(12)).text_color(t.dim).child(d?.error ? "" : "Loading…"))
+        .when(full && pr.state === "OPEN", (el) => el.child(this.mergeRow(st, pr, t)))
         .when(Boolean(stack), (el) => el.child(part("stack", "Stack", () => this.stackRows(st, stack, n, t))))
         .when(full, (el) => el.child(part("checks", "Checks", () => this.checkRows(st, pr, t), { fallback: checksOpenByDefault(pr) }))
           .child(part("reviewers", "Reviewers", () => this.reviewerRows(st, pr, t)))
@@ -408,6 +456,38 @@ export default class Pulls extends View {
       .child(part("t4-pulls-tally-checks", n.checks, t.dim, "checks"))
       .child(div().flex_none().text_color(t.dim).child("·"))
       .child(part("t4-pulls-tally-reviews", n.reviews, t.dim, "reviewers"));
+  }
+
+  // Under the verdict, GitHub's merge control: the chosen method's button, and a chevron opening the methods when the
+  // repository allows more than one; greyed with the verdict as the reason until it says Ready to merge.
+  mergeRow(st, pr, t) {
+    const methods = mergeMethods(pr);
+    if (!methods.length) return div();
+    const busy = Boolean(st.writing), mine = st.writing?.kind === "merge" ? st.writing.method : null, ready = mergeReady(pr);
+    const disabled = busy || !ready, reason = busy ? BUSY : verdict(pr).text, key = this.reviewKey(st, pr);
+    const chosen = mergeChoice(pr, methods, this.mergePick.get(key)), label = mine === chosen.method ? "Merging…" : chosen.label;
+    const id = "t4-pulls-merge", mainId = `${id}-main`, moreId = `${id}-more`, press = (cx) => this.askMerge(st, pr, chosen.method, cx);
+    if (methods.length === 1) {
+      return h_flex().id(id).pt(8).gap(GROUP_GAP).items_center().child(textButton(this, t, mainId, label, "outline", press, { disabled, reason }));
+    }
+    const open = this.menu?.id === id, items = methods.map((m) => ({ label: m.menuLabel,
+      trail: m.method === chosen.method ? svg(icon("check")).size(16).flex_none().text_color(t.muted) : null,
+      pick: (cx) => { this.mergePick.set(key, m.method); cx.notify(); } }));
+    const hover = (at) => (over, cx) => { if (over) this.hot = at; else if (this.hot === at) this.hot = null; cx.notify(); };
+    const hot = this.hot === mainId || within(this, [mainId]) ? "main" : this.hot === moreId || within(this, [moreId]) ? "more" : null;
+    const main = (el) => {
+      const half = el.on_hover(hover(mainId)).when(!disabled, (h) => h.on_mouse_down("left", keepPress)
+        .on_click((_e, cx) => { cx.stop_propagation(); press(cx); })).child(div().min_w(0).truncate().child(label));
+      return disabled ? tip(this, t, mainId, reason, half) : stop(this, t, mainId, half, 8);
+    };
+    const more = (el) => {
+      const half = el.on_hover(hover(moreId)).when(!disabled, (h) => opener(this, { id: moreId, onOpen: (b) => { this.menu = open ? null : { id, at: b ? -1 : 0, items }; } })(h));
+      const wrapped = disabled ? half : stop(this, t, moreId, half, 8);
+      return tip(this, t, moreId, disabled ? reason : "Choose merge method", wrapped, { off: open });
+    };
+    return h_flex().id(id).pt(8).items_center().child(menuPopup(this, t, id,
+      split(t, { id: `${id}-split`, mainId, moreId, chevron: icon("chevron-down"), surface: "chrome", wide: true, hot, on: open, disabled, label, moreLabel: "Choose merge method" }, main, more),
+      items, open));
   }
 
   stackRows(st, stack, n, t) {
