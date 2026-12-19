@@ -7,6 +7,7 @@ mod terminal;
 
 use crate::adapter::{Adapter, How};
 use crate::claude::Claude;
+use crate::codex::Codex;
 use crate::pi::Pi;
 use crate::shell::{self, COMMANDS_WAITING, Command, Listener, Start, View};
 use crate::timeline::{Change, Timeline};
@@ -35,6 +36,7 @@ const CLIENTS_DRAIN: Duration = Duration::from_secs(1);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Agent {
     Claude,
+    Codex,
     Pi,
 }
 
@@ -46,6 +48,7 @@ impl FromStr for Agent {
     fn from_str(id: &str) -> Result<Self, Self::Err> {
         match id {
             "claude" => Ok(Self::Claude),
+            "codex" => Ok(Self::Codex),
             "pi" => Ok(Self::Pi),
             _ => Err(UnknownAgent),
         }
@@ -57,6 +60,7 @@ impl Agent {
     pub fn id(self) -> &'static str {
         match self {
             Self::Claude => "claude",
+            Self::Codex => "codex",
             Self::Pi => "pi",
         }
     }
@@ -247,6 +251,7 @@ pub async fn serve(o: Options) -> Result<(), Error> {
     let (alive, mut gone) = mpsc::channel::<()>(1);
     let name = match o.agent {
         Agent::Claude => Claude::NAME,
+        Agent::Codex => Codex::NAME,
         Agent::Pi => Pi::NAME,
     };
     let door = Door { token: token.into(), chat: o.chat.to_string().into(), agent: name, commands: commands.clone(), alive };
@@ -259,6 +264,7 @@ pub async fn serve(o: Options) -> Result<(), Error> {
     let start = Start { program: o.program.unwrap_or_else(|| o.agent.id().into()), cwd: o.cwd.clone(), after_pid: o.after_pid };
     match o.agent {
         Agent::Claude => shell::run(Claude::new(o.session), start, rx, view).await,
+        Agent::Codex => shell::run(Codex::new(o.cwd, o.session), start, rx, view).await,
         Agent::Pi => shell::run(Pi::new(o.cwd, o.session), start, rx, view).await,
     }
     accepting.abort();

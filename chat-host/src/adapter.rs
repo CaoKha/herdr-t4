@@ -1,6 +1,6 @@
 //! How the host drives an agent: each adapter speaks one agent's own protocol, turning its lines into timeline calls
 //! and the host's commands into lines for its input.
-use crate::timeline::{ItemId, Timeline};
+use crate::timeline::{ItemId, Question, Timeline};
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
 
@@ -24,6 +24,33 @@ pub struct Picked {
     #[serde(default)]
     pub options: Vec<usize>,
     pub other: Option<String>,
+}
+
+/// A reason the person typed that says something.
+pub fn said(reason: &str) -> Option<&str> {
+    Some(reason).filter(|r| !r.trim().is_empty())
+}
+
+impl Picked {
+    /// The labels picked for `question`, then what was typed. None unless they fit: options it has, each once, one in
+    /// all unless it takes several, and typed text only where it may be typed and isn't blank.
+    pub fn labels<'a>(&'a self, question: &'a Question) -> Option<Vec<&'a str>> {
+        let typed = match self.other.as_deref() {
+            None => None,
+            Some(t) if question.other && !t.trim().is_empty() => Some(t),
+            Some(_) => return None,
+        };
+        let mut labels = Vec::with_capacity(self.options.len() + 1);
+        for (i, &o) in self.options.iter().enumerate() {
+            if self.options[..i].contains(&o) {
+                return None;
+            }
+            labels.push(question.options.get(o)?.label.as_str());
+        }
+        labels.extend(typed);
+        let fits = if question.multiple { !labels.is_empty() } else { labels.len() == 1 };
+        fits.then_some(labels)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

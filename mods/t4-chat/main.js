@@ -3,7 +3,7 @@
 //
 // As a pane (props {chat, agent, cwd, subagent?}): the chat, which also tells the layout what its agent does (place.js); a
 // sub-agent's only reaches the host its parent started. As the layout's empty floating block (props {role: "commands"}),
-// the commands another mod or a key runs while no chat is open: `t4-chat.dev-new:<agent>` (claude or pi) opens a chat in
+// the commands another mod or a key runs while no chat is open: `t4-chat.dev-new:<agent>` (claude, codex or pi) opens a chat in
 // a new tab, for the focused terminal's folder, else the space's; `t4-chat.open:<address>` opens a sub-agent's chat (the
 // agent menu's Open as chat); and it ends the hosts whose chat pane closed.
 import { View, div } from "gpui-kit";
@@ -21,7 +21,7 @@ import { COLUMN, rows } from "./timeline.js";
 import { answerOf, composer, inputAsk } from "./chat-composer.js";
 import { chatPanes, chatWord, orphans, readDoc, report } from "./place.js";
 
-const AGENTS = { claude: "Claude Code", pi: "Pi" };
+const AGENTS = { claude: "Claude Code", codex: "Codex", pi: "Pi" };
 // How often the pane looks for its host while it starts.
 const POLL = 200;
 // How often the pane tells the layout what its agent does, and looks for itself in the layout document (after a few quick
@@ -43,7 +43,7 @@ let keysBound = false;
 
 /** A chat with `agent` in a new tab, in the focused terminal's folder, else the space's. */
 function openChat(agent) {
-  if (!AGENTS[agent]) throw new Error(`no chat for ${agent}: claude or pi`);
+  if (!AGENTS[agent]) throw new Error(`no chat for ${agent}: claude, codex or pi`);
   const f = focused();
   const space = spaces().find((s) => s.id === f?.space);
   if (space?.machine) throw new Error(`This space is on ${space.machine}: chats run on this computer only.`);

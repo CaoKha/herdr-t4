@@ -1,6 +1,6 @@
-//! `t4-chat-host serve --chat <id> --cwd <dir> --state-dir <dir> --agent claude|pi [--program <path>] [--session <s>]
+//! `t4-chat-host serve --chat <id> --cwd <dir> --state-dir <dir> --agent claude|codex|pi [--program <path>] [--session <s>]
 //! [--after-pid <pid>]`: the chat a pane started.
-//! `t4-chat-host run --agent claude|pi [--program <path>] [--hc <path>]`: a sub-agent another agent started with `hc run`
+//! `t4-chat-host run --agent claude|codex|pi [--program <path>] [--hc <path>]`: a sub-agent another agent started with `hc run`
 //! (an hc template), a new chat in the folder it runs in, which the person can open as a chat.
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 use t4_chat_host::host::{self, Agent, Error, Options};
 use uuid::Uuid;
 
-const USAGE: &str = "usage: t4-chat-host serve --chat <id> --cwd <dir> --state-dir <dir> --agent claude|pi [--program <path>] [--session <s>] [--after-pid <pid>]
-       t4-chat-host run --agent claude|pi [--program <path>] [--hc <path>]";
+const USAGE: &str = "usage: t4-chat-host serve --chat <id> --cwd <dir> --state-dir <dir> --agent claude|codex|pi [--program <path>] [--session <s>] [--after-pid <pid>]
+       t4-chat-host run --agent claude|codex|pi [--program <path>] [--hc <path>]";
 
 const LABEL_WITHIN: Duration = Duration::from_secs(5);
 

@@ -6,7 +6,7 @@ use super::wire::{
     OutMessage, OutRequest, OutResponse, Outcome, PermissionMode, PermissionUpdate, Priority, RateLimit, Record, Request, Response,
     SessionState, SetMode, Status, StreamEvent, Suggestion, System, ToolRequest, UnknownMode, UserBlock, UserContent,
 };
-use crate::adapter::{Adapter, Answer, How, Picked, Setting, Writes};
+use crate::adapter::{Adapter, Answer, How, Picked, Setting, Writes, said};
 use crate::timeline::{Ask, Call, Choice, ChoiceKind, Done, ItemId, Level, Mode, Model, Question, QuestionOption, Timeline};
 use serde::Deserialize;
 use serde::de::Error as _;
@@ -156,36 +156,13 @@ fn ask_of(req: ToolRequest, call: Option<ItemId>) -> Result<(Ask, Option<String>
     Ok((Ask::Permission { tool: tool_name, call, title, input, choices }, tool_use_id, Pending::Permission { picks, plan }))
 }
 
-/// Each question's answer as Claude takes it, by question text: the labels picked and what was typed, joined. None
-/// unless they fit: one per question, each picking options it has, each once, one in all unless the question takes
-/// several, and typed text only where it may be typed and isn't blank.
-fn answers_of<'a>(questions: &'a [Question], answers: &[Picked]) -> Option<BTreeMap<&'a str, String>> {
+/// Each question's answer as Claude takes it, by question text: what was picked and typed, joined. None unless each
+/// question has an answer that fits it.
+fn answers_of<'a>(questions: &'a [Question], answers: &'a [Picked]) -> Option<BTreeMap<&'a str, String>> {
     if questions.len() != answers.len() {
         return None;
     }
-    let answer = |(q, p): (&'a Question, &Picked)| {
-        let typed = match p.other.as_deref() {
-            None => None,
-            Some(t) if q.other && !t.trim().is_empty() => Some(t),
-            Some(_) => return None,
-        };
-        let mut parts = Vec::with_capacity(p.options.len() + 1);
-        for (i, &o) in p.options.iter().enumerate() {
-            if p.options[..i].contains(&o) {
-                return None;
-            }
-            parts.push(q.options.get(o)?.label.as_str());
-        }
-        parts.extend(typed);
-        let fits = if q.multiple { !parts.is_empty() } else { parts.len() == 1 };
-        fits.then(|| (q.text.as_str(), parts.join(", ")))
-    };
-    questions.iter().zip(answers).map(answer).collect()
-}
-
-/// A reason that says something.
-fn said(reason: &str) -> Option<&str> {
-    Some(reason).filter(|r| !r.trim().is_empty())
+    questions.iter().zip(answers).map(|(q, p)| Some((q.text.as_str(), p.labels(q)?.join(", ")))).collect()
 }
 
 /// What the answer tells Claude, or nothing when the ask didn't offer it: a pick past the choices, answers that don't
