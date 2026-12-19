@@ -15,6 +15,7 @@
 // - `new-chat.open`: the launcher (as mod.open:new-chat; again: closes it);
 // - `new-chat.pi`, `new-chat.claude`, `new-chat.codex`, `new-chat.agy`, `new-chat.omp`, `new-chat.devin`: that agent's chat, in a new tab
 //   (not in another machine's space or terminal: it says so); `new-chat.terminal`: a shell tab;
+// - `new-chat.chat:<agent>:<space>:<folder>`: that agent's chat in a new tab of that space (Herdr T4's New tab menu);
 // - `new-chat.continue:<terminal>`: chat-menu's Continue as chat (an agent's
 //   TUI handed over to a chat on its session, see continueAsChat);
 //   `new-chat.continue`: the same on the focused terminal (the "continue" key);
@@ -77,17 +78,17 @@ async function openTerminal() {
   await rememberLast("terminal");
 }
 
-/** A chat with `provider` in a new tab, in the focused terminal's folder (else the space's). */
-async function openChat(provider) {
-  const f = focused();
-  const space = spaces().find((s) => s.id === f?.space);
+/** A chat with `provider` in a new tab, in the focused terminal's folder (else the space's); `at`: in space `at.space`, in `at.cwd`. */
+async function openChat(provider, at = null) {
+  const f = at ? null : focused();
+  const space = spaces().find((s) => s.id === (at ? at.space : f?.space));
   // Another machine's (`hc machine`) focused terminal or space: its folder is there, a chat's host would run here.
   // A focused layout block or window terminal (pane null) isn't the space's; Herdr's own mods tell it the same way.
   const [what, machine] = f?.pane === null ? ["This terminal", machineOf(f.terminal)] : ["This space", space?.machine ?? null];
   if (machine) throw new Error(`${what} is on ${machine}: chats run on this computer only.`);
-  const cwd = f?.cwd || space?.folder || null;
+  const cwd = (at ? at.cwd : f?.cwd) || space?.folder || null;
   const chat = `c-${hexId(8)}`;
-  run("tab.new", { name: provider, mod: "chat", props: { chat, provider, ...(cwd ? { cwd } : {}) } });
+  run("tab.new", { ...(at && space ? { space: space.id } : {}), name: provider, mod: "chat", props: { chat, provider, ...(cwd ? { cwd } : {}) } });
   await rememberLast(provider);
 }
 
@@ -337,6 +338,12 @@ class Commands {
           else if (choice) await openChoice(choice);
           else if (c === "continue" || c.startsWith("continue:")) await continueAsChat(c.slice(9), cx);
           else if (c === "update-check") await updates(true);
+          // `chat:<agent>:<space>:<folder>` (Herdr T4's New tab menu, space and folder URI-encoded): that agent's chat there.
+          else if (c.startsWith("chat:")) {
+            const [id, space = "", folder = ""] = c.slice(5).split(":");
+            if (!CHOICES.some((x) => x.id === id && !x.isTerminal)) throw new Error(`no chat for ${id}`);
+            await openChat(id, { space: decodeURIComponent(space), cwd: decodeURIComponent(folder) || null });
+          }
         } catch (e) {
           toast({ title: c.startsWith("continue") ? "Continue as chat" : failTitle(choice), body: String(e?.message ?? e), level: "error" });
         }
