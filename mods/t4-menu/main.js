@@ -53,7 +53,7 @@ const newTabKey = (sp) => sp?.active ? shortcut("t4-tabs.new") : "";
 
 // A top-level agent between turns, in the agent's menu and its pane's, so they're there with the sidebar hidden too. Continue
 // on: a Claude Code one, to each other machine whose core answers (t4-tabs continue.js). Continue as chat (once the layout
-// floats the new-chat block that takes the command) and back as terminal (the chat's own pane does it): on this computer,
+// floats t4-chat's commands block, else herdr-chat's new-chat, which takes the command) and back as terminal (the chat's own pane does it): on this computer,
 // where chats run; a chat hands an agent with a parent, even an ended one, to a dialog instead of its pane. A sub-agent
 // started as a t4-chat opens as one, working or not, while it runs here.
 function continueItems(address) {
@@ -69,9 +69,11 @@ function continueItems(address) {
   if (isChatHost(k)) return local && chatPaneOf(address, panes(), all) ? [["Continue as terminal", "terminal", { command: t4 ? `t4-chat.to-terminal:${t4}` : `chat.to-terminal:${k.labels["herdr-chat.chat"]}` }]] : [];
   const there = a.app !== "claude-code" ? [] : machines().filter((m) => m.layout === "ready" && m.name !== here)
     .map((m) => [`Continue on ${m.name ?? "this computer"}`, "continue", { address, machine: m.name ?? "" }]);
-  // A chat can take over any of its agents' terminal UIs but Devin's.
-  const chat = local && chatInstalled(layout(), "new-chat") && [a.app, a.program?.key].some((key) => CHAT_AGENT[key] && CHAT_AGENT[key] !== "devin");
-  return [...there, ...(chat ? [["Continue as chat", "chat", { address }]] : [])];
+  // A chat can take over any of its agents' terminal UIs but Devin's: t4-chat's, else herdr-chat's.
+  const agent = [a.app, a.program?.key].map((key) => CHAT_AGENT[key]).find((x) => x && x !== "devin");
+  const doc = layout(), command = !local || !agent ? null
+    : chatInstalled(doc) ? `t4-chat.continue:${agent}:${address}` : chatInstalled(doc, "new-chat") ? `new-chat.continue:${address}` : null;
+  return [...there, ...(command ? [["Continue as chat", "chat", { address, command }]] : [])];
 }
 
 // An agent's menu, wherever it's right-clicked (an Agents row, a pane's sub-agent list): what it can do now, as T3's thread actions.
@@ -263,7 +265,7 @@ export default class Menu extends View {
     else if (it[1] === "tab.close") run(`t4-tabs.close-tab:${it[2].id}`);
     else if (it[1] === "pane.close") run(`t4-tabs.close-pane:${it[2].pane}`);
     else if (it[1] === "copy") cx.write_to_clipboard(it[2].text);
-    else if (it[1] === "chat") run(`new-chat.continue:${it[2].address}`);
+    else if (it[1] === "chat") run(it[2].command);
     else if (it[1] === "open-chat") run(`t4-chat.open:${it[2].address}`);
     else if (it[1] === "terminal") run(it[2].command);
     else if (it[1] === "continue") run(`t4-tabs.continue:${encodeURIComponent(it[2].address)}:${encodeURIComponent(it[2].machine)}`);

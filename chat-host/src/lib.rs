@@ -8,3 +8,4 @@ pub mod pi;
 pub mod shell;
 mod text;
 pub mod timeline;
+pub mod tui;

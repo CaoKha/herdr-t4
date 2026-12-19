@@ -33,15 +33,15 @@ const context = vm.createContext({
   nextCommand: () => host.commands?.length ? Promise.resolve(host.commands.shift()) : new Promise(() => {}), props: () => props, focused: () => host.focused, spaces: () => host.spaces ?? [], run: (n, a) => { ran.push([n, a ?? null]); }, notify: (n) => { notes.push(n.title); }, randomUUID: () => "0",
   theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [], window: () => ({ active: host.active }), closeOverlay() {},
   // What `hc connect` answers doc.get with; the watch and the sweep run only when a check starts them.
-  exec: async () => ({ code: 0, stdout: `{"jsonrpc":"2.0","id":1,"result":{}}\n${JSON.stringify({ jsonrpc: "2.0", id: 2, result: { value: host.doc, version: 1 } })}\n`, stderr: "" }),
+  exec: async (cmd, args) => host.exec ? host.exec(cmd, args) : ({ code: 0, stdout: `{"jsonrpc":"2.0","id":1,"result":{}}\n${JSON.stringify({ jsonrpc: "2.0", id: 2, result: { value: host.doc, version: 1 } })}\n`, stderr: "" }),
   checking: () => true, panes: () => host.panes, localStorage: {},
   knownAgents: async () => [{ key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: false, tile: null, color: null, run: ["claude"], installed: true }],
   Date, Math, Object, Array, String, Number, Boolean, JSON, Map, Set, Symbol, Promise, Error,
 });
 const scrolled = [];
 const read = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
-vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { commands, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
-const { commands, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
+vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { commands, continueAsChat, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
+const { commands, continueAsChat, openChat, openSubAgent, linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
@@ -403,6 +403,87 @@ function pane(entry = null, terms = []) {
   await settle();
   assert.deepEqual(plain(ran.map(([n, a]) => [n, a.space, a.props.agent, a.props.cwd])), [["tab.new", "s1", "codex", "/w/a:b"]]);
   host.spaces = null;
+
+  // Continue as chat: the chat opens beside the terminal UI, on the conversation the host found, its host waiting for the
+  // TUI's pid; once that host runs the TUI gets SIGTERM, and its pane closes once its terminal is back at its prompt.
+  const execs = [];
+  let tuiAlive = 2, found = { pid: 11, session: "s-9", in_command: false };
+  host.exec = async (cmd, args) => {
+    execs.push([cmd, ...args].join(" "));
+    if (args[0] === "tui-session") return { code: 0, stdout: JSON.stringify(found), stderr: "" };
+    if (args[0] === "-0") return { code: tuiAlive-- > 0 ? 0 : 1, stdout: "", stderr: "" };
+    return { code: 0, stdout: "", stderr: "" };
+  };
+  const shellAt = (fg) => ({ code: 0, stdout: JSON.stringify({ pid: 10, state: "live", foreground: { pid: fg, argv: ["make"], cwd: "/w/p" } }), stderr: "" });
+  const chatHost = { address: "t9", state: "live", labels: { "t4-chat.chat": "c-0" } };
+  /** Continue as chat on t7, whose chat pane shows, and whose host runs (`shows` "all"). */
+  const take = async (agent, shows = "all") => {
+    host.panes = [{ pane: "p1", tab: "a", terminal: "t7" }];
+    host.terms = [];
+    ran.length = 0;
+    notes.length = 0;
+    execs.length = 0;
+    let done = false;
+    const going = continueAsChat(agent, "t7", cx).then(() => null, (e) => e.message).finally(() => { done = true; });
+    await settle();
+    if (shows) {
+      host.panes.push({ pane: "p2", tab: "a", mod: "t4-chat" });
+      if (shows === "all") host.terms = [chatHost];
+    }
+    for (let i = 0; i < 200 && !done; i++) await tick(1);
+    return going;
+  };
+  host.hc = shellAt(10);
+  assert.equal(await take("claude"), null);
+  assert.deepEqual(plain([ran, execs.filter((e) => !e.startsWith("kill -0")), notes]), [[
+    ["pane.split", { direction: "right", pane: "p1", mod: "t4-chat", props: { chat: "c-0", agent: "claude", cwd: "/w/p", session: "s-9", afterPid: 11 } }],
+    ["pane.focus", { pane: "p2" }], ["pane.close", { pane: "p1" }]],
+    [`/app/data/herdr-t4/chat-host/current/t4-chat-host tui-session --agent claude --terminal ${shellAt(10).stdout} --cwd /w/p`, "kill -TERM 11"], []]);
+  // Its shell went on to run something, or the command that started it goes on: the pane stays, said so.
+  host.hc = shellAt(12);
+  tuiAlive = 0;
+  await take("claude");
+  assert.deepEqual(plain([ran.map(([n]) => n), notes]), [["pane.split", "pane.focus"], ["Continue as chat"]]);
+  host.hc = shellAt(10);
+  found = { ...found, in_command: true };
+  await take("claude");
+  assert.deepEqual(plain([ran.map(([n]) => n), notes]), [["pane.split", "pane.focus"], ["Continue as chat"]]);
+  found = { ...found, in_command: false };
+  // A TUI that doesn't quit: said, the chat waits for it.
+  tuiAlive = 1000;
+  await take("claude");
+  assert.deepEqual(plain([ran.map(([n]) => n), notes]), [["pane.split", "pane.focus"], ["Continue as chat"]]);
+  tuiAlive = 0;
+  // No chat pane or host showed: the terminal UI isn't stopped.
+  for (const shows of [null, "pane"]) {
+    assert.deepEqual(plain([await take("claude", shows), execs.some((e) => e.startsWith("kill"))]), ["The chat didn't start beside the terminal UI, which keeps running.", false], String(shows));
+  }
+  // The host can't tell, or is too old for it: said, nothing opened or stopped.
+  host.exec = async () => ({ code: 1, stdout: "", stderr: "2 pi processes in the terminal" });
+  assert.match(await take("pi"), /2 pi processes/);
+  host.exec = async () => ({ code: 2, stdout: "", stderr: "usage: t4-chat-host serve" });
+  assert.match(await take("pi"), /older than Continue as chat/);
+  assert.deepEqual(ran, []);
+  // Another machine's terminal: its pid isn't this computer's.
+  host.panes = [{ pane: "p1", tab: "a", terminal: "box/t7" }];
+  await assert.rejects(continueAsChat("pi", "box/t7", cx), /on this computer/);
+  host.exec = null;
+  host.panes = [];
+
+  // Its chat pane's first host continues that conversation once the TUI's pid has ended; a later one, the registry's.
+  last?.close();
+  Object.assign(host, { entry: null, terms: [], runs: [], sockets: [], hc: { code: 0, stdout: '{"address":"t1"}', stderr: "" } });
+  props = { chat: "c-0", agent: "claude", cwd: "/w/p", session: "s-9", afterPid: 11 };
+  last = new Chat();
+  last.init(props, cx);
+  await tick(2);
+  assert.deepEqual(plain(host.runs[0].slice(-4)), ["--session", "s-9", "--after-pid", "11"]);
+  last.close();
+  Object.assign(host, { entry: { port: null, session: "s-10", terminal: null }, runs: [] });
+  last = new Chat();
+  last.init(props, cx);
+  await tick(2);
+  assert.deepEqual(plain(host.runs[0].slice(-2)), ["--session", "s-10"], "the registry's, with no pid to wait for");
 
   // Open as chat: a sub-agent's chat in a new tab, by its terminal's labels, reaching its host.
   host.terms = [{ ...sub, cwd: "/w/sub", labels: { ...sub.labels, "t4-chat.agent": "claude" } }, { address: "t9", state: "live", labels: {} }];

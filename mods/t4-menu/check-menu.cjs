@@ -203,6 +203,10 @@ assert.deepEqual(choose({ tab: "space", target: { id: "s1" } }, "Close"), [["spa
   assert.ok(!labels().includes("Continue as chat"), "not one with a parent, ended or not");
   agent({ app: "pi", space: "s1" }, { "herdr-chat.chat": "c-1" });
   assert.ok(!labels().includes("Continue as chat"), "not a chat already");
+  // t4-chat's commands block takes it once it floats, with the agent's chat id.
+  layoutDoc.floating.push({ id: "t4-chat-commands", content: { mod: "t4-chat", props: { role: "commands" } } });
+  agent({ app: "antigravity", space: "s1" });
+  assert.deepEqual(choose({ tab: "agent", target: { address: "t1" } }, "Continue as chat"), [["t4-chat.continue:agy:t1"]]);
   layoutDoc = {};
   agent({ app: "pi", space: "s1" });
   assert.ok(!labels().includes("Continue as chat"), "not without the chat");

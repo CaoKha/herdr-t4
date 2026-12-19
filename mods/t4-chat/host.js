@@ -20,17 +20,20 @@ export async function registry(chat) {
   }
 }
 
+/** The host update built. */
+export const hostProgram = () => `${state()}/chat-host/current/t4-chat-host`;
+
 /**
  * Starts the chat's host as a background terminal labelled with the chat: its address, or throws with hc's error.
- * `session` continues that conversation.
+ * `session` continues that conversation, once process `afterPid` (its terminal UI) has ended.
  */
-export async function start({ chat, agent, cwd, session = null }) {
-  const host = `${state()}/chat-host/current/t4-chat-host`;
+export async function start({ chat, agent, cwd, session = null, afterPid = null }) {
+  const host = hostProgram();
   // The agent's path as update found it: the terminal hc starts may lack the login PATH.
   const program = await readTextFile(`${state()}/chat-host/agents.json`).then((t) => JSON.parse(t ?? "{}")[agent], () => null);
   const r = await hc(["run", "--bg", "--json", "--no-parent", "--cwd", cwd, "--label", `t4-chat.chat=${chat}`,
     "--", host, "serve", "--chat", chat, "--agent", agent, ...(program ? ["--program", program] : []), "--cwd", cwd, "--state-dir", state(),
-    ...(session ? ["--session", session] : [])]);
+    ...(session ? ["--session", session] : []), ...(afterPid ? ["--after-pid", String(afterPid)] : [])]);
   if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim() || `hc run: exit ${r.code}`);
   return JSON.parse(r.stdout).address;
 }

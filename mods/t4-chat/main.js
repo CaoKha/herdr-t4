@@ -9,11 +9,11 @@
 // sub-agent's chat (the agent menu's Open as chat); and it ends the hosts whose chat pane closed.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, TextareaState } from "gpui-base";
-import { checking, focused, hc, home, knownAgents, nextCommand, notify, panes, props, run, spaces, terminals, theme, window } from "herdr";
+import { checking, exec, focused, hc, home, knownAgents, nextCommand, notify, panes, props, run, spaces, terminals, theme, window } from "herdr";
 import { randomUUID } from "crypto";
 import { apply, emptyChat } from "./records.js";
 import { connect } from "./link.js";
-import { AFTER_HOST, nextStep, outputPath, registry, runsHost, start } from "./host.js";
+import { AFTER_HOST, hostProgram, nextStep, outputPath, registry, runsHost, start } from "./host.js";
 import { linkTarget } from "./handoff.js";
 import { button } from "./button.js";
 import { ui } from "./layout-settings.js";
@@ -27,8 +27,9 @@ const HERDR_KEYS = { agy: ["antigravity", "agy"], claude: ["claude-code", "claud
 const AGENTS = { agy: "Antigravity", claude: "Claude Code", codex: "Codex", devin: "Devin", omp: "omp", pi: "Pi" };
 // How often the pane looks for its host while it starts.
 const POLL = 200;
-// How long Continue as terminal waits for the terminal UI's pane once it asked for it.
-const SPLIT_WITHIN = 5000;
+// How long Continue as terminal and as chat wait for the pane they asked for; how long a terminal UI gets to quit, and its
+// shell to be back at its prompt.
+const SPLIT_WITHIN = 5000, QUIT_WITHIN = 10000, IDLE_WITHIN = 3000;
 // How often the pane tells the layout what its agent does, and looks for itself in the layout document (after a few quick
 // tries, slower: the document may never have it, as with no core to ask); how often the commands block looks for hosts
 // whose chat closed.
@@ -60,6 +61,66 @@ function openChat(agent, at = null) {
   run("tab.new", { ...(space ? { space: space.id } : {}), mod: "t4-chat", props: { chat, agent, cwd } });
 }
 
+/**
+ * Continue as chat: the agent's terminal UI at `address` becomes a chat on its conversation, in its pane's place. The
+ * chat opens beside it, its host waiting for the TUI's pid; once that host runs, the TUI gets SIGTERM, which saves its
+ * conversation; its pane closes once its terminal is back at its prompt or ended, and stays, said so, when it runs
+ * something else, as the command that started the TUI does once it quits.
+ */
+async function continueAsChat(agent, address, cx) {
+  if (!AGENTS[agent]) throw new Error(`no chat for ${agent}: agy, claude, codex, omp or pi`);
+  const at = panes().find((p) => p.terminal === address);
+  // Another machine's terminal ("box/t7"): its pid isn't one of this computer's.
+  if (!at || address.includes("/")) throw new Error("That terminal UI isn't in a tab on this computer.");
+  const g = await hc(["get", address, "--json"]);
+  if (g.code !== 0) throw new Error(g.stderr.trim() || `hc get ${address}: exit ${g.code}`);
+  const cwd = JSON.parse(g.stdout).foreground?.cwd || terminals().find((t) => t.address === address)?.cwd || home();
+  const r = await exec(hostProgram(), ["tui-session", "--agent", agent, "--terminal", g.stdout, "--cwd", cwd]).catch(() => ({ code: 2, stdout: "", stderr: "" }));
+  // 2: a host older than tui-session, which gives its usage; none at all can't be run.
+  if (r.code === 2) throw new Error("The chat's host is missing or older than Continue as chat: run update with Rust's cargo on PATH.");
+  if (r.code !== 0) throw new Error(r.stderr.trim() || `The chat's host couldn't tell the conversation (exit ${r.code}).`);
+  const { pid, session, in_command } = JSON.parse(r.stdout);
+  const before = new Set(panes().map((p) => p.pane));
+  const chat = `c-${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+  run("pane.split", { direction: "right", pane: at.pane, mod: "t4-chat", props: { chat, agent, cwd, session, afterPid: pid } });
+  let mine = null;
+  for (let i = 0; i < SPLIT_WITHIN / POLL && !mine; i++) {
+    mine = panes().find((p) => !before.has(p.pane) && p.tab === at.tab && p.mod === "t4-chat");
+    if (!mine) await cx.sleep(POLL);
+  }
+  const host = async () => {
+    for (let i = 0; i < SPLIT_WITHIN / POLL; i++) {
+      if (terminals().some((t) => t.state === "live" && t.labels?.["t4-chat.chat"] === chat)) return true;
+      await cx.sleep(POLL);
+    }
+    return false;
+  };
+  if (!mine || !(await host())) throw new Error("The chat didn't start beside the terminal UI, which keeps running.");
+  run("pane.focus", { pane: mine.pane });
+  const kill = await exec("kill", ["-TERM", String(pid)]);
+  if (kill.code !== 0) throw new Error(`The terminal UI (pid ${pid}) didn't take the signal to quit: ${kill.stderr.trim()}`);
+  const alive = async () => (await exec("kill", ["-0", String(pid)])).code === 0;
+  for (let i = 0; i < QUIT_WITHIN / POLL && (await alive()); i++) await cx.sleep(POLL);
+  if (await alive()) {
+    notify({ title: "Continue as chat", body: `${AGENTS[agent]} didn't quit in ${QUIT_WITHIN / 1000} s: the chat starts once it has.`, level: "warning" });
+    return;
+  }
+  if (in_command) {
+    notify({ title: "Continue as chat", body: "The command that started the terminal UI goes on: its pane stays.", level: "info" });
+    return;
+  }
+  // A prompt's own commands (git status) come and go.
+  let running = null;
+  for (let i = 0; i < IDLE_WITHIN / POLL; i++) {
+    const a = await hc(["get", address, "--json"]).then((x) => (x.code === 0 ? JSON.parse(x.stdout) : null));
+    running = a?.state === "live" && a.foreground?.pid && a.foreground.pid !== a.pid ? (a.foreground.argv?.[0] ?? "something") : null;
+    if (!running) break;
+    await cx.sleep(POLL);
+  }
+  if (running) notify({ title: "Continue as chat", body: `The terminal UI's terminal now runs ${running}: its pane stays.`, level: "info" });
+  else run("pane.close", { pane: at.pane });
+}
+
 /** A sub-agent's chat (chat-host `run`), by its terminal's labels: in a new tab of a space on this computer, reaching the
  *  host that runs it. */
 function openSubAgent(address) {
@@ -81,9 +142,14 @@ async function sweep(cx) {
   }
 }
 
-async function commands() {
+async function commands(cx) {
   for (;;) {
     const c = await nextCommand();
+    if (c.startsWith("continue:")) {
+      const [agent, address] = c.slice(9).split(":").map(decodeURIComponent);
+      cx.spawn((cx) => continueAsChat(agent, address, cx).catch((e) => notify({ title: "Continue as chat", body: String(e?.message ?? e), level: "error" })));
+      continue;
+    }
     try {
       if (c.startsWith("new:")) {
         const [agent, space, folder] = c.slice(4).split(":").map(decodeURIComponent);
@@ -110,6 +176,8 @@ export default class Chat extends View {
     this.agent = p.agent;
     this.cwd = p.cwd;
     this.subagent = Boolean(p.subagent);
+    /** Continue as chat's: the conversation the first host continues, once the terminal UI's pid has ended. */
+    this.resume = p.session || p.afterPid ? { session: p.session ?? null, afterPid: p.afterPid ?? null } : null;
     this.chat = emptyChat();
     this.link = null;
     /** This chat's pane, once the layout document names it, and what the layout was last told of its agent. */
@@ -184,7 +252,8 @@ export default class Chat extends View {
 
   async start(entry, cx) {
     try {
-      const address = await start({ chat: this.id, agent: this.agent, cwd: this.cwd, session: entry?.session ?? null });
+      const first = entry ? {} : this.resume ?? {};
+      const address = await start({ chat: this.id, agent: this.agent, cwd: this.cwd, session: entry?.session ?? first.session ?? null, afterPid: first.afterPid });
       this.set({ phase: "starting", address, at: Date.now() }, cx);
     } catch (e) {
       this.set({ phase: "failed", error: `The chat's host didn't start: ${e?.message ?? e}` }, cx);

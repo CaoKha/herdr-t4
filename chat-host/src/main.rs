@@ -2,14 +2,18 @@
 //! [--after-pid <pid>]`: the chat a pane started.
 //! `t4-chat-host run --agent agy|claude|codex|devin|omp|pi [--program <path>] [--hc <path>]`: a sub-agent another agent started with `hc run`
 //! (an hc template), a new chat in the folder it runs in, which the person can open as a chat.
+//! `t4-chat-host tui-session --agent <a> --terminal <hc get --json> --cwd <dir>`: Continue as chat, the agent's terminal UI
+//! in that terminal and the conversation it has open, as `{"pid", "session"}`; why not, on stderr.
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::time::{Duration, Instant};
 use t4_chat_host::host::{self, Agent, Error, Options};
+use t4_chat_host::tui::{self, Dirs, Os, Terminal};
 use uuid::Uuid;
 
 const USAGE: &str = "usage: t4-chat-host serve --chat <id> --cwd <dir> --state-dir <dir> --agent agy|claude|codex|devin|omp|pi [--program <path>] [--session <s>] [--after-pid <pid>]
-       t4-chat-host run --agent agy|claude|codex|devin|omp|pi [--program <path>] [--hc <path>]";
+       t4-chat-host run --agent agy|claude|codex|devin|omp|pi [--program <path>] [--hc <path>]
+       t4-chat-host tui-session --agent agy|claude|codex|devin|omp|pi --terminal <json> --cwd <dir>";
 
 const LABEL_WITHIN: Duration = Duration::from_secs(5);
 
@@ -17,12 +21,15 @@ enum Launch {
     Serve(Options),
     /// A sub-agent's chat, and the `hc` that labels its terminal.
     Subagent(Options, PathBuf),
+    /// The terminal as `hc get --json` gives it.
+    TuiSession(Agent, String, PathBuf),
 }
 
 fn launch(mut args: impl Iterator<Item = String>) -> Option<Launch> {
     match args.next().as_deref() {
         Some("serve") => serve_options(args).map(Launch::Serve),
         Some("run") => subagent(args),
+        Some("tui-session") => tui_session(args),
         _ => None,
     }
 }
@@ -43,6 +50,20 @@ fn subagent(mut args: impl Iterator<Item = String>) -> Option<Launch> {
     let chat = format!("c-{}", &Uuid::new_v4().simple().to_string()[..12]).parse().ok()?;
     let o = Options { chat, cwd: std::env::current_dir().ok()?, state: app.join("data/herdr-t4"), agent: agent?, program, session: None, after_pid: None };
     Some(Launch::Subagent(o, hc))
+}
+
+fn tui_session(mut args: impl Iterator<Item = String>) -> Option<Launch> {
+    let (mut agent, mut terminal, mut cwd) = (None, None, None);
+    while let Some(flag) = args.next() {
+        let value = args.next()?;
+        match flag.as_str() {
+            "--agent" => agent = Some(value.parse::<Agent>().ok()?),
+            "--terminal" => terminal = Some(value),
+            "--cwd" => cwd = Some(PathBuf::from(value)),
+            _ => return None,
+        }
+    }
+    Some(Launch::TuiSession(agent?, terminal?, cwd?))
 }
 
 fn serve_options(mut args: impl Iterator<Item = String>) -> Option<Options> {
@@ -96,6 +117,18 @@ fn main() -> ExitCode {
         Some(Launch::Subagent(o, hc)) => {
             label_self(&o, &hc);
             o
+        }
+        Some(Launch::TuiSession(agent, terminal, cwd)) => {
+            return match Terminal::try_from(terminal.as_str()).and_then(|t| tui::find(agent, &t, &cwd, &Dirs::from_env(), &Os)) {
+                Ok(found) => {
+                    println!("{}", serde_json::to_string(&found).expect("a Found serializes"));
+                    ExitCode::SUCCESS
+                }
+                Err(why) => {
+                    eprintln!("{why}");
+                    ExitCode::FAILURE
+                }
+            };
         }
         None => {
             eprintln!("{USAGE}");
