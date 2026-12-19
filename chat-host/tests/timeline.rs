@@ -162,6 +162,11 @@ fn a_long_output_keeps_its_last_lines() {
     tl.finish_tool(id, false, &output);
     let t = tool(&tl, id);
     assert_eq!((t.status, t.lines, t.output.lines().count(), t.output.lines().last()), (ToolStatus::Failed, 50, SHOWN_LINES, Some("line 50")));
+    let Some(Change::Output(at, full)) = tl.take_changes().pop() else { panic!("the whole output is there for the host's file") };
+    assert_eq!((at, full.lines().count()), (id, 50));
+    let short = tl.add_tool(None, call("ls"));
+    tl.finish_tool(short, true, "one");
+    assert!(!tl.take_changes().iter().any(|c| matches!(c, Change::Output(..))));
 }
 
 #[test]

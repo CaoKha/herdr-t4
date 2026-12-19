@@ -107,6 +107,18 @@ fn phase(record: &Value, phase: &str) -> bool {
     record["t"] == "status" && record["status"]["phase"] == phase
 }
 
+impl Client {
+    /// A turn's records, from its start to its end: one message can hold both.
+    async fn turn(&mut self) -> Vec<Value> {
+        let mut seen = self.until(|r| phase(r, "busy")).await;
+        let start = seen.iter().position(|r| phase(r, "busy")).expect("a start");
+        if !seen[start..].iter().any(|r| phase(r, "idle")) {
+            seen.extend(self.until(|r| phase(r, "idle")).await);
+        }
+        seen
+    }
+}
+
 #[tokio::test]
 async fn a_client_gets_the_chat_drives_the_agent_and_hands_it_off() {
     let dir = Dir::new();
@@ -118,7 +130,7 @@ async fn a_client_gets_the_chat_drives_the_agent_and_hands_it_off() {
     assert_eq!(first[0], json!({ "t": "welcome", "v": 1, "chat": "c-1", "agent": "Claude Code" }));
 
     client.send(json!({ "t": "send", "text": "hi", "how": "send" })).await;
-    let turn = [client.until(|r| phase(r, "busy")).await, client.until(|r| phase(r, "idle")).await].concat();
+    let turn = client.turn().await;
     let put = |kind: &str| turn.iter().find(|r| r["t"] == "put" && r["item"]["kind"] == kind).map(|r| r["item"]["text"].clone());
     assert_eq!((put("user"), put("text")), (Some(json!("hi")), Some(json!("ok"))), "{turn:?}");
     // The agent has a session of its own, and none of the host pane's Herdr variables: its hooks don't report there.
@@ -146,6 +158,29 @@ async fn a_client_gets_the_chat_drives_the_agent_and_hands_it_off() {
     assert_eq!((ended["pid"].is_null(), ended["exe"].is_null(), ended["port"].is_null(), ended["session"].as_str()), (true, true, true, Some(session.as_str())));
 }
 
+#[tokio::test]
+async fn a_long_output_is_whole_in_the_hosts_file_until_it_ends() {
+    let dir = Dir::new();
+    // A host that was killed left its run's outputs: the next one's ids start again.
+    let stale = dir.0.join("state/chats/c-1.out/1.txt");
+    std::fs::create_dir_all(stale.parent().expect("a folder")).expect("the old run's folder");
+    std::fs::write(&stale, "old").expect("an old output");
+    let (mut host, entry) = start(&dir.0).await;
+    assert!(!stale.exists(), "a new run starts with no outputs");
+    let mut client = Client::connect(&entry, entry["token"].as_str().expect("a token")).await;
+    client.until(|r| r["t"] == "snapshot").await;
+    client.send(json!({ "t": "send", "text": "long", "how": "send" })).await;
+    let turn = client.turn().await;
+    let tool = turn.iter().rev().find(|r| r["t"] == "put" && r["item"]["kind"] == "tool").map(|r| &r["item"]).expect("a tool");
+    assert_eq!((tool["lines"].as_u64(), tool.get("full")), (Some(30), None), "{tool}");
+    let file = dir.0.join(format!("state/chats/c-1.out/{}.txt", tool["id"]));
+    let whole: Vec<String> = (1..=30).map(|i| i.to_string()).collect();
+    assert_eq!(std::fs::read_to_string(&file).expect("the whole output"), whole.join("\n"));
+    client.send(json!({ "t": "close" })).await;
+    assert_eq!(timeout(WAIT, host.wait()).await.expect("it exits").expect("a status").code(), Some(0));
+    assert!(!dir.0.join("state/chats/c-1.out").exists(), "the run's outputs go with it");
+}
+
 fn entry_of(dir: &Path) -> Value {
     entry(dir).expect("an entry")
 }
@@ -160,15 +195,18 @@ async fn a_client_that_doesnt_acknowledge_gets_a_window_of_messages_then_the_res
     other.until(|r| r["t"] == "snapshot").await;
     other.send(json!({ "t": "send", "text": "flood", "how": "send" })).await;
     // The other client sees the turn end: by then all the slow one hasn't been sent waits for it.
-    other.until(|r| phase(r, "busy")).await;
-    other.until(|r| phase(r, "idle")).await;
+    other.turn().await;
+    // A busy host puts several records in one message, so the turn may fit in the window.
+    let ended = |seen: &[Vec<Value>]| seen.iter().flatten().any(|r| phase(r, "idle"));
     let mut seen = Vec::new();
-    for _ in 0..WINDOW {
+    while seen.len() < WINDOW && !ended(&seen) {
         seen.push(slow.message().await.expect("a message"));
     }
-    slow.send(json!({ "t": "ack" })).await;
-    let rest = slow.message().await.expect("the rest");
-    assert!(rest.len() > 1 && rest.iter().any(|r| phase(r, "idle")), "{seen:?} then {rest:?}");
+    if !ended(&seen) {
+        slow.send(json!({ "t": "ack" })).await;
+        let rest = slow.message().await.expect("the rest");
+        assert!(rest.len() > 1 && rest.iter().any(|r| phase(r, "idle")), "{seen:?} then {rest:?}");
+    }
 }
 
 #[tokio::test]
@@ -213,7 +251,10 @@ async fn hc_send_reaches_the_agent_and_the_terminal_shows_status_and_transcript(
     stdin.write_all(b"\x1b[200~<hc from=\"t7 review\">look</hc>\x1b[201~\r").await.expect("written");
     let turn = client.until(|r| r["t"] == "put" && r["item"]["kind"] == "text").await;
     assert!(turn.iter().any(|r| r["item"]["kind"] == "user" && r["item"]["from"] == "t7 review" && r["item"]["text"] == "look"), "{turn:?}");
-    client.until(|r| phase(r, "idle")).await;
+    // The text and the turn's end can come in one message.
+    if !turn.iter().any(|r| phase(r, "idle")) {
+        client.until(|r| phase(r, "idle")).await;
+    }
     client.send(json!({ "t": "close" })).await;
     assert_eq!(timeout(WAIT, host.wait()).await.expect("it exits").expect("a status").code(), Some(0));
     let mut out = String::new();

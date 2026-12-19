@@ -77,6 +77,8 @@ pub fn records(tl: &Timeline, changes: &[Change]) -> Vec<String> {
             Change::Queue => Some(Out::Queue { queue: tl.queue().collect() }.line()),
             Change::State => Some(Out::State { state: tl.state() }.line()),
             Change::Status => Some(Out::Status { status: tl.status() }.line()),
+            // A client opens the host's file (`Outputs`).
+            Change::Output(..) => None,
         })
         .collect()
 }

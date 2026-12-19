@@ -197,7 +197,7 @@ impl<W: Write> Terminal<W> {
                     self.line("── new conversation ──");
                 }
                 Change::Status if !tl.busy() => self.print_texts(tl),
-                Change::Append { .. } | Change::Remove(_) | Change::Queue | Change::State | Change::Status => {}
+                Change::Append { .. } | Change::Remove(_) | Change::Queue | Change::State | Change::Status | Change::Output(..) => {}
             }
         }
         self.status(tl);

@@ -20,16 +20,17 @@ function socket() {
   return s;
 }
 let props = {};
+const ran = [], notes = [];
 const shared = {};
 const context = vm.createContext({
-  appHome: () => "/app", readTextFile: async () => (host.entry ? JSON.stringify(host.entry) : null), terminals: () => host.terms,
+  appHome: () => "/app", home: () => "/home/me", readTextFile: async () => (host.entry ? JSON.stringify(host.entry) : null), terminals: () => host.terms,
   hc: async (args) => { host.runs.push(args); return host.hc; },
   WebSocket: { connect: async () => { const s = socket(); host.sockets.push(s); return s.api; } },
   View: class {}, div: element, svg: (src) => element("svg", src), h_flex: element, v_flex: element, Textarea: { new: () => element() },
   TextView: { markdown: (id, text) => element("markdown", text).id(id) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
   ScrollHandle: { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 0 }), content_size: () => ({ height: 0 }), scroll_to_item: (i) => scrolled.push(i) }) },
   TextareaState: { new: () => ({ text: "", set_auto_grow() {}, on() {}, value() { return this.text; }, set_value(v) { this.text = v; }, focus() {} }) },
-  nextCommand: () => new Promise(() => {}), props: () => props, focused: () => host.focused, spaces: () => [], run() {}, notify() {}, randomUUID: () => "0",
+  nextCommand: () => new Promise(() => {}), props: () => props, focused: () => host.focused, spaces: () => host.spaces ?? [], run: (n, a) => { ran.push([n, a ?? null]); }, notify: (n) => { notes.push(n.title); }, randomUUID: () => "0",
   theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [], window: () => ({ active: host.active }), closeOverlay() {},
   // What `hc connect` answers doc.get with; the watch and the sweep run only when a check starts them.
   exec: async () => ({ code: 0, stdout: `{"jsonrpc":"2.0","id":1,"result":{}}\n${JSON.stringify({ jsonrpc: "2.0", id: 2, result: { value: host.doc, version: 1 } })}\n`, stderr: "" }),
@@ -39,8 +40,8 @@ const context = vm.createContext({
 });
 const scrolled = [];
 const read = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
-vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
-const { apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
+vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER };", context);
+const { linkTarget, turnEdits, apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer, chatPanes, orphans, chatWord, report, readDoc, ORPHAN_AFTER } = context.mod;
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
@@ -90,6 +91,7 @@ const cx = {
   notify() { if (notifyThrows) throw new Error("this view's context is gone"); },
   bind_keys: (b) => b.length,
   stop_propagation() {},
+  open_url: (url) => ran.push(["open_url", url]),
 };
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
 const tick = async (n = 1) => { for (let i = 0; i < n; i++) { const s = sleeping; sleeping = []; s.forEach((ok) => ok()); await settle(); } };
@@ -196,7 +198,23 @@ function pane(entry = null, terms = []) {
   assert.equal(kit.find(drawn, "item-4-output"), null, "shut");
   kit.fire(kit.find(drawn, "item-4-row"), "on_click", {}, cx);
   drawn = tree();
-  assert.ok(kit.strings(kit.find(drawn, "item-4-output")).includes("… 3 earlier lines"));
+  assert.ok(kit.strings(kit.find(drawn, "item-4-output")).includes("… 3 earlier lines · Show all in a terminal"));
+  // The whole output, in a terminal under the chat while its host runs; a link in the text, in the browser or Files.
+  ran.length = 0;
+  p.pane = "p2";
+  host.spaces = [{ id: "s:1", active: true }];
+  kit.fire(kit.find(drawn, "item-4-whole"), "on_click", {}, cx);
+  kit.fire(kit.find(drawn, "item-3-text"), "on_link_click", "src/a.js#L3", cx);
+  kit.fire(kit.find(drawn, "item-1-text"), "on_link_click", "https://example.com/x", cx);
+  kit.fire(kit.find(drawn, "item-3-text"), "on_link_click", "javascript:alert(1)", cx);
+  assert.deepEqual(plain(ran), [["pane.split", { direction: "down", pane: "p2", argv: ["less", "-R", "+G", "/app/data/herdr-t4/chats/c-1.out/4.txt"] }],
+    ["t4-tabs.open-file:s%3A1:%2Fw%2Fsrc%2Fa.js", null], ["open_url", "https://example.com/x"]]);
+  assert.deepEqual(notes.splice(0), ["Link not opened"]);
+  p.stand = { phase: "ended" };
+  drawn = tree();
+  assert.ok(!kit.find(drawn, "item-4-whole") && kit.strings(kit.find(drawn, "item-4-output")).includes("… 3 earlier lines"), "its host gone, the file is too");
+  p.stand = { phase: "linked" };
+  p.pane = null;
   kit.fire(kit.find(drawn, "item-5-choice-1"), "on_click", {}, cx);
   kit.fire(kit.find(drawn, "queued-8-cancel"), "on_click", {}, cx);
   kit.fire(kit.find(drawn, "t4-chat-stop"), "on_click", {}, cx);
@@ -204,6 +222,34 @@ function pane(entry = null, terms = []) {
   assert.deepEqual(host.sockets[0].written.slice(-3), [{ t: "answer", id: 5, answer: { pick: 1 } }, { t: "cancel", id: 8 }, { t: "stop" }]);
   p.input.set_value("more");
   assert.ok(kit.find(tree(), "t4-chat-send") && !kit.find(tree(), "t4-chat-stop"), "typed while busy: send queues it");
+
+  // Links: a web page; a file from the chat's folder, without the line it names; file:// on this computer only; other schemes no.
+  assert.deepEqual(plain(["https://x.dev/a", "src/a.js:12:3", "./b.md#L4-L9", "/etc/hosts", "file:///tmp/a%20b", "file://server/x", "file:x", "mailto:a@b", "", "//server/x"].map((u) => linkTarget(u, "/w/"))),
+    [{ kind: "web", url: "https://x.dev/a" }, { kind: "file", path: "/w/src/a.js" }, { kind: "file", path: "/w/b.md" }, { kind: "file", path: "/etc/hosts" },
+      { kind: "file", path: "/tmp/a b" }, { kind: "refused", url: "file://server/x" }, { kind: "refused", url: "file:x" }, { kind: "refused", url: "mailto:a@b" }, { kind: "refused", url: "" }, { kind: "refused", url: "//server/x" }]);
+  // Markdown writes a space as %20; `~` is the person's home.
+  assert.deepEqual(plain(["docs/my%20file.md", "~/notes.md", "~"].map((u) => linkTarget(u, "/w", "/home/me"))),
+    [{ kind: "file", path: "/w/docs/my file.md" }, { kind: "file", path: "/home/me/notes.md" }, { kind: "file", path: "/home/me" }]);
+
+  // A turn's changed files, once, at its last item: a turn ends at the next message, or at the end once the agent is done;
+  // a failed or reading call changed nothing.
+  const edit = (id, paths, status = "ok", edits = true) => ({ id, kind: "tool", status, call: { name: "Edit", paths, edits } });
+  const turns = [{ id: 1, kind: "user" }, edit(2, ["/w/a"]), edit(3, ["/w/a", "/w/b"]), edit(4, ["/w/c"], "failed"), edit(5, ["/w/d"], "ok", false),
+    { id: 6, kind: "user" }, { id: 7, kind: "text" }, { id: 8, kind: "user" }, edit(9, ["/w/e"])];
+  assert.deepEqual(plain([...turnEdits(turns, true)]), [[4, ["/w/a", "/w/b"]]]);
+  assert.deepEqual(plain([...turnEdits(turns, false)]), [[4, ["/w/a", "/w/b"]], [8, ["/w/e"]]]);
+  p.chat.items = turns.slice(5).map((it) => it.kind === "user" ? { ...it, text: "go" } : it.kind === "text" ? { ...it, parent: null, thinking: false, text: "ok" } : { ...it, parent: null, output: "", lines: 0 });
+  p.chat.status = { phase: "idle" };
+  drawn = tree();
+  assert.ok(kit.strings(kit.find(drawn, "item-9-changes")).includes("Changed 1 file"));
+  ran.length = 0;
+  kit.fire(kit.find(drawn, "item-9-changes-review"), "on_click", {}, cx);
+  kit.fire(kit.find(drawn, "item-9-changes-file-0"), "on_click", {}, cx);
+  assert.deepEqual(plain(ran), [["t4-tabs.open-review", null], ["t4-tabs.open-file:s%3A1:%2Fw%2Fe", null]]);
+  p.toggle("item-9", cx);
+  drawn = tree();
+  assert.ok(kit.strings(kit.find(drawn, "item-9-path-0")).includes("e"), "an open call's file, from the chat's folder");
+  p.toggle("item-9", cx);
 
   // A question ask, two questions: Next waits for an answer; a pick replaces the other where only one goes; the answer
   // field is apart from the message being written; Previous keeps both; Enter in the field goes on; the last sends them.

@@ -1,4 +1,5 @@
 //! The host process of one chat: its agent, its clients, its Herdr terminal and its registry entry.
+mod outputs;
 mod protocol;
 mod registry;
 mod server;
@@ -9,6 +10,7 @@ use crate::claude::Claude;
 use crate::pi::Pi;
 use crate::shell::{self, COMMANDS_WAITING, Command, Listener, Start, View};
 use crate::timeline::{Change, Timeline};
+use outputs::Outputs;
 use registry::{Entry, Live, Registry};
 use serde::Serialize;
 use server::Door;
@@ -110,11 +112,12 @@ impl From<io::Error> for Error {
     }
 }
 
-/// The clients, the terminal and the registry entry, each kept as the chat changes.
+/// The clients, the terminal, the registry entry and the long outputs, each kept as the chat changes.
 struct HostView {
     clients: Vec<Listener>,
     terminal: Terminal<Stdout>,
     registry: Registry,
+    outputs: Outputs,
 }
 
 impl HostView {
@@ -132,6 +135,12 @@ impl View for HostView {
             }
         }
         self.terminal.show(tl, changes);
+        for change in changes {
+            if let Change::Output(id, full) = change {
+                // A file that couldn't be written: the client's terminal says it's missing.
+                let _ = self.outputs.write(*id, full);
+            }
+        }
     }
 
     fn attach(&mut self, listener: Listener, tl: &Timeline) {
@@ -232,6 +241,7 @@ pub async fn serve(o: Options) -> Result<(), Error> {
     };
     let registry = Registry::new(&o.state, entry);
     registry.write()?;
+    let outputs = Outputs::new(&o.state, &o.chat)?;
 
     let (commands, rx) = mpsc::channel(COMMANDS_WAITING);
     let (alive, mut gone) = mpsc::channel::<()>(1);
@@ -245,7 +255,7 @@ pub async fn serve(o: Options) -> Result<(), Error> {
     let reading = tokio::spawn(read_input(commands.clone()));
     tokio::spawn(close_on_signal(signals, commands));
 
-    let view = HostView { clients: Vec::new(), terminal: Terminal::new(io::stdout(), o.agent.id(), name), registry };
+    let view = HostView { clients: Vec::new(), terminal: Terminal::new(io::stdout(), o.agent.id(), name), registry, outputs };
     let start = Start { program: o.program.unwrap_or_else(|| o.agent.id().into()), cwd: o.cwd.clone(), after_pid: o.after_pid };
     match o.agent {
         Agent::Claude => shell::run(Claude::new(o.session), start, rx, view).await,

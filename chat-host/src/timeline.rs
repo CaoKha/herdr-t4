@@ -2,6 +2,7 @@
 //! by id only, and the host reads what to send from here.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::sync::Arc;
 
 /// A tool's output in its card: its last lines. The rest is in the host's file, opened in a terminal.
 pub const SHOWN_LINES: usize = 20;
@@ -10,6 +11,12 @@ pub const SHOWN_LINES: usize = 20;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ItemId(u32);
+
+impl std::fmt::Display for ItemId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -207,8 +214,8 @@ pub enum Done {
     Stopped,
 }
 
-/// What a call changed. The content is read from the timeline.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What a call changed. The content is read from the timeline, but for a long output, which it doesn't keep.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
     /// The item is new or different: send it whole.
     Put(ItemId),
@@ -220,6 +227,8 @@ pub enum Change {
     Queue,
     State,
     Status,
+    /// The tool's whole output, when its card shows only the end.
+    Output(ItemId, Arc<str>),
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -404,6 +413,9 @@ impl Timeline {
             t.output = lines[lines.len().saturating_sub(SHOWN_LINES)..].join("\n");
             t.lines = lines.len();
             self.changes.push(Change::Put(id));
+            if lines.len() > SHOWN_LINES {
+                self.changes.push(Change::Output(id, output.into()));
+            }
         }
     }
 

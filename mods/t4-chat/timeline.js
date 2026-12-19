@@ -1,11 +1,13 @@
 // The chat's rows, after T3 Code's timeline (docs/internals/specs/chat.md): the person's messages in bubbles at the end,
 // the agent's text as Markdown, its thinking and tool calls as one-line rows that open on a click, asks for permission
-// as a row waiting for an answer, and notices.
+// as a row waiting for an answer, notices, and after a turn the files it changed. Files, the changes and a long output
+// open where the layout shows them (handoff.js).
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import { settings } from "herdr";
 import { alpha } from "./color.js";
 import { ui } from "./layout-settings.js";
+import { turnEdits } from "./handoff.js";
 
 export const icon = (name) => `mods/t4-chat/icons/${name}.svg`;
 /** The column rows and composer share, as T3's chat lane. */
@@ -32,7 +34,8 @@ export function thoughtLabel(text) {
 }
 
 const mono = () => String(settings()?.font_family ?? "") || "Menlo";
-const markdown = (id, text) => TextView.markdown(id, text).selectable(true).scrollable(false).text_size(ui(TEXT));
+const markdown = (view, id, text) => TextView.markdown(id, text).selectable(true).scrollable(false).text_size(ui(TEXT))
+  .on_link_click((url, cx) => view.openLink(url, cx));
 const mark = (t, name, color = t.muted, size = 16) => svg(icon(name)).size(size).flex_none().text_color(color);
 
 /**
@@ -49,29 +52,54 @@ function foldRow(view, t, id, { name, color = t.muted, label, open, more, trail 
     .when(more, (r) => r.child(mark(t, open ? "chevron-down" : "chevron-right", t.muted, 12).opacity(0.7)));
 }
 
-function user(t, id, it) {
+function user(view, t, id, it) {
   return v_flex().id(id).pb(16).items_end().gap(4)
     .when(Boolean(it.from), (v) => v.child(div().mr(4).text_size(ui(11)).text_color(alpha(t.dim, "b3")).child(`From ${it.from}`)))
-    .child(div().max_w("80%").p(12).rounded(16).bg(alpha(t.foreground, "0d")).child(markdown(`${id}-text`, it.text)));
+    .child(div().max_w("80%").p(12).rounded(16).bg(alpha(t.foreground, "0d")).child(markdown(view, `${id}-text`, it.text)));
 }
 
 function thought(view, t, id, it, live) {
   const open = view.open.has(id);
   return v_flex().id(id).pb(8)
     .child(foldRow(view, t, id, { name: "lightbulb", label: live ? "Thinking" : thoughtLabel(it.text), open, more: Boolean(it.text) }))
-    .when(open, (v) => v.child(div().id(`${id}-body`).ml(28).py(4).max_h(384).overflow_y_scroll().text_color(t.dim).child(markdown(`${id}-text`, it.text))));
+    .when(open, (v) => v.child(div().id(`${id}-body`).ml(28).py(4).max_h(384).overflow_y_scroll().text_color(t.dim).child(markdown(view, `${id}-text`, it.text))));
+}
+
+/** A path as the chat's folder names it. */
+const shortPath = (view, path) => { const cwd = view.cwd.replace(/\/$/, ""); return path.startsWith(`${cwd}/`) ? path.slice(cwd.length + 1) : path; };
+
+function fileLink(view, t, id, path) {
+  return div().id(id).cursor_pointer().text_color(t.dim).hover((s) => s.underline().text_color(t.foreground))
+    .on_click((_e, cx) => view.openFile(path, cx)).child(shortPath(view, path));
 }
 
 function tool(view, t, id, it) {
-  const open = view.open.has(id), failed = it.status === "failed";
+  const open = view.open.has(id), failed = it.status === "failed", paths = it.call?.paths ?? [];
   const trail = failed ? mark(t, "x", t.ansi1, 12) : it.status === "stopped" ? div().text_size(ui(12)).text_color(t.muted).child("Stopped") : null;
   const shown = it.output ? it.output.split("\n").length : 0;
+  // The whole output is the host's file, there while the host that wrote it runs.
+  const earlier = `… ${it.lines - shown} earlier lines`, whole = view.stand.phase === "linked";
   return v_flex().id(id).pb(2).when(it.parent != null, (v) => v.pl(28))
-    .child(foldRow(view, t, id, { name: toolIcon(it.call), color: failed ? t.ansi1 : t.muted, label: toolLabel(it.call), open, more: Boolean(it.output), trail }))
-    .when(open, (v) => v.child(v_flex().id(`${id}-output`).ml(28).mt(2).mb(6).pb(8).max_h(256).overflow_y_scroll()
+    .child(foldRow(view, t, id, { name: toolIcon(it.call), color: failed ? t.ansi1 : t.muted, label: toolLabel(it.call), open, more: Boolean(it.output || paths.length), trail }))
+    .when(open && paths.length > 0, (v) => v.child(v_flex().ml(28).mt(2).mb(4).font_family(mono()).text_size(ui(12))
+      .children(paths.map((p, i) => fileLink(view, t, `${id}-path-${i}`, p)))))
+    .when(open && Boolean(it.output), (v) => v.child(v_flex().id(`${id}-output`).ml(28).mt(2).mb(6).pb(8).max_h(256).overflow_y_scroll()
       .font_family(mono()).text_size(ui(13)).text_color(t.dim)
-      .when(it.lines > shown, (o) => o.child(div().text_color(t.muted).child(`… ${it.lines - shown} earlier lines`)))
+      .when(it.lines > shown, (o) => o.child(!whole ? div().text_color(t.muted).child(earlier)
+        : div().id(`${id}-whole`).cursor_pointer().text_color(t.muted).hover((s) => s.underline().text_color(t.foreground))
+          .on_click((_e, cx) => view.showOutput(it.id, cx)).child(`${earlier} · Show all in a terminal`)))
       .child(div().child(it.output))));
+}
+
+/** The files a turn changed, each opening in Files, and its changes in Review. */
+function changes(view, t, id, paths) {
+  return v_flex().id(id).pb(8).px(2).gap(2).text_size(ui(12))
+    .child(h_flex().gap(6).items_center()
+      .child(div().w(24).h(24).flex_none().flex().items_center().justify_center().child(mark(t, "file-pen")))
+      .child(div().text_color(t.dim).child(paths.length === 1 ? "Changed 1 file" : `Changed ${paths.length} files`))
+      .child(div().text_color(t.muted).child("·"))
+      .child(answerLink(t, `${id}-review`, "Review", true, (cx) => view.review(cx))))
+    .child(h_flex().ml(30).gap(12).flex_wrap().font_family(mono()).children(paths.map((p, i) => fileLink(view, t, `${id}-file-${i}`, p))));
 }
 
 function answerLink(t, id, label, strong, act) {
@@ -102,21 +130,23 @@ function notice(t, id, it) {
 }
 
 /**
- * The chat's rows, oldest first. `view`: `open` (the ids of the rows opened), `toggle(id, cx)`, `answer(id, answer)`. A
- * question or a choice is answered in the composer's panel, an input in the composer, so neither has a row.
+ * The chat's rows, oldest first. `view`: `open` (the ids of the rows opened), `toggle(id, cx)`, `answer(id, answer)`, its
+ * `cwd`, `stand` and the hand-offs (`openLink`, `openFile`, `review`, `showOutput`). A question or a choice is answered
+ * in the composer's panel, an input in the composer, so neither has a row.
  */
 export function rows(view, t, chat) {
   const busy = chat.status.phase === "busy", last = chat.items.at(-1);
-  const out = [];
-  for (const it of chat.items) {
+  const out = [], edits = turnEdits(chat.items, busy);
+  chat.items.forEach((it, i) => {
     const id = `item-${it.id}`;
-    if (it.kind === "user") out.push(user(t, id, it));
+    if (it.kind === "user") out.push(user(view, t, id, it));
     else if (it.kind === "text" && it.thinking) out.push(thought(view, t, id, it, busy && it === last));
-    else if (it.kind === "text") out.push(div().id(id).px(4).pt(2).pb(8).when(it.parent != null, (d) => d.pl(32)).child(markdown(`${id}-text`, it.text)));
+    else if (it.kind === "text") out.push(div().id(id).px(4).pt(2).pb(8).when(it.parent != null, (d) => d.pl(32)).child(markdown(view, `${id}-text`, it.text)));
     else if (it.kind === "tool") out.push(tool(view, t, id, it));
     else if (it.kind === "ask" && it.ask === "permission") out.push(permission(view, t, id, it));
     else if (it.kind === "notice") out.push(notice(t, id, it));
-  }
+    if (edits.has(i)) out.push(changes(view, t, `${id}-changes`, edits.get(i)));
+  });
   if (busy) out.push(div().id("working").h(ui(24)).px(4).flex().items_center().text_color(t.muted).child("Working…"));
   return out;
 }

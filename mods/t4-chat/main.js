@@ -7,11 +7,12 @@
 // and it ends the hosts whose chat pane closed. Nothing points the person here yet.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, TextareaState } from "gpui-base";
-import { checking, focused, hc, knownAgents, nextCommand, notify, panes, props, run, spaces, terminals, theme, window } from "herdr";
+import { checking, focused, hc, home, knownAgents, nextCommand, notify, panes, props, run, spaces, terminals, theme, window } from "herdr";
 import { randomUUID } from "crypto";
 import { apply, emptyChat } from "./records.js";
 import { connect } from "./link.js";
-import { nextStep, registry, runsHost, start } from "./host.js";
+import { nextStep, outputPath, registry, runsHost, start } from "./host.js";
+import { linkTarget } from "./handoff.js";
 import { button } from "./button.js";
 import { ui } from "./layout-settings.js";
 import { closeInlineMenu, inlineMenuKey } from "./inline-menu.js";
@@ -238,6 +239,29 @@ export default class Chat extends View {
   toggle(id, cx) {
     if (!this.open.delete(id)) this.open.add(id);
     cx.notify();
+  }
+
+  /** A link in the agent's text: a web page in the browser, a file in Files; anything else says why it doesn't open. */
+  openLink(url, cx) {
+    const to = linkTarget(url, this.cwd, home());
+    if (to.kind === "web") cx.open_url(to.url);
+    else if (to.kind === "file") this.openFile(to.path, cx);
+    else notify({ title: "Link not opened", body: `${to.url || "An empty link"}: only web pages and files open.`, level: "warning" });
+  }
+
+  // A hidden Files hears no command: t4-tabs shows it and hands it the path. The chat is in the space in view.
+  openFile(path, _cx) {
+    const space = spaces().find((s) => s.active);
+    if (space) run(`t4-tabs.open-file:${encodeURIComponent(space.id)}:${encodeURIComponent(path)}`);
+  }
+
+  review(_cx) {
+    run("t4-tabs.open-review");
+  }
+
+  /** Tool `item`'s whole output, read in a terminal under the chat. */
+  showOutput(item, _cx) {
+    run("pane.split", { direction: "down", ...(this.pane ? { pane: this.pane } : {}), argv: ["less", "-R", "+G", outputPath(this.id, item)] });
   }
 
   asking(ask) {

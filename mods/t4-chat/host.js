@@ -8,6 +8,9 @@ const LISTED_WITHIN = 8000;
 /** Where the hosts keep their registry and locks, and update.sh their builds. */
 const state = () => `${appHome()}/data/herdr-t4`;
 
+/** Where the chat's host keeps tool `item`'s whole output while it runs (chat-host/src/host/outputs.rs). */
+export const outputPath = (chat, item) => `${state()}/chats/${chat}.out/${item}.txt`;
+
 /** The chat's registry entry, or null when no host ever ran it. `port` and `token` are set while its host runs. */
 export async function registry(chat) {
   try {

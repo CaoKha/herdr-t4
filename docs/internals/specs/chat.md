@@ -28,6 +28,16 @@ The host has no pane ([ADR 0024](../../adr/0024-a-chat-host-has-no-pane.md)); th
 - The Agents list, tab bar, picker and pane header take a chat whose host runs and has a word as an agent of the host's address on its chat pane. Clicking its row or the keys that walk agents focus the chat pane; closing its pane or tab asks first, as for any running program, and the confirmed close kills its host at once; its row has no Pin yet, in its menu or on hover. A space it is in counts as at work for Clean up, and a terminal its agent starts is its sub-agent.
 - The commands block looks every 5 s, as a backstop for closes the layout didn't make (Herdr's own space close, a tab's menu): a live host on this computer whose chat has had no pane in the document for 10 s is killed. An unreadable document ends nothing; an app that quits leaves its panes in the document, so its hosts live on; another machine's hosts are its own commands block's.
 
+## Hand-offs
+
+The chat shows no file, diff or long output itself; it sends them where the layout shows them (`handoff.js`).
+
+- A link in the agent's text or the person's message: `http(s)` in the browser; a path, `file:///…` or `file://localhost/…`, from the chat's folder when relative, in Files (`t4-files.open:<absolute path>`), without the line it may name; `%20` is decoded and `~/` is the home folder. Anything else (another scheme, `file://server/…`, `//server/…`) opens nothing and says so in a toast. Files opens a path inside its root and says when one is outside it.
+- An open tool row lists the files its call names, each opening in Files.
+- A turn that changed files ends in a row naming them (a successful call that edits; a turn ends at the next message, or once the agent is done), each opening in Files, and Review, which opens the space's Review without putting it away when it already shows (`t4-tabs.open-review`).
+- Files and Review follow the space's folder, not the chat's: a chat working in another folder gets "Not in Files" for its files, and Review shows the space's repository. Review is an extra; without it, Review says so in a toast.
+- A tool's row shows the last 20 lines of its output. While its host runs, `… n earlier lines · Show all in a terminal` opens the whole output (the host's `chats/<id>.out/<item>.txt`, `docs/internals/storage.md`) in `less` in a terminal split below the chat; once the host ends the file is gone, and the line is plain.
+
 ## Composer
 
 - What's queued sits over the composer, 12 apart, each a dashed bubble (radius 16, 8 × 12, `muted` text and a 40% `muted` border) at the column's end with an `xs` ghost `x`, Remove from the queue.

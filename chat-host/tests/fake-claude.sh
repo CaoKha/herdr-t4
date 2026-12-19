@@ -24,6 +24,10 @@ while IFS= read -r line; do
         *'"orphan"'*) sleep 300 & echo $! > orphan ;;
         *'"detach"'*) sleep 300 & echo $! > orphan; exit 5 ;;
         *'"garbled"'*) printf '\377\n'; printf '\377\n' >&2; head -c 300000 /dev/zero | tr '\0' x >&2; echo >&2 ;;
+        *'"long"'*)
+          echo '{"type":"assistant","message":{"id":"m0","role":"assistant","content":[{"type":"tool_use","id":"tu1","name":"Bash","input":{"command":"seq 30"}}]}}'
+          out=$(seq 30 | paste -sd ' ' - | sed 's/ /\\n/g')
+          printf '%s\n' "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"tool_use_id\":\"tu1\",\"type\":\"tool_result\",\"content\":\"$out\",\"is_error\":false}]}}" ;;
         *'"flood"'*) for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
             echo '{"type":"stream_event","api_message_id":"m1","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"."}}}'
           done ;;

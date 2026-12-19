@@ -41,7 +41,7 @@ impl View for Print {
                         let _ = self.0.send(Seen::Ended);
                     }
                 }
-                Change::Remove(_) | Change::Clear | Change::Queue | Change::State => {}
+                Change::Remove(_) | Change::Clear | Change::Queue | Change::State | Change::Output(..) => {}
             }
         }
     }
