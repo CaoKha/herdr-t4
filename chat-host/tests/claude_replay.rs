@@ -115,6 +115,7 @@ fn the_adapter_answers_as_the_recorded_host_did() {
             let answer = match (tl.ask(item).expect("an ask"), want["behavior"].as_str()) {
                 // The recording's probe closed a question by allowing it without answers; the chat dismisses it instead.
                 (Ask::Question { .. }, _) => continue,
+                (Ask::Choose { .. } | Ask::Input { .. }, _) => panic!("Claude has no extension dialogs"),
                 (Ask::Permission { .. }, Some("deny")) if want["message"].as_str().is_some_and(|m| m.starts_with("Keep planning: ")) => {
                     Answer::Text(want["message"].as_str().unwrap_or_default().trim_start_matches("Keep planning: ").to_owned())
                 }

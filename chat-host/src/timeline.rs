@@ -44,6 +44,10 @@ pub enum Ask {
     /// `call`: the tool card it's for; `input`: what the tool would get, which is what the person approves.
     Permission { tool: String, call: Option<ItemId>, title: String, input: Value, choices: Vec<Choice> },
     Question { questions: Vec<Question> },
+    /// An extension's own dialog (Pi's select and confirm), answered by an option's place.
+    Choose { title: String, message: Option<String>, options: Vec<String> },
+    /// An extension's input or editor, answered by the text.
+    Input { title: String, placeholder: Option<String>, prefill: Option<String>, multiline: bool },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -297,6 +301,18 @@ impl Timeline {
         id
     }
 
+    pub fn sent(&self, id: ItemId) -> Option<&Message> {
+        self.sent.iter().find(|m| m.id == id)
+    }
+
+    /// The agent put the message behind the work under way.
+    pub fn wait(&mut self, id: ItemId) {
+        if let Some(m) = self.sent.iter_mut().find(|m| m.id == id && !m.queued) {
+            m.queued = true;
+            self.changes.push(Change::Queue);
+        }
+    }
+
     fn take_sent(&mut self, id: ItemId) -> Option<Message> {
         let at = self.sent.iter().position(|m| m.id == id)?;
         let m = self.sent.remove(at);
@@ -312,6 +328,11 @@ impl Timeline {
             self.items.push(Item { id, body: Body::User { text, from } });
             self.changes.push(Change::Put(id));
         }
+    }
+
+    /// A message the agent took that the host didn't send (an extension's).
+    pub fn add_user(&mut self, text: String) -> ItemId {
+        self.push(Body::User { text, from: None })
     }
 
     /// The agent won't take the message.
