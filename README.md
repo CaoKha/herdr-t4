@@ -11,7 +11,7 @@
 - **Code and pictures** in pull requests and issues: fenced code coloured for its language, `diff` blocks coloured as GitHub does, a review thread's code coloured for its file's language with its added and removed lines marked, pictures shown in place, and Markdown tables of screenshots laid out as tables.
 - **Send to agent** in Review: pick diff lines (click a line number, shift-click another), add a note and press Send to agent (`cmd-enter`). The tab's agent gets the file, the lines and your note pasted into its input, never sent.
 - **Review on other machines**: the panel's Review, Pull requests' Review and the Review bar work on a space reached over ssh, through the `jin.review` installed there.
-- **Chat**: with [herdr-chat](https://github.com/ChmaraX/herdr-chat) installed, right-click an agent between turns → **Continue as chat** to use Claude Code, Codex, Pi, Antigravity or omp in a chat on the same conversation, and `/tui` in it to go back. See [Chat](docs/user/guide.md).
+- **Chat**: right-click an agent between turns → **Continue as chat** to use Claude Code, Codex, Pi, Antigravity or omp in a chat on the same conversation, and **Continue as terminal** on the chat to go back. `cmd-i` starts a new chat. See [Chat](docs/user/guide.md).
 - **New tab menu**: the tab bar's `+` opens a terminal or any agent installed where the space is (Claude Code, Codex, Pi…). `cmd-t` is still a terminal at once.
 - **Usage limits**: the gauge in the sidebar's footer shows what's left of Claude Code's, Codex's and Pi's plan limits — Pi's being OpenCode Go's session, weekly and monthly ones — and when each resets, as T3 Code does.
 - **Text size** in the layout's settings: panels, lists, menus, tabs and code views at 12 to 18 px. Terminals keep their own size.
@@ -30,7 +30,7 @@ Everything, in detail: [the guide](docs/user/guide.md) and [the extras](docs/use
 
 ## Install
 
-Requires Herdr 0.1.16 or newer.
+Requires Herdr 0.1.16 or newer. The chat also needs Node 24.2 or newer, `npm` and herdr-core's `hc`; without them the rest installs and update says why.
 
 Ask your Herdr agent to add `herdr.dev/layouts/CaoKha/herdr-t4`. By hand: copy `layouts/herdr-t4.json`, `layouts/herdr-t4.svg` and every `mods/t4-*` into `~/.config/herdr-app/`, and merge `keys.json` (`keys.linux.json` on Linux) into yours.
 
@@ -50,6 +50,8 @@ What Herdr T3's mods run is listed in its README. Herdr T4 adds:
 - `t4-issues`, while Issues shows: `git rev-parse` and `git config --get-regexp` in the folder the tab works in, on its machine, for the branch, its `herdr-issue` binding and the GitHub remote; the branch's pull request through `gh api graphql`, when `gh` can read it. The Linear key, once a run: `security find-generic-password -s linear-api-key -w` (macOS), `printenv LINEAR_API_KEY`, then your login shell (`$SHELL -lic`) printing `$LINEAR_API_KEY`; the key stays in memory and goes only to `api.linear.app` in a request header. Linear's API for reading issues and, when you do it, changing an issue's state or commenting. Without a key, GitHub issues through `gh api graphql` on this computer. Pictures as Pull requests', into `cache/t4-issues/`.
 - `t4-chrome`, when you open Usage limits: Claude Code's sign-in, from `security find-generic-password -s "Claude Code-credentials" -w` (macOS) or `~/.claude/.credentials.json` (`$CLAUDE_CONFIG_DIR`), Codex's, from `~/.codex/auth.json` (`$CODEX_HOME`), and Pi's OpenCode Go key, from `~/.pi/agent/auth.json` (`$PI_CODING_AGENT_DIR`), each read with `sh -c cat`. Each token stays in memory for that one request, in its header, to `api.anthropic.com/api/oauth/usage`, `chatgpt.com/backend-api/wham/usage` and `opencode.ai/inference/go/v1/usage`; it is never written, logged or passed as an argument, and an expired one is never renewed here.
 - The Review extra, on another machine: it reads the `jin.review` daemon's `~/.pulls.review/daemon.pid` with `sh`, writes its session into a private (0600) headers file there, calls it with `curl` on that machine's loopback, and starts it with `systemd-run --user --unit=jin-review` (after `systemctl --user stop jin-review`) so it outlives the command; without a systemd user session, plain `jin.review -d`.
+
+- **The chat** (`chat` and `new-chat`, installed by update under `data/herdr-t4/chat/`): each chat's host, a Node process started with `hc run` in a hidden pane of the chat's tab, runs the agent's own program (`claude`, `codex`, `pi`, `agy`, `omp` or `devin`) on the conversation and talks to the chat over a local socket. **Continue as chat** reads `ps` and the agent's session files to find the conversation a terminal UI has open. Update writes, outside Herdr: `hc` templates in `~/.config/herdr-core/templates/`, a note in each agent's instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, Pi's and omp's `AGENTS.md`), and Pi's `extensions/herdr-chat-lock.ts`; `update.sh --without-chat` takes them out.
 
 The layout sends no telemetry.
 

@@ -200,6 +200,50 @@ out=$(update) || { echo "FAIL check-update: a read-only template stopped the upd
 chmod 644 "$tpl/pi-chat.md"
 printf '%s\n' "$out" | grep -F "couldn't write $tpl/pi-chat.md" >/dev/null || { echo "FAIL check-update: a read-only template wasn't reported: $out"; fail=1; }
 
+# --without-chat: refused while a chat's host runs, changing nothing (c-live above names this shell, which isn't one).
+sh -c 'sleep 60; :' fake/host/main.ts &
+fake_host=$!
+echo "{\"build\":\"old2\",\"pid\":$fake_host}" > "$app/data/herdr-chat/chats/c-host.json"
+before=$(mktemp -d "$tmp/before.XXXXXX")
+cp -R "$app/." "$before"
+if HERDR_APP_HOME="$app" "$src/scripts/update.sh" --without-chat 2>/dev/null; then echo "FAIL check-update: a running chat didn't stop --without-chat"; fail=1; fi
+diff -qr "$before" "$app" >/dev/null || { echo "FAIL check-update: the install changed despite a running chat"; fail=1; }
+kill "$fake_host"
+# Then all an install put in goes, keys too (the person's own to new-chat as well, each said); their template, a template
+# another home installed, a Pi extension that isn't this version's, and settings stay.
+sed "s|HERDR_APP_HOME=$app'|HERDR_APP_HOME=/other'|" "$tpl/pi-chat.md" > "$tpl/codex-chat.md"
+ext="$HOME/.pi/agent/extensions/herdr-chat-lock.ts"
+echo '// mine' >> "$ext"
+echo '{}' > "$app/data/herdr-chat/settings.json"
+jq '.["layout:herdr-t4"]["cmd-j"] = "mod.open:new-chat"' "$app/keys.json" > "$tmp/keys.json" && cp "$tmp/keys.json" "$app/keys.json"
+out=$(HERDR_APP_HOME="$app" "$src/scripts/update.sh" --without-chat)
+for gone in "$app/mods/chat" "$app/mods/new-chat" "$app/data/herdr-t4/chat" "$tpl/pi-chat.md"; do
+  ok test ! -e "$gone"
+done
+ok test -f "$tpl/codex-chat.md"
+ok test -f "$ext"
+printf '%s\n' "$out" | grep -F "kept $ext" >/dev/null || { echo "FAIL check-update: a kept Pi extension wasn't said: $out"; fail=1; }
+printf '%s\n' "$out" | grep -F 'removed: cmd-j = mod.open:new-chat in layout:herdr-t4' >/dev/null || { echo "FAIL check-update: a removed key wasn't said: $out"; fail=1; }
+rm "$tpl/codex-chat.md" "$ext"
+ok test "$(cat "$tpl/claude-chat.md")" = mine
+ok test -f "$app/data/herdr-chat/settings.json"
+grep -qsF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md" && { echo "FAIL check-update: the note stayed"; fail=1; }
+is '[.floating[].id] | join(",")' "$layout" tabs-keys
+is '[.. | strings | select(. == "mod.open:new-chat")] | length' "$app/keys.json" 0
+is 'has("mod:new-chat")' "$app/keys.json" false
+# It stays out, and says so, until --with-chat brings it back; a crashed chat's pid, now another program's, doesn't stop it.
+echo "{\"build\":\"old2\",\"pid\":$$}" > "$app/data/herdr-chat/chats/c-crashed.json"
+out=$(update)
+ok test ! -e "$app/mods/new-chat"
+printf '%s\n' "$out" | grep -F 'chat: off; update.sh --with-chat brings it back' >/dev/null || { echo "FAIL check-update: an off chat wasn't reported: $out"; fail=1; }
+HERDR_APP_HOME="$app" "$src/scripts/update.sh" --with-chat >/dev/null
+ok test -f "$app/mods/new-chat/main.js"
+is '[.floating[].id] | join(",")' "$layout" tabs-keys,new-chat-commands
+is '.["layout:herdr-t4"]["cmd-i"]' "$app/keys.json" mod.open:new-chat
+ok grep -qF '## Sub-agents in Herdr' "$HOME/.claude/CLAUDE.md"
+out=$(update)
+ok test -f "$app/mods/new-chat/main.js"
+
 # A chat that can't be installed says why: without Node 24 the one installed before stays, and a home with none gets
 # no new-chat block; npm failing is the same, and the layout still installs.
 old_node="$tmp/old-node"
@@ -232,6 +276,10 @@ ok test ! -e "$theirs/mods/chat/main.js"
 ok test ! -s "$theirs/mods/new-chat/main.js"
 is '[.floating[].id] | join(",")' "$theirs/layouts/herdr-t4.json" tabs-keys,new-chat-commands
 printf '%s\n' "$out" | grep -F "herdr-chat's own install has it" >/dev/null || { echo "FAIL check-update: herdr-chat's install wasn't reported: $out"; fail=1; }
+# --without-chat there leaves it too, but is remembered for when it's gone.
+HERDR_APP_HOME="$theirs" "$src/scripts/update.sh" --without-chat >/dev/null
+ok test -f "$theirs/mods/chat/.herdr-chat"
+ok test -f "$theirs/data/herdr-t4/no-chat"
 
 # rsync --delete would remove the installed entry, so the copied source must have one too.
 bad_src="$tmp/bad-source"

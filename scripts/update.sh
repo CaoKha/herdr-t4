@@ -9,6 +9,14 @@ keys="$app/keys.json"
 # Off macOS cmd is Super, which desktops keep for themselves: Linux gets the same bindings on ctrl-alt.
 src_keys="$src/keys.json"
 [ "${HERDR_T4_PLATFORM:-$(uname -s)}" != Linux ] || src_keys="$src/keys.linux.json"
+# --without-chat takes the chat out, and later updates leave it out until --with-chat.
+want_chat=
+case "${1-}" in
+  ('') ;;
+  (--with-chat) want_chat=true ;;
+  (--without-chat) want_chat=false ;;
+  (*) echo "usage: update.sh [--with-chat | --without-chat]" >&2; exit 2 ;;
+esac
 
 # The checks run from the repo: they aren't sent, and -s lets --delete take an older update's copies.
 copy_mod() {
@@ -75,6 +83,59 @@ keys_input="$staging/keys.old"
 [ -f "$keys_input" ] || keys_input="$staging/empty.json"
 require_object "$src_keys" "$src_keys"
 
+# The chat (chat/): its mods, and its host, which runs its TypeScript on Node 24.2+ (import.meta.main). The host is copied per build under
+# data/herdr-t4/chat: a running chat keeps loading the code it started with. herdr-chat's own install owns the same mods
+# (marked .herdr-chat): it is left as it is.
+chat_home="$app/data/herdr-t4/chat"
+chat_off="$app/data/herdr-t4/no-chat"
+tpl_dir="${XDG_CONFIG_HOME:-$HOME/.config}/herdr-core/templates"
+theirs=false
+if [ -f "$app/mods/chat/.herdr-chat" ] || [ -f "$app/mods/new-chat/.herdr-chat" ]; then theirs=true; fi
+remove_chat=false
+if [ "$theirs" = false ] && { [ "$want_chat" = false ] || { [ -z "$want_chat" ] && [ -f "$chat_off" ]; }; }; then remove_chat=true; fi
+# A chat's host still running: its registry's pid runs the host (a crash leaves the pid, which another program may get).
+chat_running() {
+  for f in "$app"/data/herdr-chat/chats/*.json; do
+    [ -f "$f" ] || continue
+    pid=$(jq -r '.pid // empty' "$f" 2>/dev/null) || continue
+    [ -n "$pid" ] && ps -o args= -p "$pid" 2>/dev/null | grep -q 'host/main\.[jt]s' && return 0
+  done
+  return 1
+}
+# The builds a running chat's host uses (data/herdr-chat/chats, its registry).
+live_builds() {
+  for f in "$app"/data/herdr-chat/chats/*.json; do
+    [ ! -f "$f" ] || jq -r 'select(.pid and .build) | "\(.build) \(.pid)"' "$f" 2>/dev/null || :
+  done | while read -r b pid; do ! kill -0 "$pid" 2>/dev/null || printf '%s\n' "$b"; done
+}
+# A running chat's pane would lose its mod.
+if [ "$remove_chat" = true ] && { [ -e "$app/mods/chat" ] || [ -e "$app/mods/new-chat" ]; } && chat_running; then
+  echo "chat: a chat is still running, nothing changed: close your chats, then run update.sh --without-chat again" >&2
+  exit 1
+fi
+# The choice first: an update stopped later (a conflict) and run again does what was asked.
+if [ "$want_chat" = false ]; then
+  mkdir -p "$app/data/herdr-t4"
+  : > "$chat_off"
+elif [ "$want_chat" = true ]; then
+  rm -f "$chat_off"
+fi
+removed_keys=
+if [ "$remove_chat" = true ]; then
+  # Its keys go too, the person's own included: they'd open nothing. Each is said, so it can be put back.
+  drop='def drop: type == "string" and (. == "mod.open:new-chat" or startswith("new-chat."));'
+  removed_keys=$(jq -r "$drop"'
+    to_entries[] | .key as $s
+    | if $s == "mod:new-chat" then "removed: the \($s) section"
+      elif (.value | type) == "object" then .value | to_entries[] | select(.value | drop) | "removed: \(.key) = \(.value) in \($s)"
+      else empty end' "$keys_input")
+  strip="$drop"'del(.["mod:new-chat"]) | map_values(if type == "object" then with_entries(select(.value | drop | not)) else . end)'
+  jq "$strip" "$src_keys" > "$staging/src-keys.json"
+  jq "$strip" "$keys_input" > "$staging/keys-input.json"
+  src_keys="$staging/src-keys.json"
+  keys_input="$staging/keys-input.json"
+fi
+
 # The repo's bindings win in sections it owns. Keep the user's other bindings and report the differences.
 if ! jq -e --slurpfile new "$src_keys" '
   reduce ($new[0] | to_entries[]) as $e (.; .[$e.key] = ((.[$e.key] // {}) + $e.value))
@@ -121,10 +182,6 @@ prepare_replacement() {
   chmod "$mode" "$3"
 }
 
-# The chat (chat/): its mods, and its host, which runs its TypeScript on Node 24.2+ (import.meta.main). The host is copied per build under
-# data/herdr-t4/chat: a running chat keeps loading the code it started with. herdr-chat's own install owns the same mods
-# (marked .herdr-chat): it is left as it is.
-chat_home="$app/data/herdr-t4/chat"
 chat=false
 chat_note=
 chat_lines=
@@ -132,10 +189,17 @@ chat_lines=
 chat_skip() {
   if [ -f "$app/mods/new-chat/main.js" ]; then chat_note="chat: kept at its installed version, $1"; else chat_note="chat: not installed, $1"; fi
 }
-if [ -f "$app/mods/chat/.herdr-chat" ] || [ -f "$app/mods/new-chat/.herdr-chat" ]; then
-  chat_note="chat: herdr-chat's own install has it, left as it is; for this layout's, run its install.sh --uninstall, then update.sh again"
 # The node itself, not a version manager's shim: a shim picks its version by the folder a chat starts in.
-elif ! node=$(command -v node) || ! node=$("$node" -e 'const [a, b] = process.versions.node.split(".").map(Number); if (a < 24 || (a === 24 && b < 2)) process.exit(1); process.stdout.write(process.execPath)' 2>/dev/null); then
+node_ok() {
+  node=$(command -v node) && node=$("$node" -e 'const [a, b] = process.versions.node.split(".").map(Number); if (a < 24 || (a === 24 && b < 2)) process.exit(1); process.stdout.write(process.execPath)' 2>/dev/null)
+}
+if [ "$theirs" = true ] && [ -f "$chat_off" ]; then
+  chat_note="chat: herdr-chat's own install has it, left as it is; this layout's stays off until update.sh --with-chat"
+elif [ "$theirs" = true ]; then
+  chat_note="chat: herdr-chat's own install has it, left as it is; for this layout's, run its install.sh --uninstall, then update.sh again"
+elif [ "$remove_chat" = true ]; then
+  chat_note="chat: off; update.sh --with-chat brings it back"
+elif ! node_ok; then
   chat_skip "it needs Node 24.2 or newer on PATH"
 elif ! hc=$(command -v hc); then
   chat_skip "it needs herdr-core's hc on PATH"
@@ -172,7 +236,7 @@ theme_export=false
 chat_block=$chat
 if [ -d "$app/mods/pulls-review" ]; then review_extra=true; fi
 if [ -d "$app/mods/t4-theme-export" ]; then theme_export=true; fi
-if [ -d "$app/mods/new-chat" ]; then chat_block=true; fi
+if [ -d "$app/mods/new-chat" ] && [ "$remove_chat" = false ]; then chat_block=true; fi
 require_object "$src/layouts/herdr-t4.json" "$src/layouts/herdr-t4.json"
 jq -e --slurpfile old "$layout_input" --argjson review_extra "$review_extra" --argjson theme_export "$theme_export" --argjson chat_block "$chat_block" '
     $old[0] as $old
@@ -259,9 +323,7 @@ if [ "$chat" = true ]; then
   cfg_tmp=
   # An older build goes once no chat's host runs it (data/herdr-chat/chats, its registry), nor may be starting on it: the
   # one the config.json before this named stays until the next update.
-  live=$(for f in "$app"/data/herdr-chat/chats/*.json; do
-    [ ! -f "$f" ] || jq -r 'select(.pid and .build) | "\(.build) \(.pid)"' "$f" 2>/dev/null || :
-  done | while read -r b pid; do ! kill -0 "$pid" 2>/dev/null || printf '%s\n' "$b"; done)
+  live=$(live_builds)
   prev=$(jq -r '.host // empty' "$staging/chat-config.old")
   prev=${prev%/bin/herdr-chat-host}
   for d in "$chat_home"/*/; do
@@ -292,7 +354,6 @@ chat_say() { chat_lines="${chat_lines}chat: $*
 if [ "$chat" = true ]; then
   # hc templates: `hc run … pi-chat "<task>"` starts a sub-agent the person can open as a chat. They are the person's, one
   # set, so they name this home: its config.json and registry. A file of that name without the marker line is theirs.
-  tpl_dir="${XDG_CONFIG_HOME:-$HOME/.config}/herdr-core/templates"
   for a in $(printf '%s' "$agents" | jq -r 'keys[]'); do
     f="$tpl_dir/$a-chat.md"
     if [ -f "$f" ] && ! grep -qx 'installed-by: herdr-chat' "$f"; then continue; fi
@@ -326,6 +387,34 @@ EOF
     fi
   fi
 fi
+if [ "$remove_chat" = true ]; then
+  # What an install put in: its mods and builds, the templates it marked, its notes (by their record) and Pi's extension
+  # while it's ours unchanged. The person's chat settings and chats' records in data/herdr-chat stay.
+  for d in "$app/mods/chat" "$app/mods/new-chat" "$chat_home"; do
+    [ ! -e "$d" ] || { rm -rf "$d" && chat_say "removed $d"; }
+  done
+  for f in "$tpl_dir"/*-chat.md; do
+    [ -f "$f" ] && grep -qx 'installed-by: herdr-chat' "$f" && grep -qF "HERDR_APP_HOME=$app'" "$f" || continue
+    if rm -f "$f"; then chat_say "removed $f"; else chat_say "couldn't remove $f"; fi
+  done
+  if [ -f "$app/data/herdr-chat/install-instructions.json" ]; then
+    if ! node_ok; then
+      chat_say "the sub-agents notes stay: taking them out needs Node 24.2 or newer; then run update.sh --without-chat again"
+    elif out=$("$node" "$src/chat/install/instructions.ts" uninstall "$app" 2>&1); then
+      chat_lines="$chat_lines$(printf '%s\n' "$out" | sed 's/^herdr-chat: /chat: /')
+"
+    else
+      chat_say "the sub-agents notes weren't taken out: $out"
+    fi
+  fi
+  ext="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/extensions/herdr-chat-lock.ts"
+  if cmp -s "$src/chat/extension/herdr-chat-lock.ts" "$ext"; then
+    if rm -f "$ext"; then chat_say "removed $ext (restart running Pi TUIs to unload it)"; else chat_say "couldn't remove $ext"; fi
+  elif [ -f "$ext" ] && [ "$want_chat" = false ]; then
+    chat_say "kept $ext: it isn't this version's, so it may be yours or another install's; delete it if nothing uses it"
+  fi
+fi
 if [ -n "$key_changes" ]; then printf '%s\n' "$key_changes"; fi
+if [ -n "$removed_keys" ]; then printf '%s\n' "$removed_keys"; fi
 if [ -n "$chat_note" ]; then printf '%s\n' "$chat_note"; fi
 printf '%s' "$chat_lines" | grep . || :

@@ -92,12 +92,12 @@ Context menus don't select or switch what was right-clicked; impossible items ar
 
 | Target | Available actions |
 | --- | --- |
-| Agent, including sub-agent list row | Continue on <machine> for a top-level Claude Code agent between turns, one per other connected machine (it stops here and resumes there with its conversation, unpushed commits and uncommitted work); Continue as chat for a local top-level Claude Code, Codex, Pi, Antigravity or omp agent between turns when herdr-chat is installed; Pin/Unpin for top-level; Rename (or Rename tab when sharing a tab with another top-level agent) for top-level agents not named by `pi.session`; Copy address; Send back to parent; Close pane |
+| Agent, including sub-agent list row | Continue on <machine> for a top-level Claude Code agent between turns, one per other connected machine (it stops here and resumes there with its conversation, unpushed commits and uncommitted work); Continue as chat for a local top-level Claude Code, Codex, Pi, Antigravity or omp agent between turns when the new-chat block floats (`new-chat.continue:<terminal>`); Continue as terminal instead for a chat in its own pane (`chat.to-terminal:<chat>`); Pin/Unpin for top-level; Rename (or Rename tab when sharing a tab with another top-level agent) for top-level agents not named by `pi.session`; Copy address; Send back to parent; Close pane |
 | Space, including Agents group heading | New tab; Rename; Copy current path; New/Open worktree in repository; Remove worktree in linked worktree (`ansi1`); Close |
 | Synthetic unopened checkout | Open, Copy path |
 | Connected/rebuilt machine | New space here, Connect |
 | Tab | New tab, Rename, Close |
-| Terminal/pane header/zoom segment | Continue on <machine> and Continue as chat as the agent's; Split right/down, Zoom pane/Unzoom pane; Copy address for terminal; right-click to program or back; Send back; Close pane |
+| Terminal/pane header/zoom segment | Continue on <machine> and Continue as chat or as terminal as the agent's; Split right/down, Zoom pane/Unzoom pane; Copy address for terminal; right-click to program or back; Send back; Close pane |
 
 Menu rules: [menus spec](docs/internals/specs/menus.md).
 
@@ -191,6 +191,7 @@ root: row, background=canvas, terminal_menu=t4-menu
    │  ├─ pulls: t4-pulls
    │  └─ review: review [optional]
 floating root: tabs-keys:t4-tabs {part:"keys"}, bottom/end, visually empty
+floating root: new-chat-commands:new-chat {role:"commands"}, bottom/start, visually empty [only with the chat]
 ```
 
 Sidebar, work and panel columns are `resizable:false` inside, keeping their outside dividers. `spaces` gets `{newMenu:"t4-new-menu"}`. `main` and `home-main` share the pane frame settings above. The floating `tabs-keys` copy owns commands, Home and per-space panel sync; other `t4-tabs` copies share navigation.
@@ -200,6 +201,8 @@ Required mods: `t4-chrome`, `t4-spaces`, `t4-agents`, `t4-tabs`, `t4-pane`, `t4-
 ### Install
 
 Install the required mods as real files (symlinked SVGs don't load), the layout and its SVG, and context-merged keys under `HERDR_APP_HOME` or `~/.config/herdr-app`; select with `layout.switch {"name":"herdr-t4"}`. `scripts/update.sh` (needs `jq`, `rsync`) validates the installed layout and keys, replaces owned mods, keeps theme and focus choices, extra blocks and Review's `config.json`, updates only extras and themes already installed, and merges keys with the repository winning, reporting replacements. Settings, pins and user wallpapers live outside replaced folders. `scripts/sync.sh` also writes the installed home and sibling standalone repositories.
+
+The chat (`chat/`, herdr-chat vendored): `chat` and `new-chat` mods, and a Node 24.2+ host per chat that drives the agent's own program over stdio, started with `hc run` in a hidden pane of the chat's tab. Update installs it when Node, `npm` and `hc` are present (the host per build under `data/herdr-t4/chat/`, `mods/chat/config.json` naming it), plus `hc` sub-agent templates, a note in each agent's instructions and Pi's lock extension; `--without-chat` removes all of it and remembers that, `--with-chat` undoes it. Its internals: `chat/docs/dev/`.
 
 Optional Review: copy `extras/mods/pulls-review` and `extras/mods/review`, set up `jin.review` per its guide and append the `review` page to `panel-body` (update adds the page once the extra exists). The layout has no Review bar by default; one can be added as a `review-bar` block (`pulls-review`, `{block:"review-bar"}`) just before `tabs-end`, never with the id `review`. The wallpaper and the theme export (`extras/mods/t4-theme-export`, a zero-height `work` block writing `~/.cache/herdr-app-theme.json` for Pi) are opt-in too; [extras usage](docs/user/extras.md) covers setup.
 

@@ -2,7 +2,7 @@
 
 Any data in the layout that has to outlive the current frame is stored, named, read and written as this file says. This file is the single source: to add a kind of data or rename a key, change it here first.
 
-## Six places
+## Seven places
 
 Ask two things first: who needs to see it, and how long it has to last. The answers decide where it lives.
 
@@ -14,6 +14,7 @@ Ask two things first: who needs to see it, and how long it has to last. The answ
 | Memory | What this run remembers | Only this mod copy | Gone on restart | `navigation.js`'s `trail` |
 | Layout file | Layout fields no Herdr command can change | Herdr | Until the next update overwrites it | `traffic_lights`, the sidebar node's `min` |
 | User folder | Files the user puts in, and caches generated from them | The mod reading it, and the user | Until the user deletes it | `<appHome>/asciicn-wallpaper/*.ans` |
+| Installed data | What `scripts/update.sh` installs outside the mods | Update, and the mods it names | Until an update replaces or removes it | `<appHome>/data/herdr-t4/chat/<build>/`, `mods/chat/config.json` |
 
 - **Terminal labels** are written only through `writeLabel` in `mods/t4-tabs/labels.js`: it reports errors one way (`Couldn't update the agent`) and returns whether the write landed; `quiet` is for writes that retry, warning only on the first failure.
 - **Memory**: the code comment says "this run only", with a `shortcut:` note on when to make it persistent where needed.
@@ -23,6 +24,7 @@ Ask two things first: who needs to see it, and how long it has to last. The answ
 - Spaces' and the standalone Review bar's directory watch tokens, pending `FolderWatch`es and close markers stay in this run's memory only; on cancel the token is removed first, a late result counts only if the token is still its own, and a released watch is not rebuilt.
 - **User folders** live at `<appHome>/<purpose>/`, never inside the mod folder: `scripts/update.sh` updates mods with `rsync --delete`, which would wipe them. Generated caches go in hidden subfolders inside it (`asciicn-wallpaper/.tiles/`, `.builtin/`), keyed by the source file's `cksum` plus the generating code's version, with a done marker written last, so a changed source, an interrupted generation or changed generating code all regenerate; when the source is gone, its cache is deleted with it.
 - Check mode doesn't touch these files, the Files image cache or the theme export, and doesn't take this run's wallpaper `previewsReady`; only a real window init cleans up leftover caches and drafts. The isolation entry point: see [layout-implementation](layout-implementation.md).
+- **The chat** keeps herdr-chat's names: terminal labels `herdr-chat.chat`, `.provider`, `.session`, `.tui`, and its state in `<appHome>/data/herdr-chat/` (`chats/<id>.json` registry with each host's `pid` and `build`, the person's `settings.json`, the notes' record `install-instructions.json`). Update owns `data/herdr-t4/chat/` (one folder per host build plus `current`, the build new sub-agents start on; an old one goes once no live registry `pid` runs it), `mods/chat/config.json` (written whole each update, never shipped) and `data/herdr-t4/no-chat` (present: updates leave the chat out). `--without-chat` deletes what update owns, the templates marked `installed-by: herdr-chat` that name this home, and Pi's extension while it's this version's; the notes go by their record, which goes with them. It keeps `settings.json` and the chats' records.
 - **The layout file** is written only with `writeTextFile` and `expected`, replacing just that one field in the text and checking the result against the parsed value. `layout.set` clears the click state Herdr remembers (sidebar width, current stack, chosen theme), so it is not used for appearance fields ([ADR 0009](../adr/0009-settings-hold-real-preferences.md)). The two values `t4-chrome` writes itself (`traffic_lights[1]`, the sidebar node's `min`) don't count as user changes: `scripts/update.sh` skips them when checking whether the file was changed before swapping the layout, because the new copy writes them as soon as it loads; the swapped-in layout carries the repo's values and aligns them again after loading. Any other difference still stops as a conflict.
 
 ### Wallpaper drafts
