@@ -35,6 +35,8 @@ pub trait Processes {
     fn open_files(&self, pids: &[u32]) -> Option<Vec<PathBuf>>;
     fn started(&self, pid: u32) -> Option<SystemTime>;
     fn cwd(&self, pid: u32) -> Option<PathBuf>;
+    /// The argv of the OSC 7577 resume command the terminal reported, when one of `pids` owns it.
+    fn resume_argv(&self, address: &str, pids: &[u32]) -> Option<Vec<String>>;
 }
 
 /// A program a terminal runs, as Herdr reports it.
@@ -45,15 +47,18 @@ pub struct Launched {
     pub argv: Vec<String>,
 }
 
-/// A terminal from its `hc get --json`: its foreground program, and its own (the command it started with).
+/// A terminal from its `hc get --json`: its address, foreground program, and its own (the command it started with).
 #[derive(Debug, Clone)]
 pub struct Terminal {
+    address: String,
     foreground: Launched,
     own: Option<Launched>,
 }
 
 #[derive(Deserialize)]
 struct HcGet {
+    #[serde(default)]
+    address: String,
     pid: Option<u32>,
     #[serde(default)]
     argv: Vec<String>,
@@ -66,7 +71,7 @@ impl TryFrom<&str> for Terminal {
         let g: HcGet = serde_json::from_str(json).map_err(|_| Refused::NoProcess)?;
         let own = g.pid.filter(|&p| p > 0).map(|pid| Launched { pid, argv: g.argv });
         let foreground = g.foreground.filter(|f| f.pid > 0).or_else(|| own.clone()).ok_or(Refused::NoProcess)?;
-        Ok(Self { foreground, own })
+        Ok(Self { address: g.address, foreground, own })
     }
 }
 
@@ -162,8 +167,7 @@ impl Tui<'_> {
 
     /// The value of `flag` on its command line.
     fn flag(&self, flag: &str) -> Option<&str> {
-        let prefix = format!("{flag}=");
-        self.argv.iter().position(|a| a == flag).and_then(|i| self.argv.get(i + 1)).map(String::as_str).or_else(|| self.argv.iter().find_map(|a| a.strip_prefix(&prefix)))
+        flag_of(&self.argv, flag)
     }
 
     /// Refused when another of the agent's programs (not one above or under the TUI) runs in its folder.
@@ -191,11 +195,12 @@ pub fn find(agent: Agent, terminal: &Terminal, cwd: &Path, dirs: &Dirs, os: &imp
     let since = os.started(pid).unwrap_or_else(|| SystemTime::now() - UNKNOWN_START) - START_SLACK;
     let tui = Tui { agent, tree: tree(&kids, pid), argv, cwd: real(cwd), since, table: &table };
     let open = os.open_files(&tui.tree);
+    let resume = if matches!(agent, Agent::Pi | Agent::Omp) { os.resume_argv(&terminal.address, &tui.tree) } else { None };
     let session = match agent {
         Agent::Claude => claude(&dirs.claude, &tui)?,
         Agent::Codex => codex(&dirs.codex, &tui, open, os)?,
-        Agent::Pi => header_session(&dirs.pi, &tui, open, os)?.map(|(file, _)| file.to_string_lossy().into_owned()),
-        Agent::Omp => Some(header_session(&dirs.omp, &tui, open, os)?.ok_or(Refused::NoMessageYet(agent))?.1),
+        Agent::Pi => header_session(&dirs.pi, &tui, open, resume.as_deref(), os)?.map(|(file, _)| file.to_string_lossy().into_owned()),
+        Agent::Omp => Some(header_session(&dirs.omp, &tui, open, resume.as_deref(), os)?.ok_or(Refused::NoMessageYet(agent))?.1),
         Agent::Agy => agy(&dirs.agy, open)?,
         Agent::Devin => unreachable!("refused above"),
     };
@@ -346,13 +351,26 @@ fn codex_meta(file: &Path) -> Option<CodexMeta> {
     Some(CodexMeta { id: p["id"].as_str()?.to_owned(), cwd: PathBuf::from(p["cwd"].as_str()?), subagent: p["source"].is_object() })
 }
 
-/// Pi's and omp's: the file its `--session` names, else the session file under `root` it has open, else the one of its
-/// folder written since it started.
-fn header_session(root: &Path, tui: &Tui, open: Option<Vec<PathBuf>>, os: &impl Processes) -> Result<Option<(PathBuf, String)>, Refused> {
+/// Pi's and omp's: the file its `--session` names or the terminal's OSC 7577 resume command names, else the session file
+/// under `root` it has open, else the one of its folder written since it started.
+fn header_session(root: &Path, tui: &Tui, open: Option<Vec<PathBuf>>, resume: Option<&[String]>, os: &impl Processes) -> Result<Option<(PathBuf, String)>, Refused> {
     let root = real(root);
     let with_id = |p: PathBuf| header(&p).map(|(id, folder)| (p, id, folder));
-    if let Some(named) = tui.flag("--session").map(|f| real(&tui.cwd.join(f))).and_then(with_id) {
-        return Ok(Some((named.0, named.1)));
+    let resolve = |raw: &str| -> Option<(PathBuf, String)> {
+        let path = real(&tui.cwd.join(raw));
+        if let Some((id, _)) = header(&path) {
+            return Some((path, id));
+        }
+        if raw.contains('/') || raw.contains('\\') || raw.ends_with(".jsonl") {
+            return None;
+        }
+        walk(&root, 1)
+            .filter(|p| session_file(p))
+            .filter_map(|p| header(&p).map(|(id, _)| (p, id)))
+            .find(|(_, id)| id == raw)
+    };
+    if let Some(raw) = tui.flag("--session").or_else(|| resume.and_then(|argv| flag_of(argv, "--session"))) {
+        return resolve(raw).map(|(path, id)| Some((path, id))).ok_or(Refused::Resumed(tui.agent));
     }
     let opened: BTreeSet<PathBuf> = open.into_iter().flatten().filter(|p| p.starts_with(&root) && session_file(p)).collect();
     let mut opened: Vec<_> = opened.into_iter().filter_map(with_id).collect();
@@ -513,5 +531,60 @@ impl Processes for Os {
             return std::fs::read_link(format!("/proc/{pid}/cwd")).ok();
         }
         Self::lsof(&["-a", "-d", "cwd", "-p", &pid.to_string(), "-Fn"])?.into_iter().next()
+    }
+
+    fn resume_argv(&self, address: &str, pids: &[u32]) -> Option<Vec<String>> {
+        if address.is_empty() || pids.is_empty() {
+            return None;
+        }
+        let home = PathBuf::from(std::env::var_os("HOME")?);
+        let mut roots = Vec::new();
+        if let Some(state) = std::env::var_os("XDG_STATE_HOME").filter(|v| !v.is_empty()) {
+            roots.push(PathBuf::from(state).join("herdr-core"));
+        }
+        roots.push(home.join(".local/state/herdr-core"));
+        roots.push(home.join("Library/Application Support/herdr-core"));
+        roots.into_iter().find_map(|dir| {
+            std::fs::read_dir(dir).ok()?.flatten().find_map(|entry| {
+                let text = std::fs::read_to_string(entry.path().join("terminals.json")).ok()?;
+                resume_argv_in(&text, address, pids)
+            })
+        })
+    }
+}
+
+/// The value of `flag` in `argv`.
+fn flag_of<'a>(argv: &'a [String], flag: &str) -> Option<&'a str> {
+    let prefix = format!("{flag}=");
+    argv.iter().position(|a| a == flag).and_then(|i| argv.get(i + 1)).map(String::as_str).or_else(|| argv.iter().find_map(|a| a.strip_prefix(&prefix)))
+}
+
+/// The argv of the resume command a terminal's process tree reported, from the core's `terminals.json`.
+fn resume_argv_in(text: &str, address: &str, pids: &[u32]) -> Option<Vec<String>> {
+    let state: serde_json::Value = serde_json::from_str(text).ok()?;
+    let terminal = state.get("terminals")?.as_object()?.values().find(|t| t.get("address").and_then(serde_json::Value::as_str) == Some(address))?;
+    let words = terminal.get("resume")?.get("words")?.as_object()?;
+    for pid in pids {
+        let Some(word) = words.get(&pid.to_string()) else { continue };
+        let Some(record) = word.get("record") else { continue };
+        let argv: Vec<String> = record.get("argv")?.as_array()?.iter().filter_map(|arg| arg.as_str().map(str::to_owned)).collect();
+        if !argv.is_empty() {
+            return Some(argv);
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resume_argv_in;
+
+    #[test]
+    fn resume_argv_reads_the_processes_resume_command() {
+        let text = r#"{"terminals":{"1":{"address":"t7","resume":{"words":{"42":{"record":{"argv":["pi","--session","s-1"]}},"43":{"record":{"argv":["bash"]}}}}}}}"#;
+        assert_eq!(resume_argv_in(text, "t7", &[42]), Some(vec!["pi".to_owned(), "--session".to_owned(), "s-1".to_owned()]));
+        assert_eq!(resume_argv_in(text, "t7", &[43]), Some(vec!["bash".to_owned()]));
+        assert_eq!(resume_argv_in(text, "t8", &[42]), None);
+        assert_eq!(resume_argv_in(text, "t7", &[44]), None);
     }
 }

@@ -20,6 +20,7 @@ function socket() {
   return s;
 }
 let props = {};
+let scrollPos = { y: 0, viewport: 0, content: 0 };
 const ran = [], notes = [];
 const shared = {};
 const context = vm.createContext({
@@ -28,14 +29,14 @@ const context = vm.createContext({
   WebSocket: { connect: async () => { const s = socket(); host.sockets.push(s); return s.api; } },
   View: class {}, div: element, svg: (src) => element("svg", src), h_flex: element, v_flex: element, Textarea: { new: () => element() },
   TextView: { markdown: (id, text) => element("markdown", text).id(id) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
-  ScrollHandle: { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 0 }), content_size: () => ({ height: 0 }), scroll_to_item: (i) => scrolled.push(i) }) },
+  ScrollHandle: { new: () => ({ offset: () => ({ y: scrollPos.y }), viewport_size: () => ({ height: scrollPos.viewport }), content_size: () => ({ height: scrollPos.content }), scroll_to_item: (i) => scrolled.push(i) }) },
   TextareaState: { new: () => ({ text: "", changed: [], set_auto_grow() {}, on(e, h) { if (e === "change") this.changed.push(h); }, value() { return this.text; },
     set_value(v) { this.text = v; this.changed.forEach((h) => h({}, { notify() {} })); }, set_selected_range(r) { this.cursor = r; }, focus() {} }) },
   nextCommand: () => host.commands?.length ? Promise.resolve(host.commands.shift()) : new Promise(() => {}), props: () => props, focused: () => host.focused, spaces: () => host.spaces ?? [], run: (n, a) => { ran.push([n, a ?? null]); }, notify: (n) => { notes.push(n.title); }, randomUUID: () => "0",
   theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [], window: () => ({ active: host.active }), closeOverlay() {},
   // What `hc connect` answers doc.get with; the watch and the sweep run only when a check starts them.
   exec: async (cmd, args) => host.exec ? host.exec(cmd, args) : ({ code: 0, stdout: `{"jsonrpc":"2.0","id":1,"result":{}}\n${JSON.stringify({ jsonrpc: "2.0", id: 2, result: { value: host.doc, version: 1 } })}\n`, stderr: "" }),
-  checking: () => true, panes: () => host.panes, localStorage: {}, watchFolder: () => new Promise((ok, no) => host.watches.push(Object.assign(ok, { no }))),
+  checking: () => host.checking ?? true, panes: () => host.panes, localStorage: {}, watchFolder: () => new Promise((ok, no) => host.watches.push(Object.assign(ok, { no }))),
   knownAgents: async () => [{ key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: false, tile: null, color: null, run: ["claude"], installed: true }],
   Date, Math, Object, Array, String, Number, Boolean, JSON, Map, Set, Symbol, Promise, Error,
 });
@@ -85,25 +86,31 @@ assert.equal(nextStep({ port: null, session: "s" }, { phase: "new" }, { now: 0, 
 
 // The pane, driven: each sleep waits for the check to let it go.
 let sleeping = [];
+let timers = [];
+let notified = 0;
 // A task that throws ends, as Herdr's does: its error is kept.
 const failed = [];
 let notifyThrows = false;
 const cx = {
   spawn: (f) => { Promise.resolve(f(cx)).catch((e) => failed.push(e)); },
   sleep: () => new Promise((ok) => sleeping.push(ok)),
-  notify() { if (notifyThrows) throw new Error("this view's context is gone"); },
+  timer: { after: (ms, f) => { const t = { f, cancelled: false }; timers.push(t); return { cancel: () => { t.cancelled = true; } }; }, every: () => ({ cancel() {} }) },
+  notify() { notified++; if (notifyThrows) throw new Error("this view's context is gone"); },
   bind_keys: (b) => b.length,
   stop_propagation() {},
   open_url: (url) => ran.push(["open_url", url]),
 };
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
 const tick = async (n = 1) => { for (let i = 0; i < n; i++) { const s = sleeping; sleeping = []; s.forEach((ok) => ok()); await settle(); } };
+const afterLayout = () => { const ts = timers; timers = []; for (const t of ts) if (!t.cancelled) t.f(cx); };
 const hostTerm = { address: "t1", state: "live", labels: { "t4-chat.chat": "c-1" } };
 
 let last = null;
 function pane(entry = null, terms = []) {
   last?.close();
-  Object.assign(host, { entry, terms, runs: [], sockets: [], hc: { code: 0, stdout: '{"address":"t1"}', stderr: "" } });
+  timers = [];
+  scrollPos = { y: 0, viewport: 0, content: 0 };
+  Object.assign(host, { entry, terms, runs: [], sockets: [], checking: true, hc: { code: 0, stdout: '{"address":"t1"}', stderr: "" } });
   props = { chat: "c-1", agent: "claude", cwd: "/w" };
   const p = (last = new Chat());
   p.init(props, cx);
@@ -188,8 +195,8 @@ function pane(entry = null, terms = []) {
   await tick(2);
   host.sockets[0].push('{"t":"welcome","v":1,"chat":"c-1","agent":"Claude Code"}\n{"t":"snapshot","items":[{"id":1,"kind":"user","text":"hi","from":null}],"queue":[],"state":{},"status":{"phase":"idle"}}');
   await settle();
-  p.render();
-  assert.deepEqual(plain([p.stand.phase, p.chat.items.length, scrolled.at(-1)]), ["linked", 1, 1], "to the mark after the last row");
+  p.render(cx);
+  assert.deepEqual(plain([p.stand.phase, p.chat.items.length, scrolled.at(-1)]), ["linked", 1, 2], "to the mark after the last row");
   // Linked, there's nothing to say: no bar, as the pane's header names the chat; once it ends, it says so.
   const th = { border: "#333", dim: "#888", ansi1: "#f00" };
   assert.equal(p.standing(th), null);
@@ -402,7 +409,7 @@ function pane(entry = null, terms = []) {
   await settle();
   drawn = tree();
   assert.equal(kit.find(drawn, "ask-9-next").handlers.on_click, undefined, "nothing picked: Next waits");
-  p.render().handlers["on_action:t4chat_next"]({}, cx);
+  p.render(cx).handlers["on_action:t4chat_next"]({}, cx);
   assert.equal(p.questions.get(9).at, 0, "and so does Enter");
   assert.equal(kit.find(drawn, "ask-9-other"), null, "a question without other has no field");
   kit.fire(kit.find(drawn, "ask-9-option-1"), "on_click", {}, cx);
@@ -421,7 +428,7 @@ function pane(entry = null, terms = []) {
   kit.fire(kit.find(tree(), "ask-9-next"), "on_click", {}, cx);
   assert.equal(p.other.value(), "because", "the second's text came back");
   assert.equal(p.input.value(), "more", "the message being written stays");
-  const root = p.render();
+  const root = p.render(cx);
   root.handlers["on_action:t4chat_next"]({}, cx);
   await settle();
   assert.deepEqual(host.sockets[0].written.at(-1), { t: "answer", id: 9, answer: { answers: [{ options: [0, 1] }, { options: [], other: "because" }] } });
@@ -448,13 +455,58 @@ function pane(entry = null, terms = []) {
   // Scrolled up, new records don't pull the person down; the records after a send did (toEnd).
   host.sockets[2].push(JSON.stringify({ t: "remove", id: 1 }));
   await settle();
-  p.render();
+  p.render(cx);
   const before = scrolled.length;
   p.atEnd = () => false;
   host.sockets[2].push(JSON.stringify({ t: "put", item: { id: 2, kind: "text", parent: null, thinking: false, text: "more" } }));
   await settle();
-  p.render();
+  p.render(cx);
   assert.equal(scrolled.length, before);
+  p.close();
+
+  // Scroll to end: the pill shows once scrolled away from the end, hidden when it fits or is at the end; wheel and click check it.
+  p = pane({ port: 5, token: "tk", terminal: "t1" }, [hostTerm]);
+  await tick(2);
+  host.checking = false;
+  p.chat.items = [{ id: 1, kind: "text", parent: null, thinking: false, text: "hi" }];
+  scrollPos = { y: 0, viewport: 100, content: 100 };
+  p.render(cx); afterLayout();
+  assert.equal(p.scrolledUp, false, "nothing to scroll: no pill");
+  const atEnd = p.atEnd;
+  p.atEnd = () => false;
+  p.render(cx); afterLayout();
+  assert.equal(p.scrolledUp, false, "content no taller than the viewport: no pill even with a bad offset");
+  p.atEnd = atEnd;
+  scrollPos = { y: 0, viewport: 100, content: 500 };
+  let endTree = p.render(cx);
+  assert.equal(kit.find(endTree, "t4-chat-to-end"), null, "away is only known after layout");
+  notified = 0; afterLayout();
+  assert.deepEqual(plain([p.scrolledUp, notified]), [true, 1], "scrolled up: draws again");
+  endTree = p.render(cx);
+  assert.ok(kit.find(endTree, "t4-chat-to-end"));
+  scrollPos.y = 400;
+  notified = 0;
+  kit.fire(kit.find(endTree, "t4-chat-items"), "on_scroll_wheel", { delta: { x: 0, y: -100 } }, cx);
+  afterLayout();
+  assert.deepEqual(plain([p.scrolledUp, notified]), [false, 1], "wheel to the end hides it");
+  endTree = p.render(cx);
+  assert.equal(kit.find(endTree, "t4-chat-to-end"), null);
+  scrollPos = { y: 0, viewport: 100, content: 500 };
+  p.render(cx); afterLayout();
+  endTree = p.render(cx);
+  const scrolls = scrolled.length, rowsNowFor1 = rows(p, { foreground: "#fff", dim: "#888", muted: "#aaa", border: "#333", input: "#444" }, p.chat).length;
+  kit.fire(kit.find(endTree, "t4-chat-to-end"), "on_click", {}, cx);
+  notified = 0;
+  endTree = p.render(cx);
+  assert.deepEqual(plain([scrolled.length, scrolled.at(-1), p.scrolledUp, kit.find(endTree, "t4-chat-to-end")]), [scrolls + 1, rowsNowFor1 + 1, false, null], "to the mark after the last row, hidden at once");
+  scrollPos.y = 400;
+  afterLayout();
+  assert.deepEqual(plain([p.scrolledUp, notified]), [false, 0]);
+  host.sockets[0].push(JSON.stringify({ t: "put", item: { id: 2, kind: "text", parent: null, thinking: false, text: "more" } }));
+  await settle();
+  const rowsNow = rows(p, { foreground: "#fff", dim: "#888", muted: "#aaa", border: "#333", input: "#444" }, p.chat).length;
+  p.render(cx);
+  assert.equal(scrolled.at(-1), rowsNow + 1, "at its end again: new records follow to the new end mark");
   p.close();
 
   // Where chats are: a chat pane is the "t4-chat" mod pane whose props name it, at any depth of its tab.

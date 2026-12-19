@@ -18,7 +18,7 @@ import { linkTarget } from "./handoff.js";
 import { button } from "./button.js";
 import { ui } from "./layout-settings.js";
 import { closeInlineMenu, inlineMenuKey } from "./inline-menu.js";
-import { COLUMN, rows } from "./timeline.js";
+import { COLUMN, icon, rows } from "./timeline.js";
 import { answerOf, composer, inputAsk, panelAsk, slashMatches } from "./chat-composer.js";
 import { chatPanes, chatWord, orphans, readDoc, report } from "./place.js";
 
@@ -242,6 +242,8 @@ export default class Chat extends View {
     /** The person sent: the chat follows to its end even when they had scrolled up. */
     this.toEnd = false;
     this.follow = false;
+    this.scrolledUp = false;
+    this.watchingEnd = false;
     // The rows opened and where the person is in each question ask, for the item ids of the host with this token.
     this.hostToken = null;
     this.open = new Set();
@@ -345,6 +347,25 @@ export default class Chat extends View {
   atEnd() {
     const s = this.scroll;
     return s.offset().y + s.viewport_size().height >= s.content_size().height - 1;
+  }
+
+  /** After layout, shows or hides Scroll to end if the scroll position puts it away from the end. */
+  watchEnd(cx) {
+    if (this.watchingEnd || !cx?.timer || checking()) return;
+    this.watchingEnd = true;
+    cx.timer.after(0, (cx) => {
+      this.watchingEnd = false;
+      if (this.closed) return;
+      const s = this.scroll, up = !this.atEnd() && s.content_size().height > s.viewport_size().height + 1;
+      if (up !== this.scrolledUp) { this.scrolledUp = up; cx.notify(); }
+    });
+  }
+
+  /** Scroll to the end mark and follow new records again. */
+  jumpEnd(cx) {
+    this.follow = true;
+    this.scrolledUp = false;
+    cx.notify();
   }
 
   /** @param {import("./host.js").Stand} stand */
@@ -543,12 +564,15 @@ export default class Chat extends View {
     if (this.pane) report(this.pane, null, panes());
   }
 
-  render() {
+  render(cx) {
     if (this.commandsOnly) return div();
     const t = theme(), list = rows(this, t, this.chat);
     // A plain scroll area reaches only its own children, so the rows are its children; the last is a mark at the end, as
     // revealing a row taller than the view would show its top.
-    if (this.follow) this.scroll.scroll_to_item(list.length);
+    if (this.follow) {
+      this.scroll.scroll_to_item(list.length + 1);
+      this.scrolledUp = false;
+    }
     this.follow = false;
     const question = this.chat.items.find((x) => x.kind === "ask" && x.ask === "question");
     let root = v_flex().id("t4-chat").key_context(this.menu ? "T4ChatMenu" : "T4Chat").size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(ui(14))
@@ -559,12 +583,25 @@ export default class Chat extends View {
       .on_key_down((e, cx) => inlineMenuKey(this, e, cx))
       .on_mouse_down("left", (_e, cx) => { if (closeInlineMenu(this)) cx.notify(); })
       .child(this.standing(t) ?? div())
-      .child(v_flex().id("t4-chat-items").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).items_center().px(16).pt(16)
-        .children(list.map((r) => r.w_full().max_w(COLUMN))).child(div().id("t4-chat-end").h(0)))
+      .child(v_flex().id("t4-chat-timeline").relative().flex_1().min_h(0)
+        .on_size_change((_size, cx) => this.watchEnd(cx))
+        .child(v_flex().id("t4-chat-items").flex_1().min_h(0).w_full().overflow_y_scroll().track_scroll(this.scroll)
+          .on_scroll_wheel((_e, cx) => this.watchEnd(cx)).items_center().px(16)
+          .child(div().id("t4-chat-top").h(16).flex_none())
+          .children(list.map((r) => r.w_full().max_w(COLUMN))).child(div().id("t4-chat-end").h(0)))
+        .when(this.scrolledUp, (el) => el.child(this.endPill(t))))
       .child(composer(this, t, this.chat));
     for (const key of MENU_KEYS) root = root.on_action(`t4chat_menu_${key}`, (_e, cx) => inlineMenuKey(this, { key }, cx));
     for (const key of SLASH_KEYS) root = root.on_action(`t4chat_slash_${key}`, (_e, cx) => this.slashKey(key, cx));
+    this.watchEnd(cx);
     return root;
+  }
+
+  /** T3's Scroll to end pill, 10 above the timeline's bottom; its glass is the outline solid. */
+  endPill(t) {
+    return div().absolute().bottom(10).left(0).right(0).h(ui(24)).flex().items_center().justify_center()
+      .child(button(t, "t4-chat-to-end", { variant: "outline", size: "xs", surface: "card", icon: icon("chevron-down"), text: "Scroll to end",
+        act: (cx) => this.jumpEnd(cx) }).rounded_full().shadow_xs());
   }
 
   /** Where the chat stands, while that's news: the pane's header names it. Start again once its host ended or failed, or

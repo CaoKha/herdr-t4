@@ -10,6 +10,7 @@ struct Fake {
     open: Option<Vec<PathBuf>>,
     started: SystemTime,
     cwds: HashMap<u32, PathBuf>,
+    resume: Option<Vec<String>>,
 }
 
 impl Processes for Fake {
@@ -25,6 +26,9 @@ impl Processes for Fake {
     fn cwd(&self, pid: u32) -> Option<PathBuf> {
         self.cwds.get(&pid).cloned()
     }
+    fn resume_argv(&self, _address: &str, _pids: &[u32]) -> Option<Vec<String>> {
+        self.resume.clone()
+    }
 }
 
 fn proc(pid: u32, ppid: u32, pgid: u32, argv: &[&str]) -> Proc {
@@ -34,7 +38,7 @@ fn proc(pid: u32, ppid: u32, pgid: u32, argv: &[&str]) -> Proc {
 /// A computer whose terminal UI is pid 11 running `argv`, under its shell (10), none with a file open, started an hour ago.
 fn fake(argv: &[&str]) -> Fake {
     let table = vec![proc(10, 1, 10, &["zsh"]), proc(11, 10, 11, argv)];
-    Fake { table, open: Some(vec![]), started: SystemTime::now() - Duration::from_secs(3600), cwds: HashMap::new() }
+    Fake { table, open: Some(vec![]), started: SystemTime::now() - Duration::from_secs(3600), cwds: HashMap::new(), resume: None }
 }
 
 fn terminal(json: &str) -> Terminal {
@@ -145,6 +149,11 @@ fn pi_continues_the_one_session_of_its_folder_since_it_started() {
     assert_eq!(session(Agent::Pi, &h, &fake(&["pi", "--session", "../pi/--w--/2026_a.jsonl"])).expect("found"), path);
     let open = Fake { open: Some(vec![mine.clone()]), ..fake(&["pi"]) };
     assert_eq!(session(Agent::Pi, &h, &open).expect("found"), path);
+    // Pi overwrites its argv with its title, so the terminal's OSC 7577 resume command names the session.
+    let shadowed = Fake { started: SystemTime::now() + Duration::from_secs(60), resume: Some(vec!["pi".to_owned(), "--session".to_owned(), "a".to_owned()]), ..fake(&["pi"]) };
+    assert_eq!(session(Agent::Pi, &h, &shadowed).expect("found"), path);
+    let missing = Fake { resume: Some(vec!["pi".to_owned(), "--session".to_owned(), "gone".to_owned()]), ..fake(&["pi"]) };
+    assert!(matches!(session(Agent::Pi, &h, &missing), Err(Refused::Resumed(_))));
 }
 
 #[test]
