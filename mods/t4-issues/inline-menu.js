@@ -1,5 +1,6 @@
 // A menu drawn in the page under its trigger: trigger.js's kind for a menu drawn in the view (t4-tokens P6), the panel and rows
-// of a popup menu (t4-tokens "Menu rows"), 220 wide, right edges together, 4 below. One is open at a time per view (`view.menu`);
+// of a popup menu (t4-tokens "Menu rows"), 220 wide, right edges together, 4 below (4 above with `up`, for a trigger at the
+// page's foot). One is open at a time per view (`view.menu`);
 // a pick, Escape, the trigger again or a press elsewhere in the page closes it (the page calls closeInlineMenu from its
 // root's press and inlineMenuKey from its root's keys).
 import { v_flex, Popup } from "gpui-base";
@@ -11,16 +12,17 @@ import { keepPress } from "./button.js";
 
 /**
  * The trigger and, while it's open, its menu. `items`: `{ label, icon?, trail?, disabled?, hint?, pick(cx) }`. Opened by keys,
- * its first row is lit; by the pointer, none until a key or the pointer lights one. `wide`: the trigger has words (`extra`).
+ * its first row is lit; by the pointer, none until a key or the pointer lights one. `wide`: the trigger has words (`extra`);
+ * `text`: the trigger's own words.
  * @param {any} view @param {any} t @param {string} id
- * @param {{ label: string, icon?: string, wide?: boolean, disabled?: boolean, items: any[] }} o
+ * @param {{ label: string, icon?: string, text?: string, wide?: boolean, up?: boolean, disabled?: boolean, items: any[] }} o
  * @param {(el: any) => any} [extra] what follows the trigger's icon
  */
-export function inlineMenu(view, t, id, { label, icon, wide, disabled, items }, extra) {
+export function inlineMenu(view, t, id, { label, icon, text, wide, up = false, disabled, items }, extra) {
   const open = view.menu?.id === id;
   if (open) view.menu.items = items;
-  const button = trigger(view, t, id, { label, icon, wide, size: "xs", open, disabled, onOpen: (b) => { view.menu = open ? null : { id, at: b ? -1 : 0, items }; } }, extra);
-  return Popup.new(`${id}-popup`, button).anchor("top_right").when(open, (el) => el.content(v_flex().id(`${id}-menu`).w(MENU_W).mt(4).p(4).rounded(8)
+  const button = trigger(view, t, id, { label, icon, text, wide, size: "xs", open, disabled, onOpen: (b) => { view.menu = open ? null : { id, at: b ? -1 : 0, items }; } }, extra);
+  return Popup.new(`${id}-popup`, button).anchor(up ? "bottom_right" : "top_right").when(open, (el) => el.content(v_flex().id(`${id}-menu`).w(MENU_W).when(up, (m) => m.mb(4)).when(!up, (m) => m.mt(4)).p(4).rounded(8)
     .bg(t.popover).border_1().border_color(t.border).shadow_lg().text_size(ui(14))
     // A press here isn't a press elsewhere in the page.
     .on_mouse_down("left", keepPress)

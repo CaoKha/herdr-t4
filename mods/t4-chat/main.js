@@ -5,7 +5,7 @@
 // commands another mod or a key runs while no chat is open: `t4-chat.dev-new:<agent>` (claude or pi) opens a chat in a
 // new tab, for the focused terminal's folder, else the space's. Nothing points the person here yet.
 import { View, div } from "gpui-kit";
-import { v_flex, h_flex, ScrollHandle, TextareaState, Textarea } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle, TextareaState } from "gpui-base";
 import { focused, nextCommand, notify, props, run, spaces, theme } from "herdr";
 import { randomUUID } from "crypto";
 import { apply, emptyChat } from "./records.js";
@@ -13,15 +13,22 @@ import { connect } from "./link.js";
 import { nextStep, registry, runsHost, start } from "./host.js";
 import { button } from "./button.js";
 import { ui } from "./layout-settings.js";
+import { closeInlineMenu, inlineMenuKey } from "./inline-menu.js";
+import { COLUMN, rows } from "./timeline.js";
+import { answerOf, composer, inputAsk } from "./chat-composer.js";
 
 const AGENTS = { claude: "Claude Code", pi: "Pi" };
 // How often the pane looks for its host while it starts.
 const POLL = 200;
+const MENU_KEYS = ["up", "down", "home", "end", "enter", "escape"];
 const KEYS = [
   { keystroke: "enter", action: "t4chat_send", context: "T4Chat > Input" },
   { keystroke: "alt-enter", action: "t4chat_steer", context: "T4Chat > Input" },
   { keystroke: "escape", action: "t4chat_stop", context: "T4Chat" },
   { keystroke: "escape", action: "t4chat_stop", context: "T4Chat > Input" },
+  { keystroke: "enter", action: "t4chat_next", context: "T4ChatAnswer > Input" },
+  // While a model or mode menu is open the root is T4ChatMenu: these keys drive it, not the message box.
+  ...MENU_KEYS.flatMap((k) => ["T4ChatMenu", "T4ChatMenu > Input"].map((context) => ({ keystroke: k, action: `t4chat_menu_${k}`, context }))),
 ];
 let keysBound = false;
 
@@ -69,9 +76,22 @@ export default class Chat extends View {
     this.restart = false;
     /** The person sent: the chat follows to its end even when they had scrolled up. */
     this.toEnd = false;
-    this.input = TextareaState.new({ placeholder: "Message" });
-    this.input.set_auto_grow(1, 10);
+    this.follow = false;
+    // The rows opened and where the person is in each question ask, for the item ids of the host with this token.
+    this.hostToken = null;
+    this.open = new Set();
+    /** @type {Map<number, { at: number, picks: Set<number>[], others: string[] }>} */
+    this.questions = new Map();
+    // What trigger.js, tip.js and inline-menu.js keep on the view.
+    this.hot = null;
+    this.menu = null;
+    this.fs = null;
+    this.input = TextareaState.new({ placeholder: "Ask anything" });
+    this.input.set_auto_grow(2, 9);
     this.input.on("change", (_e, cx) => cx.notify());
+    this.other = TextareaState.new({ placeholder: "Or type your own answer" });
+    this.other.set_auto_grow(1, 5);
+    this.other.on("change", (_e, cx) => cx.notify());
     this.scroll = ScrollHandle.new();
     cx.spawn((cx) => this.reach(cx));
     cx.spawn(async () => {
@@ -117,13 +137,22 @@ export default class Chat extends View {
     try {
       if (!open()) return;
       this.link = link;
+      // Each host run has its own token, and numbers its items from 1 again; a reconnect to the same one keeps them.
+      if (entry.token !== this.hostToken) {
+        this.hostToken = entry.token;
+        this.open.clear();
+        this.questions.clear();
+      }
       for (let records; (records = await link.next()) !== null && open(); ) {
         if (this.stand.phase !== "linked") this.set({ phase: "linked" }, cx);
-        const follow = this.toEnd || this.atEnd();
+        this.follow ||= this.toEnd || this.atEnd();
         this.toEnd = false;
         for (const r of records) apply(this.chat, r);
-        const count = this.chat.items.length + this.chat.queue.length;
-        if (follow && count) this.scroll.scroll_to_item(count - 1);
+        const ask = this.chat.items.find((x) => x.kind === "ask" && x.ask === "question");
+        if (ask && !this.questions.has(ask.id)) {
+          this.questions.set(ask.id, { at: 0, picks: ask.questions.map(() => new Set()), others: [] });
+          this.other.set_value("");
+        }
         cx.notify();
       }
     } finally {
@@ -160,18 +189,51 @@ export default class Chat extends View {
     link?.send(record).catch(() => link.close());
   }
 
-  /** The open ask the composer answers: an input. */
-  inputAsk() {
-    return this.chat.items.find((x) => x.kind === "ask" && x.ask === "input") ?? null;
-  }
-
   submit(how, cx) {
     const text = this.input.value().trim();
     if (!text || !this.link) return;
-    const ask = this.inputAsk();
+    const ask = inputAsk(this.chat);
     this.send(ask ? { t: "answer", id: ask.id, answer: { text } } : { t: "send", text, how });
     this.input.set_value("");
     this.toEnd = true;
+    cx.notify();
+  }
+
+  answer(id, answer) {
+    this.send({ t: "answer", id, answer });
+  }
+
+  toggle(id, cx) {
+    if (!this.open.delete(id)) this.open.add(id);
+    cx.notify();
+  }
+
+  asking(ask) {
+    return this.questions.get(ask.id);
+  }
+
+  pick(ask, i, cx) {
+    const q = this.asking(ask), picks = q.picks[q.at];
+    if (ask.questions[q.at].multiple) {
+      if (!picks.delete(i)) picks.add(i);
+    } else {
+      picks.clear();
+      picks.add(i);
+    }
+    cx.notify();
+  }
+
+  /** The next question (`by` 1), once this one is answered, or the one before (-1); past the last, the answers go. */
+  step(ask, by, cx) {
+    const q = this.asking(ask);
+    q.others[q.at] = this.other.value();
+    if (by > 0 && !answerOf(ask.questions[q.at], q.picks[q.at], q.others[q.at])) return;
+    const at = q.at + by;
+    if (at >= ask.questions.length) this.answer(ask.id, { answers: ask.questions.map((x, i) => answerOf(x, q.picks[i], q.others[i] ?? "")) });
+    else if (at >= 0) {
+      q.at = at;
+      this.other.set_value(q.others[at] ?? "");
+    }
     cx.notify();
   }
 
@@ -182,93 +244,38 @@ export default class Chat extends View {
 
   render() {
     if (this.commandsOnly) return div();
-    const t = theme();
-    return v_flex().id("t4-chat").key_context("T4Chat").size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(ui(13))
+    const t = theme(), list = rows(this, t, this.chat);
+    // A plain scroll area reaches only its own children, so the rows are its children; the last is a mark at the end, as
+    // revealing a row taller than the view would show its top.
+    if (this.follow) this.scroll.scroll_to_item(list.length);
+    this.follow = false;
+    const question = this.chat.items.find((x) => x.kind === "ask" && x.ask === "question");
+    let root = v_flex().id("t4-chat").key_context(this.menu ? "T4ChatMenu" : "T4Chat").size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(ui(14))
       .on_action("t4chat_send", (_e, cx) => this.submit("send", cx))
       .on_action("t4chat_steer", (_e, cx) => this.submit("steer", cx))
       .on_action("t4chat_stop", () => this.send({ t: "stop" }))
+      .on_action("t4chat_next", (_e, cx) => question && this.step(question, 1, cx))
+      .on_key_down((e, cx) => inlineMenuKey(this, e, cx))
+      .on_mouse_down("left", (_e, cx) => { if (closeInlineMenu(this)) cx.notify(); })
       .child(this.header(t))
-      .child(v_flex().id("t4-chat-items").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).px(16).py(12).gap(12)
-        .children(this.chat.items.map((item) => this.item(t, item)))
-        .children(this.chat.queue.map((m) => this.queued(t, m))))
-      .child(this.composer(t));
+      .child(v_flex().id("t4-chat-items").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).items_center().px(16).pt(16)
+        .children(list.map((r) => r.w_full().max_w(COLUMN))).child(div().id("t4-chat-end").h(0)))
+      .child(composer(this, t, this.chat));
+    for (const key of MENU_KEYS) root = root.on_action(`t4chat_menu_${key}`, (_e, cx) => inlineMenuKey(this, { key }, cx));
+    return root;
   }
 
+  /** The chat's title and where it stands; Start again once its host ended or failed, or its agent exited. */
   header(t) {
     const s = this.chat.status, state = this.chat.state, stand = this.stand;
     const linked = stand.phase === "linked", exited = linked && s.phase === "exited";
     const what = stand.phase === "failed" ? stand.error
       : { new: "Starting…", starting: "Starting…", dropped: "Connecting…", ended: "The chat's host ended" }[stand.phase]
-      ?? { starting: "Starting…", waiting: "Waiting for the terminal UI to close…", idle: "Ready", busy: "Working…" }[s.phase]
-      ?? (s.why ? `Exited: ${s.why}` : `Exited (${s.code ?? "signal"})`);
-    const usage = state?.usage?.context_tokens && state.usage.context_window
-      ? `${Math.round((100 * state.usage.context_tokens) / state.usage.context_window)}% context` : null;
-    return h_flex().h(40).flex_none().px(12).gap(8).items_center().border_b_1().border_color(t.border)
-      .child(div().font_medium().child(this.chat.agent ?? AGENTS[this.agent] ?? "Chat"))
-      .child(div().flex_1().min_w(0).truncate().text_color(stand.phase === "failed" || exited ? t.ansi1 : t.dim).child(what))
-      .when(Boolean(state?.model), (h) => h.child(div().text_color(t.dim).child(state.model)))
-      .when(Boolean(usage), (h) => h.child(div().text_color(t.dim).child(usage)))
-      .when(stand.phase === "ended" || stand.phase === "failed" || exited, (h) => h.child(button(t, "t4-chat-again", { variant: "outline", size: "xs", text: "Start again", disabled: this.restart, act: (cx) => this.again(cx) })))
-      .when(linked && s.phase === "busy", (h) => h.child(button(t, "t4-chat-stop", { variant: "outline", size: "xs", text: "Stop", act: () => this.send({ t: "stop" }) })));
-  }
-
-  item(t, it) {
-    const id = `item-${it.id}`;
-    switch (it.kind) {
-      case "user":
-        return v_flex().id(id).items_end().gap(2)
-          .when(Boolean(it.from), (v) => v.child(div().text_size(ui(11)).text_color(t.dim).child(`from ${it.from}`)))
-          .child(div().max_w("80%").px(12).py(8).rounded(8).bg(t.raised).child(it.text));
-      case "text":
-        return div().id(id).when(it.thinking, (d) => d.text_color(t.dim).italic()).when(it.parent != null, (d) => d.pl(16)).child(it.text);
-      case "tool":
-        return this.tool(t, id, it);
-      case "ask":
-        return this.ask(t, id, it);
-      case "notice":
-        return div().id(id).text_size(ui(12)).text_color(it.level === "info" ? t.dim : t.ansi1).child(it.text);
-      default:
-        return div().id(id);
-    }
-  }
-
-  tool(t, id, it) {
-    const mark = { running: "…", ok: "✓", failed: "✗", stopped: "■" }[it.status];
-    const name = typeof it.call === "string" ? it.call : it.call ? it.call.title ?? it.call.name : "Tool";
-    return v_flex().id(id).gap(4).when(it.parent != null, (v) => v.pl(16))
-      .child(h_flex().gap(8).items_center().text_color(t.dim)
-        .child(div().w(12).flex_none().text_color(it.status === "failed" ? t.ansi1 : t.dim).child(mark))
-        .child(div().min_w(0).truncate().child(name)))
-      .when(Boolean(it.output), (v) => v.child(div().ml(20).px(8).py(6).rounded(6).bg(t.raised).text_size(ui(12)).text_color(t.dim)
-        .child(it.output.split("\n").slice(-6).join("\n"))));
-  }
-
-  ask(t, id, it) {
-    const answer = (a) => this.send({ t: "answer", id: it.id, answer: a });
-    const pick = (label, i) => button(t, `${id}-${i}`, { variant: "outline", size: "xs", surface: "card", text: label, act: () => answer({ pick: i }) });
-    const q = it.ask === "question" && it.questions.length === 1 && !it.questions[0].multiple ? it.questions[0] : null;
-    const [title, buttons] = it.ask === "permission" ? [it.title, it.choices.map((c, i) => pick(c.label, i))]
-      : it.ask === "choose" ? [it.message ? `${it.title}\n${it.message}` : it.title, it.options.map(pick)]
-      : it.ask === "input" ? [`${it.title}\nAnswer in the message box.`, []]
-      : q ? [q.text, q.options.map((o, i) => button(t, `${id}-${i}`, { variant: "outline", size: "xs", surface: "card", text: o.label, act: () => answer({ answers: [{ options: [i] }] }) }))]
-      : [it.questions.map((x) => x.text).join("\n"), []];
-    return v_flex().id(id).p(12).gap(8).rounded(8).border_1().border_color(t.border).bg(t.popover)
-      .child(div().child(title))
-      .child(h_flex().flex_wrap().gap(8).children(buttons)
-        .child(button(t, `${id}-dismiss`, { variant: "ghost", size: "xs", surface: "card", text: "Dismiss", act: () => answer("dismiss") })));
-  }
-
-  queued(t, m) {
-    return h_flex().id(`queued-${m.id}`).gap(8).items_center().justify_end().text_color(t.dim)
-      .child(div().text_size(ui(11)).child("Queued"))
-      .child(div().max_w("70%").truncate().child(m.text))
-      .child(button(t, `queued-${m.id}-cancel`, { variant: "ghost", size: "xs", surface: "card", text: "Cancel", act: () => this.send({ t: "cancel", id: m.id }) }));
-  }
-
-  composer(t) {
-    const ask = this.inputAsk();
-    return v_flex().flex_none().p(12).gap(6).border_t_1().border_color(t.border)
-      .child(Textarea.new(this.input).w_full().px(11).py(7).rounded(8).border_1().border_color(t.input).accessibility_label(ask ? ask.title : "Message"))
-      .child(div().text_size(ui(11)).text_color(t.dim).child(ask ? "Enter answers" : "Enter sends · ⌥Enter steers into the run · Esc stops"));
+      ?? { starting: "Starting…", waiting: "Waiting for the terminal UI to close…", idle: null, busy: null }[s.phase]
+      ?? (s.phase === "exited" ? (s.why ? `Exited: ${s.why}` : `Exited (${s.code ?? "signal"})`) : null);
+    return h_flex().h(40).flex_none().px(12).gap(8).items_center().border_b_1().border_color(t.border).text_size(ui(13))
+      .child(div().font_medium().truncate().child(state?.title ?? this.chat.agent ?? AGENTS[this.agent] ?? "Chat"))
+      .child(div().flex_1().min_w(0).truncate().text_color(stand.phase === "failed" || exited ? t.ansi1 : t.dim).child(what ?? ""))
+      .when(stand.phase === "ended" || stand.phase === "failed" || exited, (h) => h.child(button(t, "t4-chat-again", { variant: "outline", size: "xs", text: "Start again", disabled: this.restart, act: (cx) => this.again(cx) })));
   }
 }

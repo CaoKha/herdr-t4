@@ -22,8 +22,8 @@ share measured-text mods/t4-actions mods/t4-chrome mods/t4-tabs
 share tab mods/t4-tabs mods/t4-chrome
 share agent-step mods/t4-home mods/t4-tabs
 share motion mods/t4-agents mods/t4-spaces mods/t4-actions mods/t4-pulls mods/t4-issues
-share focus extras/mods/review mods/t4-agents mods/t4-tabs mods/t4-pane mods/t4-chrome mods/t4-spaces mods/t4-actions mods/t4-home mods/t4-new-menu mods/t4-picker mods/t4-files extras/mods/pulls-review extras/mods/asciicn-wallpaper mods/t4-pulls mods/t4-issues
-share list mods/t4-chrome mods/t4-tabs mods/t4-agents mods/t4-pane mods/t4-actions mods/t4-menu mods/t4-new-menu mods/t4-picker mods/t4-files extras/mods/pulls-review extras/mods/review extras/mods/asciicn-wallpaper mods/t4-issues mods/t4-pulls
+share focus extras/mods/review mods/t4-agents mods/t4-tabs mods/t4-pane mods/t4-chrome mods/t4-spaces mods/t4-actions mods/t4-home mods/t4-new-menu mods/t4-picker mods/t4-files extras/mods/pulls-review extras/mods/asciicn-wallpaper mods/t4-pulls mods/t4-issues mods/t4-chat
+share list mods/t4-chrome mods/t4-tabs mods/t4-agents mods/t4-pane mods/t4-actions mods/t4-menu mods/t4-new-menu mods/t4-picker mods/t4-files extras/mods/pulls-review extras/mods/review extras/mods/asciicn-wallpaper mods/t4-issues mods/t4-pulls mods/t4-chat
 share zoom mods/t4-agents mods/t4-tabs mods/t4-picker
 share chat mods/t4-agents mods/t4-tabs mods/t4-picker mods/t4-pane mods/t4-menu
 share space-arrival mods/t4-agents mods/t4-tabs mods/t4-picker mods/t4-menu mods/t4-spaces mods/t4-new-menu mods/t4-actions
@@ -47,12 +47,12 @@ share file-tree mods/t4-files extras/mods/review
 share file-listing mods/t4-files extras/mods/review
 share menus mods/t4-files extras/mods/review
 share nav-column mods/t4-files extras/mods/review mods/t4-pulls mods/t4-issues
-share menu-row mods/t4-pane mods/t4-files mods/t4-actions mods/t4-chrome mods/t4-menu mods/t4-tabs extras/mods/review extras/mods/asciicn-wallpaper extras/mods/pulls-review mods/t4-issues mods/t4-pulls
+share menu-row mods/t4-pane mods/t4-files mods/t4-actions mods/t4-chrome mods/t4-menu mods/t4-tabs extras/mods/review extras/mods/asciicn-wallpaper extras/mods/pulls-review mods/t4-issues mods/t4-pulls mods/t4-chat
 share open-in mods/t4-files extras/mods/review
 share panel-states mods/t4-files extras/mods/review mods/t4-pulls mods/t4-issues
 share color mods/t4-menu mods/t4-actions mods/t4-agents mods/t4-spaces mods/t4-tabs mods/t4-pane mods/t4-chrome mods/t4-files mods/t4-home mods/t4-new-menu mods/t4-picker extras/mods/pulls-review extras/mods/review extras/mods/asciicn-wallpaper mods/t4-pulls mods/t4-issues mods/t4-chat
 share button mods/t4-menu mods/t4-actions mods/t4-agents mods/t4-spaces mods/t4-tabs mods/t4-pane mods/t4-chrome mods/t4-files mods/t4-new-menu extras/mods/pulls-review extras/mods/review extras/mods/asciicn-wallpaper mods/t4-pulls mods/t4-issues mods/t4-chat
-share trigger mods/t4-actions mods/t4-chrome mods/t4-pane mods/t4-tabs mods/t4-spaces mods/t4-agents mods/t4-files extras/mods/review extras/mods/asciicn-wallpaper extras/mods/pulls-review mods/t4-pulls mods/t4-issues
+share trigger mods/t4-actions mods/t4-chrome mods/t4-pane mods/t4-tabs mods/t4-spaces mods/t4-agents mods/t4-files extras/mods/review extras/mods/asciicn-wallpaper extras/mods/pulls-review mods/t4-pulls mods/t4-issues mods/t4-chat
 share popup-menu mods/t4-files extras/mods/review
 share palette mods/t4-home mods/t4-chrome mods/t4-new-menu mods/t4-picker mods/t4-pulls mods/t4-issues
 share images mods/t4-pulls mods/t4-issues
@@ -60,7 +60,7 @@ share pictures mods/t4-pulls mods/t4-issues
 share code mods/t4-files mods/t4-pulls mods/t4-issues
 share github mods/t4-pulls mods/t4-issues
 share installed mods/t4-pulls mods/t4-issues extras/mods/review
-share inline-menu mods/t4-pulls mods/t4-issues
+share inline-menu mods/t4-pulls mods/t4-issues mods/t4-chat
 share ago extras/mods/review mods/t4-pulls mods/t4-issues
 share shelf mods/t4-actions mods/t4-pulls mods/t4-issues
 share segmented mods/t4-pulls mods/t4-issues

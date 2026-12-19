@@ -63,4 +63,13 @@ assert.equal(view.menu, null, "Escape closes");
 press(draw(), null);
 assert.equal(closeInlineMenu(view), true);
 assert.equal(closeInlineMenu(view), false, "a press elsewhere closes it, once");
-console.log("ok: inline-menu: opened and closed by its trigger, keys, picks, Escape and a press elsewhere");
+// At the page's foot it opens over its trigger, the same 4 away.
+root = draw();
+assert.deepEqual([root.style.anchor, find(root, "m-menu"), view.menu], [["top_right"], null, null]);
+press(root, { x: 0, y: 0, width: 24, height: 24 });
+const up = inlineMenu(view, t, "m", { label: "Model", text: "opus", up: true, items });
+assert.deepEqual([up.style.anchor, find(up, "m-menu").style.mb, find(up, "m-menu").style.mt], [["bottom_right"], [4], undefined]);
+assert.ok(kit.strings(find(up, "m")).includes("opus"), "the trigger's words");
+closeInlineMenu(view);
+
+console.log("ok: inline-menu: opened and closed by its trigger, keys, picks, Escape and a press elsewhere, under or over it");

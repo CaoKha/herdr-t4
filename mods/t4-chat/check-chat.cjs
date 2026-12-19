@@ -20,22 +20,24 @@ function socket() {
   return s;
 }
 let props = {};
+const shared = {};
 const context = vm.createContext({
   appHome: () => "/app", readTextFile: async () => (host.entry ? JSON.stringify(host.entry) : null), terminals: () => host.terms,
   hc: async (args) => { host.runs.push(args); return host.hc; },
   WebSocket: { connect: async () => { const s = socket(); host.sockets.push(s); return s.api; } },
-  View: class {}, div: element, h_flex: element, v_flex: element, Textarea: { new: () => element() }, button: () => element(), ui: (n) => n,
+  View: class {}, div: element, svg: (src) => element("svg", src), h_flex: element, v_flex: element, Textarea: { new: () => element() },
+  TextView: { markdown: (id, text) => element("markdown", text).id(id) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
   ScrollHandle: { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 0 }), content_size: () => ({ height: 0 }), scroll_to_item: (i) => scrolled.push(i) }) },
   TextareaState: { new: () => ({ text: "", set_auto_grow() {}, on() {}, value() { return this.text; }, set_value(v) { this.text = v; }, focus() {} }) },
-  nextCommand: () => new Promise(() => {}), props: () => props, focused: () => null, spaces: () => [], run() {}, notify() {}, theme: () => ({}), randomUUID: () => "0",
+  nextCommand: () => new Promise(() => {}), props: () => props, focused: () => null, spaces: () => [], run() {}, notify() {}, randomUUID: () => "0",
+  theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [], window: () => ({}), closeOverlay() {},
+  Date, Math, Object, Array, String, Number, Boolean, JSON, Map, Set, Symbol, Promise, Error,
 });
 const scrolled = [];
-const src = ["records.js", "host.js", "link.js", "main.js"].map((f) => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n")
-  .replace(/^import [^;]*;\r?\n/gm, "").replace(/^import \{[^}]*\} from [^;]*;\r?\n/gms, "")
-  .replace(/^export default class /gm, "class ").replace(/^export (async function|function|const) /gm, "$1 ")
-  + "\nglobalThis.mod = { apply, emptyChat, nextStep, connect, Chat };";
-vm.runInContext(src, context);
-const { apply, emptyChat, nextStep, connect, Chat } = context.mod;
+const read = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
+vm.runInContext(kit.bundle(read, "main.js") + "\nglobalThis.mod = { apply, emptyChat, nextStep, connect, Chat: globalThis.Mod, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer };", context);
+const { apply, emptyChat, nextStep, connect, Chat, answerOf, contextUsed, toolLabel, toolIcon, thoughtLabel, rows, composer } = context.mod;
+
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 // A welcome starts over; the snapshot is the whole chat; a put adds an item or replaces it; an append grows a text only.
@@ -83,6 +85,7 @@ const cx = {
   sleep: () => new Promise((ok) => sleeping.push(ok)),
   notify() { if (notifyThrows) throw new Error("this view's context is gone"); },
   bind_keys: (b) => b.length,
+  stop_propagation() {},
 };
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
 const tick = async (n = 1) => { for (let i = 0; i < n; i++) { const s = sleeping; sleeping = []; s.forEach((ok) => ok()); await settle(); } };
@@ -117,7 +120,8 @@ function pane(entry = null, terms = []) {
   await tick(2);
   host.sockets[0].push('{"t":"welcome","v":1,"chat":"c-1","agent":"Claude Code"}\n{"t":"snapshot","items":[{"id":1,"kind":"user","text":"hi","from":null}],"queue":[],"state":{},"status":{"phase":"idle"}}');
   await settle();
-  assert.deepEqual(plain([p.stand.phase, p.chat.items.length, scrolled.at(-1)]), ["linked", 1, 0]);
+  p.render();
+  assert.deepEqual(plain([p.stand.phase, p.chat.items.length, scrolled.at(-1)]), ["linked", 1, 1], "to the mark after the last row");
   host.terms = [];
   host.sockets[0].drop();
   await tick(5);
@@ -151,6 +155,116 @@ function pane(entry = null, terms = []) {
   p.close();
   await settle();
   assert.equal(host.sockets[0].written.at(-1), "closed");
+
+  // What a row says, and the context used.
+  assert.deepEqual(plain([toolLabel(null), toolLabel("Bash"), toolLabel({ name: "Edit", title: "Edit a.rs", edits: true }), toolLabel({ name: "Read", title: null })]),
+    ["Tool", "Bash", "Edit a.rs", "Read"]);
+  assert.deepEqual(plain(["Bash", { name: "Write", edits: true }, { name: "Grep" }, null].map(toolIcon)), ["terminal", "file-pen", "eye", "wrench"]);
+  assert.equal(thoughtLabel("\n**Planning** the fix\nthen"), "Planning the fix");
+  assert.deepEqual(plain([{ context_tokens: 4200, context_window: 200000 }, { context_tokens: 84000, context_window: 200000 }, {}].map(contextUsed)), ["2.1%", "42%", null]);
+  // A question's answer, in the shapes the host takes: typed text in place of the pick where one goes, beside the picks
+  // where several do, ignored where the question doesn't take it; nothing is no answer.
+  const one = { multiple: false, other: true }, several = { multiple: true, other: true }, closed = { multiple: true, other: false };
+  assert.deepEqual(plain([answerOf(one, new Set([1]), " mine "), answerOf(one, new Set([1]), " "), answerOf(several, new Set([2, 0]), "mine"),
+    answerOf(closed, new Set([1]), "ignored"), answerOf(one, new Set(), " "), answerOf(closed, new Set(), "ignored")]),
+    [{ options: [], other: "mine" }, { options: [1] }, { options: [0, 2], other: "mine" }, { options: [1] }, null, null]);
+
+  // Drawn: every kind of row; a permission's choice and a tool's output open on a click; Working… while busy.
+  p = pane({ port: 5, token: "tk", terminal: "t1" }, [hostTerm]);
+  await tick(2);
+  const items = [
+    { id: 1, kind: "user", text: "hi", from: "lead" },
+    { id: 2, kind: "text", parent: null, thinking: true, text: "**Plan** it" },
+    { id: 3, kind: "text", parent: null, thinking: false, text: "ok" },
+    { id: 4, kind: "tool", parent: null, call: { name: "Bash", title: "ls", paths: [], edits: false, input: {} }, status: "failed", output: "a\nb", lines: 5 },
+    { id: 5, kind: "ask", ask: "permission", tool: "Bash", call: 4, title: "rm -rf x", input: {}, choices: [{ label: "Allow", kind: "allow" }, { label: "Deny", kind: "deny" }] },
+    { id: 6, kind: "notice", level: "error", text: "boom" },
+    { id: 7, kind: "notice", level: "info", text: "compacted" },
+  ];
+  host.sockets[0].push(JSON.stringify({ t: "snapshot", items, queue: [{ id: 8, text: "later", from: null, queued: true }], state: { models: [], modes: [], usage: {} }, status: { phase: "busy" } }));
+  await settle();
+  const t = { foreground: "#ffffff", dim: "#888888", muted: "#aaaaaa", border: "#333333", input: "#444444", solid: "#eeeeee", solid_foreground: "#000000", ansi1: "#ff0000", blocked: "#ffaa00" };
+  const tree = () => v_root(rows(p, t, p.chat), composer(p, t, p.chat));
+  const v_root = (...kids) => { const r = element(); kids.flat().forEach((k) => r.child(k)); return r; };
+  let drawn = tree();
+  for (const id of ["item-1", "item-2", "item-3", "item-4", "item-5", "item-6", "item-7", "working", "queued-8", "t4-chat-stop"]) assert.ok(kit.find(drawn, id), id);
+  assert.ok(kit.strings(drawn).includes("From lead") && kit.strings(drawn).includes("Plan it"));
+  assert.equal(kit.find(drawn, "item-4-output"), null, "shut");
+  kit.fire(kit.find(drawn, "item-4-row"), "on_click", {}, cx);
+  drawn = tree();
+  assert.ok(kit.strings(kit.find(drawn, "item-4-output")).includes("… 3 earlier lines"));
+  kit.fire(kit.find(drawn, "item-5-choice-1"), "on_click", {}, cx);
+  kit.fire(kit.find(drawn, "queued-8-cancel"), "on_click", {}, cx);
+  kit.fire(kit.find(drawn, "t4-chat-stop"), "on_click", {}, cx);
+  await settle();
+  assert.deepEqual(host.sockets[0].written.slice(-3), [{ t: "answer", id: 5, answer: { pick: 1 } }, { t: "cancel", id: 8 }, { t: "stop" }]);
+  p.input.set_value("more");
+  assert.ok(kit.find(tree(), "t4-chat-send") && !kit.find(tree(), "t4-chat-stop"), "typed while busy: send queues it");
+
+  // A question ask, two questions: Next waits for an answer; a pick replaces the other where only one goes; the answer
+  // field is apart from the message being written; Previous keeps both; Enter in the field goes on; the last sends them.
+  const question = { id: 9, kind: "ask", ask: "question", questions: [
+    { text: "Which?", header: "Pick", options: [{ label: "A", description: null }, { label: "B", description: "bee" }], multiple: true, other: false },
+    { text: "Why?", header: null, options: [{ label: "C", description: null }, { label: "D", description: null }], multiple: false, other: true },
+  ] };
+  host.sockets[0].push(JSON.stringify({ t: "put", item: question }));
+  await settle();
+  drawn = tree();
+  assert.equal(kit.find(drawn, "ask-9-next").handlers.on_click, undefined, "nothing picked: Next waits");
+  p.render().handlers["on_action:t4chat_next"]({}, cx);
+  assert.equal(p.questions.get(9).at, 0, "and so does Enter");
+  assert.equal(kit.find(drawn, "ask-9-other"), null, "a question without other has no field");
+  kit.fire(kit.find(drawn, "ask-9-option-1"), "on_click", {}, cx);
+  kit.fire(kit.find(drawn, "ask-9-option-0"), "on_click", {}, cx);
+  kit.fire(kit.find(tree(), "ask-9-next"), "on_click", {}, cx);
+  drawn = tree();
+  assert.ok(kit.strings(drawn).includes("2/2") && kit.strings(kit.find(drawn, "ask-9-next")).includes("Submit answers") && kit.find(drawn, "ask-9-other"));
+  kit.fire(kit.find(drawn, "ask-9-option-0"), "on_click", {}, cx);
+  kit.fire(kit.find(drawn, "ask-9-option-1"), "on_click", {}, cx);
+  const lit = (i) => kit.walk(kit.find(tree(), `ask-9-option-${i}`)).some((n) => [].concat(n.style.bg)[0] === t.solid);
+  assert.deepEqual([lit(0), lit(1)], [false, true]);
+  p.other.set_value("because");
+  assert.equal(lit(1), false, "typed text takes the pick's place");
+  kit.fire(kit.find(drawn, "ask-9-back"), "on_click", {}, cx);
+  assert.equal(p.other.value(), "");
+  kit.fire(kit.find(tree(), "ask-9-next"), "on_click", {}, cx);
+  assert.equal(p.other.value(), "because", "the second's text came back");
+  assert.equal(p.input.value(), "more", "the message being written stays");
+  const root = p.render();
+  root.handlers["on_action:t4chat_next"]({}, cx);
+  await settle();
+  assert.deepEqual(host.sockets[0].written.at(-1), { t: "answer", id: 9, answer: { answers: [{ options: [0, 1] }, { options: [], other: "because" }] } });
+
+  // A reconnect to the same host keeps what was opened or picked; a new host numbers its items from 1 again, so it goes.
+  p.questions.set(99, { at: 1, picks: [], others: [] });
+  host.sockets[0].drop();
+  await tick(2);
+  assert.deepEqual([host.sockets.length, p.open.size, p.questions.has(99)], [2, 1, true]);
+  host.entry = { ...host.entry, token: "tk2" };
+  host.sockets[1].drop();
+  await tick(2);
+  assert.deepEqual([host.sockets.length, p.open.size, p.questions.size], [3, 0, 0]);
+
+  // An input ask is answered from the message box, or dismissed.
+  host.sockets[2].push(JSON.stringify({ t: "put", item: { id: 1, kind: "ask", ask: "input", title: "Name?", placeholder: null, prefill: null, multiline: false } }));
+  await settle();
+  drawn = tree();
+  kit.fire(kit.find(drawn, "ask-1-dismiss"), "on_click", {}, cx);
+  root.handlers["on_action:t4chat_send"]({}, cx);
+  await settle();
+  assert.deepEqual(host.sockets[2].written.slice(-2), [{ t: "answer", id: 1, answer: "dismiss" }, { t: "answer", id: 1, answer: { text: "more" } }]);
+
+  // Scrolled up, new records don't pull the person down; the records after a send did (toEnd).
+  host.sockets[2].push(JSON.stringify({ t: "remove", id: 1 }));
+  await settle();
+  p.render();
+  const before = scrolled.length;
+  p.atEnd = () => false;
+  host.sockets[2].push(JSON.stringify({ t: "put", item: { id: 2, kind: "text", parent: null, thinking: false, text: "more" } }));
+  await settle();
+  p.render();
+  assert.equal(scrolled.length, before);
+  p.close();
 
   // The link says hello with the token, ACKs each message as it reads it, and splits a message into its records.
   host.sockets = [];
