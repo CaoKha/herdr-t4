@@ -9,7 +9,7 @@
 // sub-agent's chat (the agent menu's Open as chat); and it ends the hosts whose chat pane closed.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, TextareaState } from "gpui-base";
-import { checking, exec, focused, hc, home, knownAgents, nextCommand, notify, panes, props, run, spaces, terminals, theme, window } from "herdr";
+import { appHome, checking, exec, focused, hc, home, knownAgents, nextCommand, notify, panes, props, run, spaces, terminals, theme, watchFolder, window } from "herdr";
 import { randomUUID } from "crypto";
 import { apply, emptyChat } from "./records.js";
 import { connect } from "./link.js";
@@ -48,7 +48,47 @@ const KEYS = [
   // While the box offers commands for the `/` being typed, these keys pick among them.
   ...SLASH_KEYS.map((k) => ({ keystroke: k, action: `t4chat_slash_${k}`, context: "T4ChatSlash > Input" })),
 ];
-let keysBound = false;
+// Herdr rebuilds the app's keymap whenever keys.json is written (update.sh writes it on every run), and the rebuild drops
+// the bindings mods added, unannounced: Enter would type a newline. Each copy puts them back when it starts and after each
+// write: at once, once Herdr has likely rebuilt, and once more in case it was slow. A binding added twice changes nothing,
+// but each one stays until the next rebuild, so nothing else rebinds.
+const REBIND_AFTER = [0, 300, 1200];
+const REWATCH = 5000;
+
+async function keepKeys(cx) {
+  let writes = 0;
+  const rebind = () => {
+    const at = ++writes;
+    cx.spawn(async (cx) => {
+      for (const ms of REBIND_AFTER) {
+        if (ms) await cx.sleep(ms);
+        if (at !== writes) return;
+        cx.bind_keys(KEYS);
+      }
+    });
+  };
+  rebind();
+  const dir = appHome().replace(/\/+$/, "");
+  // The watch names a home reached through a link by its real path; the folder itself is a batch too big to list.
+  const real = (await exec("sh", ["-c", "pwd -P"], { cwd: dir }).catch(() => null))?.stdout.trim() || dir;
+  const keys = [`${dir}/keys.json`, `${real}/keys.json`, dir, real];
+  let emptyAt = 0;
+  for (;;) {
+    let changed;
+    try {
+      changed = await watchFolder(dir);
+    } catch {
+      await cx.sleep(REWATCH); // refused (too many folders)
+      continue;
+    }
+    if (changed.some((p) => keys.includes(p))) rebind();
+    // []: reclaimed to make room. Watch again at once, slower when it keeps happening.
+    if (!changed.length) {
+      if (Date.now() - emptyAt < 1000) await cx.sleep(REWATCH);
+      emptyAt = Date.now();
+    }
+  }
+}
 
 /** A chat with `agent` in a new tab of space `at.space`, in `at.cwd`, else in the focused terminal's space and folder; the
  *  space's own folder when neither has one. */
@@ -168,13 +208,14 @@ async function commands(cx) {
 export default class Chat extends View {
   init(_props, cx) {
     const p = props() ?? {};
+    if (checking()) cx.bind_keys(KEYS);
+    else cx.spawn(keepKeys);
     if (p.role === "commands") {
       this.commandsOnly = true;
       cx.spawn(commands);
       if (!checking()) cx.spawn((cx) => sweep(cx));
       return;
     }
-    if (!keysBound) keysBound = cx.bind_keys(KEYS) > 0;
     this.id = p.chat;
     this.agent = p.agent;
     this.cwd = p.cwd;
