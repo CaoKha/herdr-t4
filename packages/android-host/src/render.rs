@@ -69,23 +69,38 @@ pub fn fit_image(cols: u16, rows: u16, header_rows: u16, device: DeviceSize) -> 
     })
 }
 
+fn clipped(line: &str, limit: usize) -> String {
+    let mut clipped = String::new();
+    let mut used = 0usize;
+    for c in line.chars() {
+        let c = if c.is_control() { ' ' } else { c };
+        let width = if c.is_ascii() { 1 } else { 2 };
+        if used + width > limit {
+            break;
+        }
+        clipped.push(c);
+        used += width;
+    }
+    clipped
+}
+
 pub fn render_text(lines: &[String], cols: u16, rows: u16) -> Vec<u8> {
     let mut out = Vec::from(b"\x1b[2J".as_slice());
     let limit = (cols as usize).saturating_sub(1);
     for (index, line) in lines.iter().take(rows as usize).enumerate() {
-        let mut clipped = String::new();
-        let mut used = 0usize;
-        for c in line.chars() {
-            let c = if c.is_control() { ' ' } else { c };
-            let width = if c.is_ascii() { 1 } else { 2 };
-            if used + width > limit {
-                break;
-            }
-            clipped.push(c);
-            used += width;
-        }
         out.extend_from_slice(cursor_to(0, index as u16).as_bytes());
-        out.extend_from_slice(clipped.as_bytes());
+        out.extend_from_slice(clipped(line, limit).as_bytes());
+    }
+    out
+}
+
+pub fn render_header(lines: &[String], cols: u16) -> Vec<u8> {
+    let mut out = Vec::new();
+    let limit = (cols as usize).saturating_sub(1);
+    for (index, line) in lines.iter().enumerate() {
+        out.extend_from_slice(cursor_to(0, index as u16).as_bytes());
+        out.extend_from_slice(b"\x1b[2K");
+        out.extend_from_slice(clipped(line, limit).as_bytes());
     }
     out
 }
@@ -145,6 +160,14 @@ mod tests {
         assert_eq!(out, "\x1b[2J\x1b[1;1Hheade\x1b[2;1H01234");
         assert_eq!(cursor_to(0, 0), "\x1b[1;1H");
         assert_eq!(cursor_to(4, 9), "\x1b[10;5H");
+    }
+
+    #[test]
+    fn rewrites_header_rows_without_clearing_the_screen() {
+        let out =
+            String::from_utf8(render_header(&["one".to_owned(), "two".to_owned()], 10)).unwrap();
+        assert_eq!(out, "\x1b[1;1H\x1b[2Kone\x1b[2;1H\x1b[2Ktwo");
+        assert_eq!(clipped("ab", 1), "a");
     }
 
     #[test]

@@ -553,8 +553,16 @@ impl<B: Backend> App<B> {
                 self.live.capture_in_flight = false;
                 match result {
                     Ok(frame) => {
-                        self.live.frame = Some(frame);
-                        self.live.frame_error = None;
+                        let changed = self
+                            .live
+                            .frame
+                            .as_ref()
+                            .is_none_or(|old| old.png != frame.png);
+                        if changed {
+                            self.live.frame = Some(frame);
+                            self.live.frame_error = None;
+                            self.dirty = true;
+                        }
                         if self.live.capture_after_input {
                             self.live.capture_after_input = false;
                             self.live.capture_due = Some(now);
@@ -566,7 +574,6 @@ impl<B: Backend> App<B> {
                             };
                             self.live.capture_due = Some(now + interval);
                         }
-                        self.dirty = true;
                     }
                     Err(message) => {
                         self.live.frame = None;
@@ -1141,6 +1148,41 @@ mod tests {
             now,
         );
         assert_eq!(app.backend.calls.last(), Some(&Call::Probe(4)));
+    }
+
+    #[test]
+    fn identical_captured_frames_do_not_redraw() {
+        let (mut app, now) = attached_with_frame();
+        assert!(app.render().is_some());
+        app.tick(now + Duration::from_millis(300));
+        assert_eq!(
+            app.backend.calls.last().unwrap(),
+            &Call::Capture(2, tools(), "emulator-5554".to_owned())
+        );
+        app.backend.calls.clear();
+        app.handle_event(
+            WorkerEvent::Captured {
+                generation: 2,
+                result: Ok(frame()),
+            },
+            now + Duration::from_millis(400),
+        );
+        assert!(app.render().is_none());
+        app.tick(now + Duration::from_millis(700));
+        assert_eq!(
+            app.backend.calls.last().unwrap(),
+            &Call::Capture(2, tools(), "emulator-5554".to_owned())
+        );
+        let mut changed = frame();
+        changed.png.push(4);
+        app.handle_event(
+            WorkerEvent::Captured {
+                generation: 2,
+                result: Ok(changed),
+            },
+            now + Duration::from_millis(800),
+        );
+        assert!(matches!(app.render(), Some(Render::Attached { .. })));
     }
 
     #[test]

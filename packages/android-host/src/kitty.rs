@@ -6,6 +6,7 @@ const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0
 const CHUNK: usize = 4096;
 
 pub const IMAGE_ID: u32 = 1;
+pub const IMAGE_ALT_ID: u32 = 2;
 
 fn base64_encode(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
@@ -35,7 +36,7 @@ pub fn kitty_clear(image_id: u32) -> Vec<u8> {
 }
 
 pub fn kitty_draw(image_id: u32, png: &[u8], rect: ImageRect) -> Vec<u8> {
-    let mut out = kitty_clear(image_id);
+    let mut out = Vec::new();
     out.extend_from_slice(cursor_to(rect.col, rect.row).as_bytes());
     let encoded = base64_encode(png);
     let total = encoded.len().div_ceil(CHUNK);
@@ -79,7 +80,7 @@ mod tests {
             rows: 40,
         };
         let out = String::from_utf8(kitty_draw(1, &png, rect)).unwrap();
-        assert!(out.starts_with("\x1b_Ga=d,d=I,i=1;\x1b\\\x1b[4;3H"));
+        assert!(out.starts_with("\x1b[4;3H"));
         assert!(out.contains("\x1b_Ga=T,f=100,t=d,i=1,c=30,r=40,C=1,q=2,m=1;"));
         let first = out.find("m=1;").unwrap() + 4;
         let first_end = out[first..].find("\x1b\\").unwrap() + first;
@@ -104,7 +105,7 @@ mod tests {
         let out = String::from_utf8(kitty_draw(2, b"hi", rect)).unwrap();
         assert_eq!(
             out,
-            "\x1b_Ga=d,d=I,i=2;\x1b\\\x1b[3;2H\x1b_Ga=T,f=100,t=d,i=2,c=3,r=4,C=1,q=2,m=0;aGk=\x1b\\"
+            "\x1b[3;2H\x1b_Ga=T,f=100,t=d,i=2,c=3,r=4,C=1,q=2,m=0;aGk=\x1b\\"
         );
     }
 }
