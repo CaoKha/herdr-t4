@@ -9,9 +9,13 @@ const { find } = kit;
 
 const element = kit.elements({ args: "all" });
 const shared = {};
+let viewportWidth = 1600;
+let zoom = 1;
 const ctx = vm.createContext({ div: element, svg: element, h_flex: element, v_flex: element, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
-  shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, settings: () => ({ zoom: 1 }), props: () => null, closeOverlay() {}, keys: () => [], window: () => ({}),
+  Scrollbar: { vertical: element },
+  shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, settings: () => ({ zoom }), props: () => null, closeOverlay() {}, keys: () => [], window: () => ({}),
   Date, Math, Object, Array, String, Number, Boolean, JSON, Map, Set });
+ctx.window.viewport_size = () => ({ width: viewportWidth });
 const read = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
 vm.runInContext(kit.bundle(read, "inline-menu.js", (file, src, needs) => file === "inline-menu.js" ? `${needs()}\n${kit.strip(src)}\nglobalThis.menu = { inlineMenu, closeInlineMenu, inlineMenuKey };` : null), ctx);
 const { inlineMenu, closeInlineMenu, inlineMenuKey } = ctx.menu;
@@ -70,6 +74,19 @@ press(root, { x: 0, y: 0, width: 24, height: 24 });
 const up = inlineMenu(view, t, "m", { label: "Model", text: "opus", up: true, items });
 assert.deepEqual([up.style.anchor, find(up, "m-menu").style.mb, find(up, "m-menu").style.mt], [["bottom_right"], [4], undefined]);
 assert.ok(kit.strings(find(up, "m")).includes("opus"), "the trigger's words");
+closeInlineMenu(view);
+
+const revealed = [];
+const longMenu = () => inlineMenu(view, t, "m", { label: "Model", items, maxWidth: 736, scroll: { rows: 2, handle: { scroll_to_item: (i) => revealed.push(i) } } });
+press(longMenu(), null);
+assert.deepEqual(find(longMenu(), "m-menu").style.max_w, [736], "the menu can grow up to its width limit");
+viewportWidth = 1000;
+zoom = 2;
+const narrow = find(longMenu(), "m-menu");
+assert.deepEqual([narrow.style.w, narrow.style.max_w], [undefined, [484]], "the menu fits its labels within a smaller window");
+inlineMenuKey(view, { key: "end" }, cx);
+inlineMenuKey(view, { key: "home" }, cx);
+assert.deepEqual(revealed, [0, 2, 0], "the menu opens at the top and keeps the keyboard highlight in view");
 closeInlineMenu(view);
 
 console.log("ok: inline-menu: opened and closed by its trigger, keys, picks, Escape and a press elsewhere, under or over it");

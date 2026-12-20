@@ -284,6 +284,7 @@ export default class Chat extends View {
     this.other.set_auto_grow(1, 5);
     this.other.on("change", (_e, cx) => cx.notify());
     this.scroll = ScrollHandle.new();
+    this.modelMenuScroll = ScrollHandle.new();
     cx.spawn((cx) => this.reach(cx));
     if (!checking()) cx.spawn((cx) => this.watch(cx));
     knownAgents().then((list) => {
@@ -705,6 +706,7 @@ export default class Chat extends View {
     if (this.chatMenu) return;
     this.closed = true;
     this.link?.close();
+    this.modelMenuScroll?.release();
     if (this.pane) report(this.pane, null, panes());
   }
 

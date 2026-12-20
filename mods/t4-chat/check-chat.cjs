@@ -29,11 +29,12 @@ const context = vm.createContext({
   WebSocket: { connect: async () => { const s = socket(); host.sockets.push(s); return s.api; } },
   View: class {}, div: element, svg: (src) => element("svg", src), h_flex: element, v_flex: element, Textarea: { new: () => element() },
   TextView: { markdown: (id, text) => element("markdown", text).id(id) }, Popup: { new: (id, trigger) => element().id(id).child(trigger) },
-  ScrollHandle: { new: () => ({ offset: () => ({ y: scrollPos.y }), viewport_size: () => ({ height: scrollPos.viewport }), content_size: () => ({ height: scrollPos.content }), scroll_to_item: (i) => scrolled.push(i) }) },
+  ScrollHandle: { new: () => ({ offset: () => ({ y: scrollPos.y }), viewport_size: () => ({ height: scrollPos.viewport }), content_size: () => ({ height: scrollPos.content }), scroll_to_item: (i) => scrolled.push(i), release() {} }) },
   TextareaState: { new: () => ({ text: "", changed: [], set_auto_grow() {}, on(e, h) { if (e === "change") this.changed.push(h); }, value() { return this.text; },
     set_value(v) { this.text = v; this.changed.forEach((h) => h({}, { notify() {} })); }, set_selected_range(r) { this.cursor = r; }, focus() { this.focused = true; } }) },
   nextCommand: () => host.commands?.length ? Promise.resolve(host.commands.shift()) : new Promise(() => {}), props: () => props, focused: () => host.focused, spaces: () => host.spaces ?? [], run: (n, a) => { ran.push([n, a ?? null]); }, notify: (n) => { notes.push(n.title); }, randomUUID: () => "0",
-  theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [], window: () => ({ active: host.active }),
+  theme: () => ({}), settings: () => ({ zoom: 1 }), shared: (k) => shared[k], setShared: (k, v) => { shared[k] = v; }, keys: () => [],
+  window: Object.assign(() => ({ active: host.active }), { viewport_size: () => ({ width: 1200 }) }),
   openOverlay: (spec) => { host.overlay = spec; return "overlay-1"; }, closeOverlay: (id) => { host.closedOverlay = id ?? null; },
   // What `hc connect` answers doc.get with; the watch and the sweep run only when a check starts them.
   exec: async (cmd, args) => host.exec ? host.exec(cmd, args) : ({ code: 0, stdout: `{"jsonrpc":"2.0","id":1,"result":{}}\n${JSON.stringify({ jsonrpc: "2.0", id: 2, result: { value: host.doc, version: 1 } })}\n`, stderr: "" }),
@@ -108,6 +109,27 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setI
 const tick = async (n = 1) => { for (let i = 0; i < n; i++) { const s = sleeping; sleeping = []; s.forEach((ok) => ok()); await settle(); } };
 const afterLayout = () => { const ts = timers; timers = []; for (const t of ts) if (!t.cancelled) t.f(cx); };
 const hostTerm = { address: "t1", state: "live", labels: { "t4-chat.chat": "c-1" } };
+
+{
+  const first = { id: "anthropic/claude-sonnet-4-5", name: "Claude Sonnet 4.5" };
+  const second = { id: "openrouter/anthropic/claude-sonnet-4-5", name: "Claude Sonnet 4.5" };
+  const unnamed = { id: "openrouter/deepseek/deepseek-v3" };
+  const chat = { ...emptyChat(), state: { model: first.id, models: [first, second, unnamed] } };
+  const sent = [];
+  const view = { agent: "pi", input: { value: () => "" }, slashItems: () => [], menu: { id: "t4-chat-model", at: -1 }, send: (msg) => sent.push(msg) };
+  const t = { foreground: "#ffffff" };
+  const draw = () => composer(view, t, chat);
+  const row = (tree, i) => kit.find(tree, `t4-chat-model-item-${i}`);
+  const pi = draw();
+  assert.deepEqual([0, 1, 2].map((i) => kit.strings(row(pi, i))[0]), [
+    "anthropic/Claude Sonnet 4.5", "openrouter/Claude Sonnet 4.5", "openrouter/deepseek/deepseek-v3",
+  ]);
+  kit.fire(row(pi, 1), "on_click", {}, cx);
+  assert.deepEqual(plain(sent), [{ t: "set", setting: "model", value: second.id }]);
+  view.agent = "codex";
+  view.menu = { id: "t4-chat-model", at: -1 };
+  assert.equal(kit.strings(row(draw(), 1))[0], "Claude Sonnet 4.5", "only Pi treats the model ID as provider/id");
+}
 
 let last = null;
 function pane(entry = null, terms = []) {

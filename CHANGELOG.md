@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-20
+
+- Pi Chat’s **Model** dropdown uses `provider/model` labels to distinguish models offered by multiple providers.
+- The **Model** dropdown in Chat fits its model names up to 360 px wide and shows up to ten rows at once. Longer names end in an ellipsis, and longer lists have a scrollbar that follows the keyboard highlight.
+
 ## 2026-12-19
 
 - In a chat, right-clicking anywhere opens a menu with **Clear session** below **Copy** and **Quote**: it drops the conversation and starts a fresh session in the same chat, without restarting the pane (not for a sub-agent's chat).

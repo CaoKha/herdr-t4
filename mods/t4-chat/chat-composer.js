@@ -109,6 +109,12 @@ function primary(view, t, { busy, typed, linked, answers }) {
   return tip(view, t, id, label, el.on_hover(glow(view, id)), { hint: stop ? "Esc" : null });
 }
 
+function modelLabel(agent, { id, name }) {
+  // Pi's host qualifies every model ID as provider/id, and the model ID can contain slashes itself.
+  const slash = agent === "pi" ? id.indexOf("/") : -1;
+  return slash > 0 ? `${id.slice(0, slash)}/${name || id.slice(slash + 1)}` : name ?? id;
+}
+
 function footer(view, t, chat) {
   const state = chat.state, busy = chat.status.phase === "busy", typed = Boolean(view.input.value().trim());
   const models = state?.models ?? [], modes = state?.modes ?? [];
@@ -119,7 +125,9 @@ function footer(view, t, chat) {
     .child(div().flex_1())
     .child(h_flex().gap(2).items_center()
       .when(models.length > 0, (h) => h.child(inlineMenu(view, t, "t4-chat-model", { label: "Model", text: model?.name ?? state.model ?? "Model", wide: true, up: true,
-        items: models.map((m) => ({ label: m.name ?? m.id, trail: m.id === state.model ? svg(icon("check")).size(14).text_color(t.muted) : null, pick: () => set("model", m.id) })) })))
+        maxWidth: 360,
+        scroll: { rows: 10, handle: view.modelMenuScroll },
+        items: models.map((m) => ({ label: modelLabel(view.agent, m), trail: m.id === state.model ? svg(icon("check")).size(14).text_color(t.muted) : null, pick: () => set("model", m.id) })) })))
       .when(modes.length > 0, (h) => h.child(inlineMenu(view, t, "t4-chat-mode", { label: "Mode", text: modes.find((m) => m.id === state.mode)?.label ?? "Mode", wide: true, up: true,
         items: modes.map((m) => ({ label: m.label, trail: m.id === state.mode ? svg(icon("check")).size(14).text_color(t.muted) : null, pick: () => set("mode", m.id) })) }))))
     .when(Boolean(used), (h) => h.child(tip(view, t, "t4-chat-context", `Context window: ${used} · ${tokens(state.usage.context_tokens)}/${tokens(state.usage.context_window)}`,
