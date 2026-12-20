@@ -1,4 +1,4 @@
-// A chat's host (chat-host/): its registry entry, and starting it. The host writes the entry and keeps it; this only reads.
+// A chat's host (packages/chat-host/): its registry entry, and starting it. The host writes the entry and keeps it; this only reads.
 import { appHome, hc, readTextFile, terminals } from "herdr";
 
 /** How long a start may take before the pane gives up on it, and how long terminals() may take to list its terminal. */
@@ -8,7 +8,7 @@ const LISTED_WITHIN = 8000;
 /** Where the hosts keep their registry and locks, and update.sh their builds. */
 const state = () => `${appHome()}/data/herdr-t4`;
 
-/** Where the chat's host keeps tool `item`'s whole output while it runs (chat-host/src/host/outputs.rs). */
+/** Where the chat's host keeps tool `item`'s whole output while it runs (packages/chat-host/src/host/outputs.rs). */
 export const outputPath = (chat, item) => `${state()}/chats/${chat}.out/${item}.txt`;
 
 /** The chat's registry entry, or null when no host ever ran it. `port` and `token` are set while its host runs. */

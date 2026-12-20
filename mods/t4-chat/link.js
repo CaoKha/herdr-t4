@@ -1,4 +1,4 @@
-// The pane's link to its chat's host: a WebSocket to 127.0.0.1 (chat-host/src/host/server.rs). Herdr closes a mod's
+// The pane's link to its chat's host: a WebSocket to 127.0.0.1 (packages/chat-host/src/host/server.rs). Herdr closes a mod's
 // WebSocket at 8 unread messages, so the host sends at most 4 before an ACK, and the pane ACKs each message as it reads it.
 //
 // A mod reload leaves the old build's objects to QuickJS's cycle collector, which can take hours, and its tasks never

@@ -1,4 +1,4 @@
-// The chat as its host describes it (chat-host/src/host/protocol.rs `Out`): the copy this pane draws, changed in place
+// The chat as its host describes it (packages/chat-host/src/host/protocol.rs `Out`): the copy this pane draws, changed in place
 // by each record. The host is the one owner; nothing here decides what the chat holds.
 
 /** A chat no host has described yet. */

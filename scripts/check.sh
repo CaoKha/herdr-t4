@@ -98,13 +98,13 @@ for f in $(find shared mods extras/mods -name 'check*.cjs'); do
   out=$(cd "$app" && node -r "$src/scripts/render-guard.cjs" "$src/$f" 2>&1) || { echo "FAIL $f"; echo "$out" | tail -20; fail=1; }
 done
 
-# The chat's host (chat-host/, Rust): its lints and tests.
+# The chat's host (packages/chat-host/, Rust): its lints and tests.
 cargo=$(command -v cargo || echo "$HOME/.cargo/bin/cargo")
 if [ -x "$cargo" ]; then
-  out=$(cd chat-host && "$cargo" clippy -q --all-targets -- -D warnings 2>&1) || { echo "FAIL chat-host clippy"; echo "$out" | tail -20; fail=1; }
-  out=$(cd chat-host && "$cargo" test -q 2>&1) || { echo "FAIL chat-host tests"; echo "$out" | grep -E "panicked|FAILED|left|right" | head -40; fail=1; }
+  out=$(cd packages/chat-host && "$cargo" clippy -q --all-targets -- -D warnings 2>&1) || { echo "FAIL packages/chat-host clippy"; echo "$out" | tail -20; fail=1; }
+  out=$(cd packages/chat-host && "$cargo" test -q 2>&1) || { echo "FAIL packages/chat-host tests"; echo "$out" | grep -E "panicked|FAILED|left|right" | head -40; fail=1; }
 else
-  echo "FAIL cargo is missing: install Rust (rustup.rs) to check chat-host"; fail=1
+  echo "FAIL cargo is missing: install Rust (rustup.rs) to check packages/chat-host"; fail=1
 fi
 
 scripts/check-update.sh || fail=1

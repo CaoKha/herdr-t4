@@ -81,7 +81,7 @@ keys_input="$staging/keys.old"
 [ -f "$keys_input" ] || keys_input="$staging/empty.json"
 require_object "$src_keys" "$src_keys"
 
-# The chat: its host (chat-host/, Rust), built per source under data/herdr-t4/chat-host/<sum>: a running chat keeps the
+# The chat: its host (packages/chat-host/, Rust), built per source under data/herdr-t4/chat-host/<sum>: a running chat keeps the
 # binary it started with. Its chats' registry is data/herdr-t4/chats.
 chat_off="$app/data/herdr-t4/no-chat"
 tpl_dir="${XDG_CONFIG_HOME:-$HOME/.config}/herdr-core/templates"
@@ -215,13 +215,13 @@ host=false
 host_target="${XDG_CACHE_HOME:-$HOME/.cache}/herdr-t4/chat-host-target"
 host_note=
 if [ "$remove_chat" = false ]; then
-  host_sum=$(cd "$src/chat-host" && find Cargo.toml Cargo.lock src -type f | LC_ALL=C sort | xargs cat | cksum | cut -d' ' -f1)
+  host_sum=$(cd "$src/packages/chat-host" && find Cargo.toml Cargo.lock src -type f | LC_ALL=C sort | xargs cat | cksum | cut -d' ' -f1)
   if [ -x "$host_home/$host_sum/t4-chat-host" ]; then
     host=true
   elif ! cargo=$(command -v cargo || command -v "$HOME/.cargo/bin/cargo"); then
     if [ -e "$host_home/current" ]; then host_note="chat host: the one installed before stays, Rust's cargo isn't on PATH to build this one"
     else host_note="chat host: not built, Rust's cargo isn't on PATH: a tab's + menu starts terminal UIs, and there are no chat sub-agents"; fi
-  elif echo "chat host: building it with cargo" >&2 && "$cargo" build --release --locked --quiet --manifest-path "$src/chat-host/Cargo.toml" --target-dir "$host_target" >&2; then
+  elif echo "chat host: building it with cargo" >&2 && "$cargo" build --release --locked --quiet --manifest-path "$src/packages/chat-host/Cargo.toml" --target-dir "$host_target" >&2; then
     host=true
   else
     host_note="chat host: cargo build failed (above), the one installed before stays"

@@ -1,4 +1,4 @@
-// t4-chat: a chat with an agent, drawn from what its host (chat-host/) sends, and the person's messages and answers sent
+// t4-chat: a chat with an agent, drawn from what its host (packages/chat-host/) sends, and the person's messages and answers sent
 // back. The host owns the chat; this pane draws its copy (records.js) and starts the host when none runs.
 //
 // As a pane (props {chat, agent, cwd, subagent?}): the chat, which also tells the layout what its agent does (place.js); a

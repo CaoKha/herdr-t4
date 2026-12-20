@@ -103,4 +103,4 @@ Before seeing, driving or screenshotting the layout, use [demo-window](.agents/s
 
 ### Rust
 
-Before writing or changing `.rs` files in `chat-host/`, load the `rust-best-practices` skill when it is installed.
+Before writing or changing `.rs` files in `packages/chat-host/`, load the `rust-best-practices` skill when it is installed.
