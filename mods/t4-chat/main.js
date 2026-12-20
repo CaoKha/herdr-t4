@@ -18,7 +18,7 @@ import { linkTarget } from "./handoff.js";
 import { button } from "./button.js";
 import { ui } from "./layout-settings.js";
 import { closeInlineMenu, inlineMenuKey } from "./inline-menu.js";
-import { menuRow, MENU_W, menuHeight } from "./menu-row.js";
+import { menuRow, menuRule, MENU_W, menuHeight } from "./menu-row.js";
 import { menuKeys } from "./list.js";
 import { COLUMN, icon, rows } from "./timeline.js";
 import { answerOf, composer, inputAsk, panelAsk, slashMatches } from "./chat-composer.js";
@@ -216,6 +216,7 @@ export default class Chat extends View {
       this.chatMenu = true;
       this.menuText = p.text ?? "";
       this.menuChat = p.chat ?? null;
+      this.menuClear = Boolean(p.clear);
       this.menuAt = -1;
       this.keys = cx.focus_handle();
       this.keys.focus();
@@ -252,6 +253,9 @@ export default class Chat extends View {
     this.leaving = false;
     /** A Start again that waits for the host to end first. */
     this.restart = false;
+    /** Clear session closed the host: skip its records until a fresh host links, started without the old session. */
+    this.fresh = false;
+    this.clearing = false;
     /** The person sent: the chat follows to its end even when they had scrolled up. */
     this.toEnd = false;
     this.follow = false;
@@ -296,6 +300,7 @@ export default class Chat extends View {
           if (at > 6 && c.slice(6, at) === this.id) this.quote(decodeURIComponent(c.slice(at + 1)), cx);
         }
         // Continue as terminal (t4-menu): every copy hears it, this chat's own pane acts, once.
+        else if (c === `clear:${this.id}`) this.clearSession(cx);
         else if (c === `to-terminal:${this.id}` && !this.leaving) cx.spawn((cx) => this.toTerminal(cx));
       }
     });
@@ -310,11 +315,16 @@ export default class Chat extends View {
       const step = nextStep(entry, this.stand, { now: Date.now(), hostAt: (a) => runsHost(a, this.id), own: !this.subagent });
       if (step === "connect") await this.linked(entry, open, cx);
       else if (step === "start") await this.start(entry, cx);
-      else if (step === "failed") this.set({ phase: "failed", error: "The chat's host didn't start." }, cx);
-      else if (step === "ended" && this.restart) {
+      else if (step === "failed") {
+        this.clearing = false;
+        this.set({ phase: "failed", error: "The chat's host didn't start." }, cx);
+      } else if (step === "ended" && this.restart) {
         this.restart = false;
         this.set({ phase: "new" }, cx);
-      } else if (step === "ended") this.set({ phase: "ended" }, cx);
+      } else if (step === "ended") {
+        this.clearing = false;
+        this.set({ phase: "ended" }, cx);
+      }
       if (this.stand.phase === "ended" || this.stand.phase === "failed") return;
       await cx.sleep(POLL);
     }
@@ -322,10 +332,12 @@ export default class Chat extends View {
 
   async start(entry, cx) {
     try {
-      const first = entry ? {} : this.resume ?? {};
-      const address = await start({ chat: this.id, agent: this.agent, cwd: this.cwd, session: entry?.session ?? first.session ?? null, afterPid: first.afterPid });
+      const first = entry || this.fresh ? {} : this.resume ?? {};
+      const session = this.fresh ? null : entry?.session ?? first.session ?? null;
+      const address = await start({ chat: this.id, agent: this.agent, cwd: this.cwd, session, afterPid: first.afterPid });
       this.set({ phase: "starting", address, at: Date.now() }, cx);
     } catch (e) {
+      this.clearing = false;
       this.set({ phase: "failed", error: `The chat's host didn't start: ${e?.message ?? e}` }, cx);
     }
   }
@@ -348,8 +360,11 @@ export default class Chat extends View {
         this.questions.clear();
         this.pageEndId = null;
         this.sel.clear();
+        this.clearing = false;
+        this.fresh = false;
       }
       for (let records; (records = await link.next()) !== null && open(); ) {
+        if (this.clearing) continue;
         if (this.stand.phase !== "linked") this.set({ phase: "linked" }, cx);
         this.follow ||= this.toEnd || (this.pageEndId == null && this.atEnd());
         this.toEnd = false;
@@ -438,10 +453,44 @@ export default class Chat extends View {
     return [...this.sel.values()].at(-1) ?? "";
   }
 
-  /** Open the Copy/Quote menu at the pointer for the current chat text selection. */
+  /** A chat that can start over in this pane: not a sub-agent's, while leaving, already clearing, or without a host. */
+  canClear() {
+    const phase = this.stand.phase;
+    return !this.subagent && !this.leaving && !this.clearing && (phase === "linked" || phase === "ended" || phase === "failed");
+  }
+
+  /** Drops the conversation and starts a fresh host: the next message opens a new session. */
+  clearSession(cx) {
+    if (!this.canClear()) return;
+    this.resume = null;
+    this.fresh = true;
+    this.chat = emptyChat();
+    this.pageEndId = null;
+    this.toTop = false;
+    this.follow = true;
+    this.toEnd = false;
+    this.scrolledUp = false;
+    this.sel.clear();
+    this.open.clear();
+    this.questions.clear();
+    this.other.set_value("");
+    this.clearing = true;
+    if (this.stand.phase === "linked") {
+      this.restart = true;
+      this.send({ t: "close" });
+    } else {
+      this.set({ phase: "new" }, cx);
+      cx.spawn((cx) => this.reach(cx));
+    }
+    cx.notify();
+  }
+
+  /** Open the chat's context menu at the pointer: Copy and Quote for the selection, and Clear session when available. */
   openContextMenu(cx) {
     cx.stop_propagation();
-    openOverlay({ mod: "t4-chat", kind: "popup", width: MENU_W, height: menuHeight(2), props: { chatMenu: true, chat: this.id, text: this.selectionText() } });
+    const clear = this.canClear();
+    openOverlay({ mod: "t4-chat", kind: "popup", width: MENU_W, height: clear ? menuHeight(3) + 9 : menuHeight(2),
+      props: { chatMenu: true, chat: this.id, text: this.selectionText(), clear } });
   }
 
   /** Put `text` as a Markdown blockquote at the end of the message box and focus it. */
@@ -484,7 +533,7 @@ export default class Chat extends View {
 
   submit(how, cx) {
     const text = this.input.value().trim();
-    if (!text || !this.link || this.leaving) return;
+    if (!text || !this.link || this.leaving || this.clearing) return;
     const ask = inputAsk(this.chat);
     this.send(ask ? { t: "answer", id: ask.id, answer: { text } } : { t: "send", text, how });
     this.input.set_value("");
@@ -704,7 +753,7 @@ export default class Chat extends View {
   }
 
   contextMenu() {
-    const t = theme(), text = this.menuText ?? "", chat = this.menuChat;
+    const t = theme(), text = this.menuText ?? "", chat = this.menuChat, clear = this.menuClear;
     const copy = (cx) => {
       if (!text) return;
       cx.write_to_clipboard(text);
@@ -715,11 +764,19 @@ export default class Chat extends View {
       run(`t4-chat.quote:${chat}:${encodeURIComponent(text)}`);
       closeOverlay(props().overlay);
     };
-    const pick = [(cx) => copy(cx), (cx) => quote(cx)];
+    const clearSession = (cx) => {
+      if (!clear || !chat) return;
+      run(`t4-chat.clear:${chat}`);
+      closeOverlay(props().overlay);
+    };
+    const labels = clear ? ["Copy", "Quote", "Clear session"] : ["Copy", "Quote"];
+    const pick = [(cx) => copy(cx), (cx) => quote(cx), (cx) => clearSession(cx)];
+    const enabled = (i) => (i < 2 ? Boolean(text) : Boolean(clear));
     return v_flex().id("t4-chat-menu").size_full().p(4).bg(t.popover).text_size(ui(14)).track_focus(this.keys)
-      .on_key_down((e, cx) => menuKeys(this, ["Copy", "Quote"], (at, cx) => pick[at]?.(cx), { at: "menuAt", disabled: () => !text })(e, cx))
+      .on_key_down((e, cx) => menuKeys(this, labels, (at, cx) => enabled(at) && pick[at]?.(cx), { at: "menuAt", disabled: (i) => !enabled(i) })(e, cx))
       .child(menuRow(this, t, "t4-chat-copy", { at: [this, "menuAt", 0], label: "Copy", icon: icon("copy"), disabled: !text, pick: (cx) => copy(cx) }))
-      .child(menuRow(this, t, "t4-chat-quote", { at: [this, "menuAt", 1], label: "Quote", icon: icon("quote"), disabled: !text, pick: (cx) => quote(cx) }));
+      .child(menuRow(this, t, "t4-chat-quote", { at: [this, "menuAt", 1], label: "Quote", icon: icon("quote"), disabled: !text, pick: (cx) => quote(cx) }))
+      .when(clear, (el) => el.child(menuRule(t)).child(menuRow(this, t, "t4-chat-clear", { at: [this, "menuAt", 2], label: "Clear session", icon: icon("trash-2"), pick: (cx) => clearSession(cx) })));
   }
 
   /** T3's Scroll to end pill, 10 above the timeline's bottom; its glass is the outline solid. */

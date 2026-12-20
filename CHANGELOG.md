@@ -2,6 +2,7 @@
 
 ## 2026-12-19
 
+- In a chat, right-clicking anywhere opens a menu with **Clear session** below **Copy** and **Quote**: it drops the conversation and starts a fresh session in the same chat, without restarting the pane (not for a sub-agent's chat).
 - In a chat, right-clicking selected text opens a menu with **Copy** and **Quote**: Copy copies the selection to the clipboard, Quote adds it to the message box as a Markdown quote, and both are greyed when nothing is selected.
 - In a chat, the message box keeps a small gap from the timeline above it.
 - A chat with a long history no longer fails to redraw with `This view could not be re-rendered`: it shows at most 150 items at once with **Show earlier** / **Show later** buttons, and thought labels and collapsed tool rows no longer rescan their text on every draw.

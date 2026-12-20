@@ -124,7 +124,7 @@ function footer(view, t, chat) {
         items: modes.map((m) => ({ label: m.label, trail: m.id === state.mode ? svg(icon("check")).size(14).text_color(t.muted) : null, pick: () => set("mode", m.id) })) }))))
     .when(Boolean(used), (h) => h.child(tip(view, t, "t4-chat-context", `Context window: ${used} · ${tokens(state.usage.context_tokens)}/${tokens(state.usage.context_window)}`,
       div().id("t4-chat-context").h(28).px(6).flex().items_center().rounded(8).text_size(ui(12)).text_color(t.dim).child(used).on_hover(glow(view, "t4-chat-context")))))
-    .child(primary(view, t, { busy, typed, linked: Boolean(view.link), answers: Boolean(inputAsk(chat)) }));
+    .child(primary(view, t, { busy, typed, linked: Boolean(view.link) && !view.clearing, answers: Boolean(inputAsk(chat)) }));
 }
 
 // The commands for the `/` being typed, on the box's top edge as a question's panel, in menu rows.

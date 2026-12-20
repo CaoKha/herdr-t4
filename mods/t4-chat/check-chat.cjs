@@ -209,6 +209,13 @@ function pane(entry = null, terms = []) {
   await tick(5);
   assert.deepEqual(plain([p.stand.phase, host.sockets.length]), ["ended", 1]);
   assert.ok(kit.strings(p.standing(th)).includes("The chat's host ended"));
+  // Clear session from an ended host starts a fresh host, without the old session.
+  host.entry = { port: 5, token: "tk", terminal: "t1", session: "s-old" };
+  host.runs.length = 0;
+  p.clearSession(cx);
+  await tick(2);
+  assert.deepEqual(plain([p.stand.phase, host.runs.length, p.chat.items.length]), ["starting", 1, 0]);
+  assert.ok(!host.runs[0].includes("--session"), "fresh: no --session");
 
   // An agent that exited: Start again closes its host, then starts a new one once that one ended.
   p = pane({ port: 5, token: "tk", terminal: "t1", session: "s-1" }, [hostTerm]);
@@ -222,6 +229,42 @@ function pane(entry = null, terms = []) {
   host.sockets[0].drop();
   await tick(3);
   assert.deepEqual(plain([p.stand.phase, host.runs.length, host.runs[0].slice(-2)]), ["starting", 1, ["--session", "s-1"]]);
+
+  // Clear session while linked: drops the conversation at once, ignores the old host while it closes, and starts a fresh
+  // host without the old session; a new host token accepts messages again.
+  p = pane({ port: 5, token: "tk", terminal: "t1", session: "s-old" }, [hostTerm]);
+  await tick(2);
+  host.sockets[0].push('{"t":"welcome","v":1,"chat":"c-1","agent":"Claude Code"}\n{"t":"snapshot","items":[{"id":1,"kind":"user","text":"old","from":null}],"queue":[],"state":{"title":"Old"},"status":{"phase":"idle"}}');
+  await settle();
+  p.open.add(1); p.questions.set(1, { at: 0, picks: [new Set()], others: [] }); p.selected("item-1-text", { text: "old" });
+  p.pageEndId = 1; p.scrolledUp = true; p.input.set_value("draft");
+  assert.equal(p.canClear(), true);
+  p.clearSession(cx);
+  assert.deepEqual(plain([p.chat.items, p.clearing, p.fresh, p.resume, p.pageEndId, p.scrolledUp, p.open.size, p.questions.size, p.sel.size, p.input.value()]),
+    [[], true, true, null, null, false, 0, 0, 0, "draft"]);
+  assert.deepEqual(plain(host.sockets[0].written.at(-1)), { t: "close" });
+  p.submit("send", cx);
+  assert.equal(host.sockets[0].written.at(-1).t, "close", "takes no message while clearing");
+  host.sockets[0].push('{"t":"put","item":{"id":2,"kind":"user","text":"late","from":null}}');
+  await settle();
+  assert.deepEqual(plain(p.chat.items), [], "old host's records are ignored");
+  assert.equal(p.canClear(), false, "the menu offers no Clear session while clearing");
+  host.entry = { port: null, session: "s-old", terminal: "t1" };
+  host.terms = [];
+  host.runs.length = 0;
+  host.sockets[0].drop();
+  await tick(3);
+  assert.deepEqual(plain([p.stand.phase, host.runs.length]), ["starting", 1]);
+  assert.ok(!host.runs[0].includes("--session"), "the fresh host continues no session");
+  host.terms = [hostTerm];
+  host.entry = { port: 6, token: "tk2", terminal: "t1", session: null };
+  await tick(2);
+  assert.deepEqual(plain([p.clearing, p.fresh, p.hostToken, p.stand.phase, host.sockets.length]), [false, false, "tk2", "starting", 2]);
+  host.sockets[1].push('{"t":"welcome","v":1,"chat":"c-1","agent":"Claude Code"}\n{"t":"snapshot","items":[],"queue":[],"state":{},"status":{"phase":"idle"}}');
+  await settle();
+  assert.deepEqual(plain([p.stand.phase, p.chat.items]), ["linked", []]);
+  p.submit("send", cx);
+  assert.deepEqual(plain(host.sockets[1].written.at(-1)), { t: "send", text: "draft", how: "send" });
 
   // A throw while linked (a reloaded mod's old context) closes the link all the same.
   p = pane({ port: 5, token: "tk", terminal: "t1" }, [hostTerm]);
@@ -536,18 +579,24 @@ function pane(entry = null, terms = []) {
   // Right-click copies the latest settled text selection; no selection leaves Copy disabled.
   p = pane({ port: 5, token: "tk", terminal: "t1" }, [hostTerm]);
   await tick(2);
+  host.sockets[0].push('{"t":"welcome","v":1,"chat":"c-1","agent":"Claude Code"}\n{"t":"snapshot","items":[],"queue":[],"state":{},"status":{"phase":"idle"}}');
+  await settle();
   p.chat.items = [{ id: 1, kind: "text", parent: null, thinking: false, text: "hello world" }];
   const copyTree = p.render(cx);
   kit.fire(kit.find(copyTree, "item-1-text"), "on_selection_change", { text: "hello" }, cx);
   host.overlay = null;
   kit.fire(copyTree, "on_mouse_down:right", {}, cx);
   assert.deepEqual(plain([host.overlay.kind, host.overlay.mod, host.overlay.width, host.overlay.height, host.overlay.props]),
-    ["popup", "t4-chat", 220, 64, { chatMenu: true, chat: "c-1", text: "hello" }]);
+    ["popup", "t4-chat", 220, 101, { chatMenu: true, chat: "c-1", text: "hello", clear: true }]);
   p.selected("item-1-text", null);
   kit.fire(copyTree, "on_mouse_down:right", {}, cx);
   assert.equal(host.overlay.props.text, "", "a cleared selection copies nothing");
+  p.subagent = true;
+  kit.fire(copyTree, "on_mouse_down:right", {}, cx);
+  assert.deepEqual(plain([host.overlay.height, host.overlay.props.clear]), [64, false], "a sub-agent has no Clear session");
+  p.subagent = false;
   const savedProps = props;
-  props = { chatMenu: true, chat: "c-1", text: "hello", overlay: "ov-1" };
+  props = { chatMenu: true, chat: "c-1", text: "hello", clear: true, overlay: "ov-1" };
   const menu = new Chat(); menu.init(props, cx);
   const menuTree = menu.render(cx);
   host.clipboard = null; host.closedOverlay = null;
@@ -556,6 +605,20 @@ function pane(entry = null, terms = []) {
   ran.length = 0; host.closedOverlay = null;
   kit.fire(kit.find(menuTree, "t4-chat-quote"), "on_click", {}, cx);
   assert.deepEqual(plain([ran, host.closedOverlay]), [[["t4-chat.quote:c-1:hello", null]], "ov-1"]);
+  ran.length = 0; host.closedOverlay = null;
+  kit.fire(kit.find(menuTree, "t4-chat-clear"), "on_click", {}, cx);
+  assert.deepEqual(plain([ran, host.closedOverlay]), [[["t4-chat.clear:c-1", null]], "ov-1"]);
+  // With nothing selected, ↑/↓ skip Copy and Quote and Enter picks Clear session.
+  props = { chatMenu: true, chat: "c-1", text: "", clear: true, overlay: "ov-3" };
+  const emptyClear = new Chat(); emptyClear.init(props, cx);
+  const emptyClearTree = emptyClear.render(cx);
+  assert.equal(kit.find(emptyClearTree, "t4-chat-copy").handlers.on_click, undefined, "nothing selected: Copy disabled");
+  assert.equal(kit.find(emptyClearTree, "t4-chat-quote").handlers.on_click, undefined, "nothing selected: Quote disabled");
+  ran.length = 0; host.closedOverlay = null;
+  kit.fire(emptyClearTree, "on_key_down", { key: "down" }, cx);
+  assert.equal(emptyClear.menuAt, 2, "Down skips the disabled rows to Clear session");
+  kit.fire(emptyClearTree, "on_key_down", { key: "enter" }, cx);
+  assert.deepEqual(plain([ran, host.closedOverlay]), [[["t4-chat.clear:c-1", null]], "ov-3"]);
   props = { chatMenu: true, chat: "c-1", text: "", overlay: "ov-2" };
   const emptyMenu = new Chat(); emptyMenu.init(props, cx);
   const emptyTree = emptyMenu.render(cx);
