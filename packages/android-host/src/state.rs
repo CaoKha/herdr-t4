@@ -1,3 +1,4 @@
+use crate::runtime::Tools;
 use crate::tools::Avd;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,6 +17,19 @@ pub struct Picker {
 pub struct Session {
     pub serial: String,
     pub avd_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DeviceState {
+    CheckingTools,
+    ToolsMissing { missing: String },
+    NoAvds,
+    Picker(Picker),
+    Starting { avd_id: String },
+    Connecting { session: Session },
+    Attached { session: Session, tools: Tools },
+    Stopping { session: Session },
+    Error { message: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,6 +75,10 @@ impl Picker {
         &self.entries[self.selected]
     }
 
+    pub fn selected_index(&self) -> usize {
+        self.selected
+    }
+
     pub fn step(&mut self, forward: bool) {
         let len = self.entries.len();
         self.selected = if forward {
@@ -96,9 +114,7 @@ mod tests {
     use super::*;
 
     fn avd(id: &str) -> Avd {
-        Avd {
-            id: id.to_owned(),
-        }
+        Avd { id: id.to_owned() }
     }
 
     fn session(serial: &str, avd_id: &str) -> Session {
@@ -129,6 +145,7 @@ mod tests {
             ]
         );
         assert_eq!(picker.selected().id, "medium_phone");
+        assert_eq!(picker.selected_index(), 1);
         assert_eq!(
             picker.connect(),
             Connect::Attach(session("emulator-5554", "medium_phone"))
@@ -137,8 +154,7 @@ mod tests {
 
     #[test]
     fn adds_running_avds_missing_from_the_installed_list() {
-        let picker =
-            Picker::from_avds(vec![], &[session("emulator-5554", "Pixel_8")]).unwrap();
+        let picker = Picker::from_avds(vec![], &[session("emulator-5554", "Pixel_8")]).unwrap();
         assert_eq!(picker.entries().len(), 1);
         assert_eq!(
             picker.connect(),
@@ -149,10 +165,14 @@ mod tests {
 
     #[test]
     fn steps_wrapping_and_starts_stopped_avds() {
-        let mut picker =
-            Picker::from_avds(vec![avd("Pixel_8"), avd("medium_phone")], &[]).unwrap();
+        let mut picker = Picker::from_avds(vec![avd("Pixel_8"), avd("medium_phone")], &[]).unwrap();
         assert_eq!(picker.selected().id, "Pixel_8");
-        assert_eq!(picker.connect(), Connect::Start { avd_id: "Pixel_8".to_owned() });
+        assert_eq!(
+            picker.connect(),
+            Connect::Start {
+                avd_id: "Pixel_8".to_owned()
+            }
+        );
         picker.step(false);
         assert_eq!(picker.selected().id, "medium_phone");
         assert_eq!(

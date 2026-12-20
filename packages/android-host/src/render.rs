@@ -158,10 +158,12 @@ mod tests {
 
     #[test]
     fn renders_only_lines_that_fit_rows() {
-        let out =
-            String::from_utf8(render_text(&["a".to_owned(), "b".to_owned()], 10, 1)).unwrap();
+        let out = String::from_utf8(render_text(&["a".to_owned(), "b".to_owned()], 10, 1)).unwrap();
         assert_eq!(out, "\x1b[2J\x1b[1;1Ha");
-        assert_eq!(String::from_utf8(render_text(&[], 4, 4)).unwrap(), "\x1b[2J");
+        assert_eq!(
+            String::from_utf8(render_text(&[], 4, 4)).unwrap(),
+            "\x1b[2J"
+        );
     }
 
     #[test]

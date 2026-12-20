@@ -273,6 +273,7 @@ name = "t4-android-host"
 version = "0.1.0"
 dependencies = [
  "crossterm",
+ "libc",
 ]
 
 [[package]]

@@ -262,15 +262,7 @@ mod tests {
     fn builds_tap_and_swipe_commands() {
         assert_eq!(
             adb_input_args("emulator-5554", &InputAction::Tap(Point { x: 120, y: 640 })),
-            vec![
-                "-s",
-                "emulator-5554",
-                "shell",
-                "input",
-                "tap",
-                "120",
-                "640"
-            ]
+            vec!["-s", "emulator-5554", "shell", "input", "tap", "120", "640"]
         );
         assert_eq!(
             adb_input_args(
@@ -369,15 +361,15 @@ mod tests {
             picker_key(key(KeyCode::Char('c'), KeyModifiers::CONTROL)),
             Some(PickerKey::Quit)
         );
-        assert_eq!(
-            picker_key(repeat(KeyCode::Up, KeyModifiers::NONE)),
-            None
-        );
+        assert_eq!(picker_key(repeat(KeyCode::Up, KeyModifiers::NONE)), None);
         assert_eq!(
             picker_key(release(KeyCode::Enter, KeyModifiers::NONE)),
             None
         );
-        assert_eq!(picker_key(key(KeyCode::Char('a'), KeyModifiers::NONE)), None);
+        assert_eq!(
+            picker_key(key(KeyCode::Char('a'), KeyModifiers::NONE)),
+            None
+        );
     }
 
     #[test]
@@ -477,13 +469,7 @@ mod tests {
             })
         );
         assert_eq!(
-            plan_touch(
-                press,
-                CellPoint { col: 99, row: 99 },
-                80,
-                rect,
-                device
-            ),
+            plan_touch(press, CellPoint { col: 99, row: 99 }, 80, rect, device),
             Some(InputAction::Swipe {
                 from: Point { x: 5, y: 10 },
                 to: Point { x: 195, y: 390 },

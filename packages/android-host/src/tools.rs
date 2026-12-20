@@ -46,9 +46,7 @@ pub fn parse_avds(stdout: &str) -> Vec<Avd> {
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty())
-        .map(|id| Avd {
-            id: id.to_owned(),
-        })
+        .map(|id| Avd { id: id.to_owned() })
         .collect()
 }
 
@@ -72,12 +70,33 @@ pub fn parse_adb_devices(stdout: &str) -> Vec<AdbDevice> {
 }
 
 pub fn parse_avd_name(stdout: &str) -> Option<String> {
-    let mut lines = stdout.lines().map(str::trim).filter(|line| !line.is_empty());
+    let mut lines = stdout
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty());
     let name = lines.next()?;
     if name == "KO" || name.starts_with("KO:") || lines.next_back() != Some("OK") {
         return None;
     }
     Some(name.to_owned())
+}
+
+pub fn parse_sdk(stdout: &str) -> Option<String> {
+    let lines: Vec<&str> = stdout
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    if let Some(path) = lines
+        .iter()
+        .find_map(|line| line.strip_prefix("sdk:").map(str::trim))
+    {
+        return (!path.is_empty()).then(|| path.to_owned());
+    }
+    lines
+        .into_iter()
+        .find(|line| std::path::Path::new(line).is_absolute())
+        .map(str::to_owned)
 }
 
 pub fn boot_completed(stdout: &str) -> bool {
@@ -139,7 +158,10 @@ mod tests {
                 }
             ]
         );
-        assert_eq!(AdbState::Other("recovery".to_owned()).to_string(), "recovery");
+        assert_eq!(
+            AdbState::Other("recovery".to_owned()).to_string(),
+            "recovery"
+        );
         assert!(parse_adb_devices("List of devices attached\n").is_empty());
     }
 
@@ -152,6 +174,19 @@ mod tests {
         assert_eq!(parse_avd_name("\nOK\n"), None);
         assert_eq!(parse_avd_name("KO: no emulator\n"), None);
         assert_eq!(parse_avd_name("medium_phone\n"), None);
+    }
+
+    #[test]
+    fn parses_sdk_from_info_output() {
+        assert_eq!(
+            parse_sdk("/home/me/Android/Sdk\n"),
+            Some("/home/me/Android/Sdk".to_owned())
+        );
+        assert_eq!(
+            parse_sdk("sdk: /opt/sdk\nversion: 1\n"),
+            Some("/opt/sdk".to_owned())
+        );
+        assert_eq!(parse_sdk("version: 1\n"), None);
     }
 
     #[test]
