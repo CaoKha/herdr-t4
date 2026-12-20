@@ -6,5 +6,5 @@ description = "The Android tab's host: drives an AVD and mirrors it in a termina
 license = "Apache-2.0"
 publish = false
 
-
 [dependencies]
+crossterm = "0.29"
