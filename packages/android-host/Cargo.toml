@@ -1,0 +1,10 @@
+[package]
+name = "t4-android-host"
+version = "0.1.0"
+edition = "2024"
+description = "The Android tab's host: drives an AVD and mirrors it in a terminal"
+license = "Apache-2.0"
+publish = false
+
+
+[dependencies]

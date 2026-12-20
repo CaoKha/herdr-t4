@@ -2,4 +2,4 @@ gpui-kit.d.ts
 jsconfig.json
 .DS_Store
 node_modules/
-packages/chat-host/target/
+packages/*/target/
