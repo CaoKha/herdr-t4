@@ -5,6 +5,7 @@ import { focusAgent, focusPane } from "./zoom.js";
 import { chatFor, isSubAgentChat, shownPanes, withChats } from "./chat.js";
 import { agentStep } from "./agent-step.js";
 import { newChat, newTab, placeOf } from "./project.js";
+import { androidHost } from "./android.js";
 import { lookAgents } from "./known-agents.js";
 import { rememberProjects, shortFolder } from "./projects.js";
 import { t4Settings } from "./layout-settings.js";
@@ -27,8 +28,8 @@ async function folderExists(folder) {
 export const nameOf = (c, lead, name) => c.named ? c.name : lead ? name(lead) : "Terminal";
 
 // One instance per Tabs view; the Herdr operations also admit the check's fake core.
-export function navigation(core = { checking: () => checking(), spaces, panes, agents, terminals, machines: () => machines(), run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home: () => home(), namer, programOf, focusAgent, focusPane, writeLabel, folderExists, moveAgent }) {
-  const { checking, spaces, panes, agents, terminals, machines, run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home, namer, programOf, focusAgent, focusPane, writeLabel, folderExists: checkFolder = folderExists, moveAgent: move = moveAgent } = core;
+export function navigation(core = { checking: () => checking(), spaces, panes, agents, terminals, machines: () => machines(), run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home: () => home(), namer, programOf, focusAgent, focusPane, writeLabel, folderExists, moveAgent, androidHost }) {
+  const { checking, spaces, panes, agents, terminals, machines, run, openOverlay, closeOverlay, focused, hc, notify, shared, setShared, home, namer, programOf, focusAgent, focusPane, writeLabel, folderExists: checkFolder = folderExists, moveAgent: move = moveAgent, androidHost: locateHost = androidHost } = core;
   const trail = {}, owed = new Map();
   // Spaces that were Home until an agent started there: their rename may not have shown yet.
   const released = new Set();
@@ -582,6 +583,30 @@ export function navigation(core = { checking: () => checking(), spaces, panes, a
         }
       }
       // `continue:<agent>:<machine>` (an agent's menu, each part URI-encoded, "" this computer). Not awaited: it takes seconds.
+      else if (command === "android" || command.startsWith("android:")) {
+        if (checking()) return;
+        let id = "";
+        if (command.startsWith("android:")) {
+          try { id = decodeURIComponent(command.slice("android:".length)); } catch { return; }
+        }
+        const all = spaces(), space = all.find(s => id ? s.id === id : s.active);
+        if (!space || space.id === knownHome(all)?.id) { run("mod.open", { name: "t4-new-menu" }); return; }
+        if (!local(space)) { notify({ title: "Android emulator unavailable", body: "Android emulators run on this computer only.", level: "warning" }); return; }
+        const host = await locateHost();
+        const live = spaces().find(s => s.id === space.id);
+        if (!live || live.id === knownHome(spaces())?.id) { run("mod.open", { name: "t4-new-menu" }); return; }
+        if (!local(live)) { notify({ title: "Android emulator unavailable", body: "Android emulators run on this computer only.", level: "warning" }); return; }
+        if (!host) { notify({ title: "Android emulator unavailable", body: "The Android host isn't built: run update.sh with Rust's cargo on PATH.", level: "warning" }); return; }
+        const folder = placeOf(live, panes());
+        if (folder && !(await checkFolder(folder))) {
+          notify({ title: "Folder not found", body: `${shortFolder(folder, home())} no longer exists on this computer.`, level: "warning" });
+          return;
+        }
+        const ready = spaces().find(s => s.id === live.id);
+        if (!ready || ready.id === knownHome(spaces())?.id) { run("mod.open", { name: "t4-new-menu" }); return; }
+        if (!local(ready)) { notify({ title: "Android emulator unavailable", body: "Android emulators run on this computer only.", level: "warning" }); return; }
+        newTab(ready, { name: "Android", run: [host] });
+      }
       else if (command.startsWith("continue:")) {
         const [rawAddress = "", rawMachine = ""] = command.slice("continue:".length).split(":");
         move(decodeURIComponent(rawAddress), decodeURIComponent(rawMachine) || null);

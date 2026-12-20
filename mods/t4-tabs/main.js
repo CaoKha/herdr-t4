@@ -400,9 +400,9 @@ export default class Tabs extends View {
   // Lists' +: what the new tab runs, as Herdr's New menu, under it (t4-menu's "new-tab": Terminal, then each installed agent);
   // t4-tabs.new (its key) is still a terminal at once. The menu is as tall as its rows: the agents this machine last reported.
   newTabMenu(t) {
-    const sp = spaces().find(p => p.active), agents = agentsOn(sp?.machine), rows = 1 + (agents ? agents.length : 1);
+    const sp = spaces().find(p => p.active), agents = agentsOn(sp?.machine), agentRows = agents ? agents.length : 1, rows = 1 + (sp?.machine == null ? 1 : 0) + agentRows;
     return trigger(this, t, "tab-new", { icon: "mods/t4-tabs/icons/plus.svg", label: "New tab", action: "t4-tabs.new", below: true,
-      closed: closedKey("t4-menu"), onOpen: (b) => sp && openOverlay({ mod: "t4-menu", kind: "popup", width: MENU_W, height: menuHeight(rows) + (rows > 1 ? 9 : 0),
+      closed: closedKey("t4-menu"), onOpen: (b) => sp && openOverlay({ mod: "t4-menu", kind: "popup", width: MENU_W, height: menuHeight(rows) + (agents && agents.length === 0 ? 0 : 9),
         ...hang(b, MENU_W, { align: "end" }), props: { tab: "new-tab", target: { space: sp.id }, ...litProp(!b) } }) });
   }
 

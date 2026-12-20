@@ -1287,6 +1287,60 @@ async function checkNewTabMissingFolder() {
     assert.deepEqual(f.notifications.map((n) => n.title), ["Agent not found"], "Pi isn't installed on this computer");
   }
   {
+    const f = fixture();
+    const host = "/app/data/herdr-t4/android-host/123/t4-android-host";
+    const view = f.navigation({ androidHost: async () => host });
+    await view.handle("android", f.cx);
+    assert.deepEqual(plain(f.calls), [["tab.new", { space: "s0", folder: "/work/s0", name: "Android", argv: [host] }]]);
+    await view.handle("android:s1", f.cx);
+    assert.deepEqual(plain(f.calls.at(-1)), ["tab.new", { space: "s1", folder: "/work/p1", name: "Android", argv: [host] }], "a qualified inactive local space opens there");
+    await view.handle("android:s2", f.cx);
+    assert.equal(f.notifications.at(-1).title, "Android emulator unavailable");
+    assert.equal(f.calls.length, 2, "a remote space opens nothing");
+    await view.handle("android:gone", f.cx);
+    assert.deepEqual(plain(f.calls.at(-1)), ["mod.open", { name: "t4-new-menu" }], "a missing space opens New");
+    f.state["t4-tabs.home"] = "s1";
+    await view.handle("android:s1", f.cx);
+    assert.deepEqual(plain(f.calls.at(-1)), ["mod.open", { name: "t4-new-menu" }], "Home opens New");
+  }
+  {
+    const f = fixture();
+    f.spaces().forEach(s => { s.active = false; });
+    const view = f.navigation({ androidHost: async () => "/host" });
+    await view.handle("android", f.cx);
+    assert.deepEqual(plain(f.calls), [["mod.open", { name: "t4-new-menu" }]], "no active space opens New");
+  }
+  {
+    const f = fixture();
+    const view = f.navigation({ androidHost: async () => null });
+    await view.handle("android:s1", f.cx);
+    assert.equal(f.notifications.at(-1).title, "Android emulator unavailable");
+    assert.deepEqual(f.calls, [], "a missing host starts no tab");
+  }
+  {
+    const f = fixture();
+    const view = f.navigation({ folderExists: async () => false, androidHost: async () => "/host" });
+    await view.handle("android:s0", f.cx);
+    assert.equal(f.notifications.at(-1).title, "Folder not found");
+    assert.deepEqual(f.calls, [], "a deleted folder opens no tab");
+  }
+  {
+    const f = fixture();
+    const view = f.navigation({ androidHost: async () => { f.spaces().splice(0, 1); return "/host"; } });
+    await view.handle("android:s0", f.cx);
+    assert.deepEqual(plain(f.calls), [["mod.open", { name: "t4-new-menu" }]], "a space closed during lookup opens New");
+  }
+  {
+    const f = fixture();
+    let asked = false;
+    const view = f.navigation({ checking: () => true, androidHost: async () => { asked = true; return "/x"; } });
+    await view.handle("android:s0", f.cx);
+    await view.handle("android:s2", f.cx);
+    assert.equal(asked, false);
+    assert.deepEqual(f.calls, []);
+    assert.deepEqual(f.notifications, []);
+  }
+  {
     // checking() skips folder probing.
     const f = fixture(), probed = [];
     const view = f.navigation({ checking: () => true, folderExists: async (p) => { probed.push(p); return false; } });

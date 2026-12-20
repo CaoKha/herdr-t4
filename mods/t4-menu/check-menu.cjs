@@ -104,11 +104,15 @@ assert.deepEqual(choose({ tab: "tab", target: { id: "b1" } }, "New tab"), [["t4-
 // through t4-tabs with its name, each part URI-encoded.
 {
   const items = vm.runInContext("items", context), labels = (agents) => JSON.parse(JSON.stringify(items({ tab: "new-tab", target: { space: "s1" } }, null, agents).map((it) => [it[0], it[4]])));
-  assert.deepEqual(labels(null), [["Terminal", 0], ["Checking installed agents…", 1]], "before any answer, saying so");
-  assert.deepEqual(labels([{ name: "Claude Code", run: ["claude"] }]), [["Terminal", 0], ["Claude Code", 1]]);
+  assert.deepEqual(labels(null), [["Terminal", 0], ["Android emulator", 0], ["Checking installed agents…", 1]], "before any answer, saying so");
+  assert.deepEqual(labels([{ name: "Claude Code", run: ["claude"] }]), [["Terminal", 0], ["Android emulator", 0], ["Claude Code", 1]]);
   vm.runInContext('globalThis.t4KnownAgents = new Map([["", [{ name: "Claude Code", run: ["claude"], installed: true }]]])', context);
   assert.deepEqual(choose({ tab: "new-tab", target: { space: "s1" } }, "Terminal"), [["t4-tabs.new:s1"]], "Terminal: t4-tabs' own new tab, in that space");
+  assert.deepEqual(choose({ tab: "new-tab", target: { space: "s1" } }, "Android emulator"), [["t4-tabs.android:s1"]], "Android emulator: t4-tabs opens its host here");
   assert.deepEqual(choose({ tab: "new-tab", target: { space: "s1" } }, "Claude Code"), [["t4-tabs.new-agent:s1:Claude%20Code"]]);
+  spaceList[0].machine = "vps";
+  assert.deepEqual(labels(null), [["Terminal", 0], ["Checking installed agents…", 1]], "a remote space has no local Android emulator");
+  delete spaceList[0].machine;
 }
 spaceList[0].active = true;
 assert.deepEqual(choose({ tab: "space", target: { id: "s1" } }, "Close"), [["space.close", { id: "s1" }]], "a space's Close is Herdr's, which asks itself");
