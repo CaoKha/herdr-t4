@@ -42,7 +42,7 @@ Agents are 36px rows with a program icon, time in state (`<1m`, `5m`, `3h`, `2d`
 
 The bar shows every tab of the space: 24px tabs, radius 6, 12px text, the active one on `foreground` 7% (hovered 4%), each with an icon that `×` covers on hover (as the panel head's tabs, one shared tab), the name and an end state slot that stays; middle-click closes as `×` does; crowded tabs shrink, then scroll.
 
-A tab under Herdr's native zoom becomes a dashed group, one segment per pane. After the tabs sits one group of 28px buttons 4 apart: the new-tab `+` (Terminal or an installed agent) and the closed panel's `panel-right` in the corner; on Windows and Linux, window buttons follow 8 apart. With the panel open, the panel and window buttons move to its head and `+` takes the corner; the toggle stays on the same screen point, and the frame that opens or closes the panel already has it where it ends up. Spec: [tab bar](docs/internals/specs/tab-bar.md).
+A tab under Herdr's native zoom becomes a dashed group, one segment per pane. After the tabs sits one group of 28px buttons 4 apart: the new-tab `+` (Terminal, Android emulator in a local space, or an installed agent) and the closed panel's `panel-right` in the corner; on Windows and Linux, window buttons follow 8 apart. With the panel open, the panel and window buttons move to its head and `+` takes the corner; the toggle stays on the same screen point, and the frame that opens or closes the panel already has it where it ends up. Spec: [tab bar](docs/internals/specs/tab-bar.md).
 
 ### Panes and sub-agents
 
@@ -80,7 +80,7 @@ Space marks are the Project's favicon, else the name's first letter in a name-ha
 
 ### Tabs, navigation and closing
 
-Clicking a tab selects it, double-click renames, right-click opens its menu, dragging reorders. Every way of opening a tab (`cmd-t`, the `+` menu, New, a menu's New tab) runs `t4-tabs.new`.
+Clicking a tab selects it, double-click renames, right-click opens its menu, dragging reorders. Every ordinary terminal tab (`cmd-t`, the `+` menu, New, a menu's New tab) runs `t4-tabs.new`. The `+` menu's **Android emulator** row, only in a local space, runs `t4-tabs.android:<space>`: it resolves the installed host at `data/herdr-t4/android-host/current` to its canonical build path and opens a terminal tab named Android at the space's current folder; a missing host warns, a remote space has no row, and Home, no space or a missing space opens New. See [android](docs/internals/specs/android.md).
 
 Agent next/previous walks the Agents list's rows without wrapping, folded groups included; tab next/previous wraps through the tabs. Closing the shown tab or its last pane lands on the space's last-viewed tab, Home when no space is left; background closes never navigate. Every layout close asks `hc get` first and closes at once only when the terminal holds its own shell; otherwise it asks `Close terminal "<name>"?` (`This stops the running process and clears its history.`).
 
