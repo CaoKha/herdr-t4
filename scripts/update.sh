@@ -209,23 +209,69 @@ chat_note=
 chat_lines=
 if [ "$remove_chat" = true ]; then chat_note="chat: off; update.sh --with-chat brings it back"; fi
 
+host_cache="${XDG_CACHE_HOME:-$HOME/.cache}/herdr-t4"
+package_sum() {
+  dir="$src/packages/$1"
+  [ -d "$dir" ] || return 1
+  [ -f "$dir/Cargo.toml" ] && [ -f "$dir/Cargo.lock" ] && [ -d "$dir/src" ] || return 1
+  files=$(cd "$dir" && find Cargo.toml Cargo.lock src -type f) || return 1
+  lines=$(cd "$dir" && printf '%s\n' "$files" | LC_ALL=C sort | while IFS= read -r f; do [ -n "$f" ] || continue; cksum "$f" || exit 1; done) || return 1
+  sum=$(printf '%s\n' "$lines" | cksum) || return 1
+  printf '%s\n' "$sum" | cut -d' ' -f1
+}
+build_host() {
+  "$cargo_bin" build --release --locked --quiet --manifest-path "$src/packages/$1/Cargo.toml" --target-dir "$2" >&2
+}
+install_host_build() {
+  mkdir -p "$1" || return 1
+  if [ -e "$1/current" ] && [ ! -L "$1/current" ]; then return 2; fi
+  if ! rm -rf "$1"/.build.* "$1"/.gone.*; then return 1; fi
+  if [ ! -f "$1/$2/$4" ] || [ ! -x "$1/$2/$4" ]; then
+    if ! rm -rf "$1/$2"; then return 1; fi
+    host_tmp="$1/.build.$$"
+    if ! mkdir "$host_tmp" || ! chmod 700 "$host_tmp"; then rm -rf "$host_tmp"; return 1; fi
+    if ! cp "$3/release/$4" "$host_tmp/"; then rm -rf "$host_tmp"; return 1; fi
+    if ! chmod 755 "$host_tmp/$4"; then rm -rf "$host_tmp"; return 1; fi
+    if ! mv "$host_tmp" "$1/$2"; then rm -rf "$host_tmp"; return 1; fi
+  fi
+  ln -sfn "$2" "$1/current"
+}
+cargo_bin=$(command -v cargo || command -v "$HOME/.cargo/bin/cargo" || true)
+
 # The chat's host: the build for this source, else cargo builds it, in a cache the next build reuses (outside the
 # app, which a refused update leaves as it was).
 host=false
-host_target="${XDG_CACHE_HOME:-$HOME/.cache}/herdr-t4/chat-host-target"
 host_note=
 if [ "$remove_chat" = false ]; then
-  host_sum=$(cd "$src/packages/chat-host" && find Cargo.toml Cargo.lock src -type f | LC_ALL=C sort | xargs cat | cksum | cut -d' ' -f1)
-  if [ -x "$host_home/$host_sum/t4-chat-host" ]; then
+  host_sum=$(package_sum chat-host)
+  host_target="$host_cache/chat-host-target-$host_sum"
+  if [ -f "$host_home/$host_sum/t4-chat-host" ] && [ -x "$host_home/$host_sum/t4-chat-host" ]; then
     host=true
-  elif ! cargo=$(command -v cargo || command -v "$HOME/.cargo/bin/cargo"); then
+  elif [ -z "$cargo_bin" ]; then
     if [ -e "$host_home/current" ]; then host_note="chat host: the one installed before stays, Rust's cargo isn't on PATH to build this one"
     else host_note="chat host: not built, Rust's cargo isn't on PATH: a tab's + menu starts terminal UIs, and there are no chat sub-agents"; fi
-  elif echo "chat host: building it with cargo" >&2 && "$cargo" build --release --locked --quiet --manifest-path "$src/packages/chat-host/Cargo.toml" --target-dir "$host_target" >&2; then
+  elif echo "chat host: building it with cargo" >&2 && build_host chat-host "$host_target"; then
     host=true
   else
     host_note="chat host: cargo build failed (above), the one installed before stays"
   fi
+fi
+
+android_home="$app/data/herdr-t4/android-host"
+android_sum=$(package_sum android-host)
+android_target="$host_cache/android-host-target-$android_sum"
+android_built=false
+android_note=
+if [ -f "$android_home/$android_sum/t4-android-host" ] && [ -x "$android_home/$android_sum/t4-android-host" ]; then
+  android_built=true
+elif [ -z "$cargo_bin" ]; then
+  if [ -f "$android_home/current/t4-android-host" ] && [ -x "$android_home/current/t4-android-host" ]; then android_note="android host: the one installed before stays, Rust's cargo isn't on PATH to build this one"
+  else android_note="android host: not built, Rust's cargo isn't on PATH: the Android emulator tab can't start"; fi
+elif echo "android host: building it with cargo" >&2 && build_host android-host "$android_target"; then
+  android_built=true
+else
+  if [ -f "$android_home/current/t4-android-host" ] && [ -x "$android_home/current/t4-android-host" ]; then android_note="android host: cargo build failed (above), the one installed before stays"
+  else android_note="android host: cargo build failed (above), and no build was installed before"; fi
 fi
 
 # The chat's block takes its commands: it stays while a host build is installed.
@@ -305,17 +351,11 @@ for a in pi claude codex agy omp devin; do
   [ -z "$p" ] || agents=$(printf '%s' "$agents" | jq -c --arg a "$a" --arg p "$p" '.[$a] = $p')
 done
 if [ "$host" = true ]; then
-  mkdir -p "$host_home"
-  rm -rf "$host_home"/.build.* "$host_home"/.gone.*
-  if [ ! -d "$host_home/$host_sum" ]; then
-    host_tmp=$(mktemp -d "$host_home/.build.XXXXXX")
-    cp "$host_target/release/t4-chat-host" "$host_tmp/"
-    mv "$host_tmp" "$host_home/$host_sum"
-  fi
-  # A new chat starts current's host.
-  ln -sfn "$host_sum" "$host_home/current"
+  host_rc=0
+  if install_host_build "$host_home" "$host_sum" "$host_target" t4-chat-host; then host_rc=0; else host_rc=$?; fi
+  if [ "$host_rc" -eq 2 ]; then echo "chat host: $host_home/current is not a symlink; nothing changed" >&2; exit 1; fi
+  if [ "$host_rc" -ne 0 ]; then echo "chat host: couldn't install the host build; nothing changed" >&2; exit 1; fi
   printf '%s\n' "$agents" > "$host_home/.agents.json" && mv "$host_home/.agents.json" "$host_home/agents.json"
-  # An older build goes once no chat's host runs it.
   live=$(t4_hosts_running)
   for d in "$host_home"/*/; do
     n=$(basename "$d")
@@ -323,6 +363,36 @@ if [ "$host" = true ]; then
     ! printf '%s\n' "$live" | grep -qxF "$n" || continue
     mv "$d" "$host_home/.gone.$n" && rm -rf "$host_home/.gone.$n"
   done
+fi
+if [ "$android_built" = true ]; then
+  android_rc=0
+  if install_host_build "$android_home" "$android_sum" "$android_target" t4-android-host; then android_rc=0; else android_rc=$?; fi
+  if [ "$android_rc" -eq 2 ]; then echo "android host: $android_home/current is not a symlink; nothing changed" >&2; exit 1; fi
+  if [ "$android_rc" -ne 0 ]; then echo "android host: couldn't install the host build; nothing changed" >&2; exit 1; fi
+  if ps_out=$(ps -ww -eo args= 2>/dev/null); then
+    android_procs=$(printf '%s\n' "$ps_out" | sed 's/^/ /; s/$/ /; s|/\./|/|g')
+    app_real=$(cd "$app" 2>/dev/null && pwd -P || printf '%s' "$app")
+    current_running=false
+    for base in "$app" "$app_real"; do
+      path="$base/data/herdr-t4/android-host/current/t4-android-host"
+      case "$android_procs" in *" $path "*) current_running=true ;; esac
+    done
+    if [ "$current_running" = false ]; then
+      for d in "$android_home"/*/; do
+        n=$(basename "$d")
+        [ "$n" != "$android_sum" ] && [ "$n" != current ] || continue
+        case "$n" in ''|*[!0-9]*) continue ;; esac
+        [ -f "$d/t4-android-host" ] && [ -x "$d/t4-android-host" ] || continue
+        running=false
+        for base in "$app" "$app_real"; do
+          path="$base/data/herdr-t4/android-host/$n/t4-android-host"
+          case "$android_procs" in *" $path "*) running=true ;; esac
+        done
+        [ "$running" = false ] || continue
+        mv "$d" "$android_home/.gone.$n" && rm -rf "$android_home/.gone.$n"
+      done
+    fi
+  fi
 fi
 for t in "$src"/extras/themes/*.json; do [ ! -f "$app/themes/$(basename "$t")" ] || cp "$t" "$app/themes/"; done
 
@@ -403,4 +473,5 @@ if [ -n "$removed_keys" ]; then printf '%s\n' "$removed_keys"; fi
 if [ -n "$chat_note" ]; then printf '%s\n' "$chat_note"; fi
 if [ -n "$retire_note" ]; then printf '%s\n' "$retire_note"; fi
 if [ -n "$host_note" ]; then printf '%s\n' "$host_note"; fi
+if [ -n "$android_note" ]; then printf '%s\n' "$android_note"; fi
 printf '%s' "$chat_lines" | grep . || :

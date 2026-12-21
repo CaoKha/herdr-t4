@@ -12,6 +12,7 @@ let part = { part: "end" }, platform = "windows", panelOpen = false, home = fals
 const cx = { notify() {}, stop_propagation() {} };
 // Host reads a draw makes: each copies what it returns.
 const reads = { layout: 0, panel: 0, home: 0 };
+let reportedAgents = [{ name: "Claude Code", run: ["claude"] }, { name: "Pi", run: ["pi"] }];
 const env = {
   ui: (n) => n, keepPress: (_e, cx) => cx.stop_propagation(),
   View: class {}, div: element, svg: src => { const e = element(); e.src = src; return e; }, image: element, h_flex: element,
@@ -29,7 +30,7 @@ const env = {
   terminalByAddress: all => new Map(all.map(k => [k.address, k])),
   POINTER_WATCH: 100, pointerAt: () => null, pointerGone: () => false, pointerMoved() {}, pressed() {}, justClosed: () => false,
   openMenu: (_view, kind, target) => calls.push([kind, target]), openOverlay: value => calls.push(["overlay", value]),
-  agentsOn: () => [{ name: "Claude Code", run: ["claude"] }, { name: "Pi", run: ["pi"] }], lookAgents: async () => null, checking: () => true,
+  agentsOn: () => reportedAgents, lookAgents: async () => null, checking: () => true,
 };
 function load(dir) {
   const scope = vm.createContext({ ...env });
@@ -62,10 +63,20 @@ for (const id of ["minimize", "maximize", "close-window"]) {
   const el = click(root, id);
   assert.equal(el.style.h, 28); assert.equal(el.style.w, 28); assert.equal(el.items[0].style.size, 16);
 }
-// Lists' + opens New tab's menu under it (t4-menu's "new-tab"), as tall as Terminal, a rule and the agents last reported.
 const opened = calls.shift();
-assert.deepEqual(JSON.parse(JSON.stringify([opened[0], opened[1].mod, opened[1].props.tab, opened[1].props.target, opened[1].width, opened[1].height])), ["overlay", "t4-menu", "new-tab", { space: "s" }, 220, 8 + 3 * 28 + 9]);
+assert.deepEqual(JSON.parse(JSON.stringify([opened[0], opened[1].mod, opened[1].props.tab, opened[1].props.target, opened[1].width, opened[1].height])), ["overlay", "t4-menu", "new-tab", { space: "s" }, 220, 8 + 4 * 28 + 9]);
 assert.deepEqual(calls.splice(0), [["panel"], ["window.minimize", undefined], ["window.maximize", undefined], ["window.close", undefined]]);
+reportedAgents = [];
+{
+  part = { part: "end" };
+  const empty = load(__dirname), rootEmpty = empty.render();
+  calls.length = 0;
+  click(rootEmpty, "tab-new");
+  const first = calls.shift();
+  assert.equal(first[1].height, 8 + 2 * 28, "a local space with no agents draws no divider row");
+}
+reportedAgents = [{ name: "Claude Code", run: ["claude"] }, { name: "Pi", run: ["pi"] }];
+part = { part: "window" };
 panelOpen = true;
 assert.equal(find(tabs.render(), "close-window"), null, "platform buttons move to the panel head");
 assert.equal(find(tabs.render(), "panel-toggle"), null, "open panel owns its rightmost toggle");

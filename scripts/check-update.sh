@@ -25,13 +25,44 @@ chmod +x "$tmp/bin/hc" "$tmp/bin/pi" "$tmp/bin/claude"
 # cargo builds the chat's host: a stand-in that puts a binary where --target-dir says, and logs each build.
 cat > "$tmp/bin/cargo" <<'CARGO'
 #!/bin/sh
-while [ $# -gt 0 ]; do [ "$1" != --target-dir ] || t=$2; shift; done
-mkdir -p "$t/release" && printf '#!/bin/sh\n' > "$t/release/t4-chat-host" && chmod +x "$t/release/t4-chat-host" && echo build >> "$CARGO_LOG"
+t= manifest=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --target-dir) t=$2; shift ;;
+    --manifest-path) manifest=$2; shift ;;
+  esac
+  shift
+done
+case $manifest in
+  */chat-host/Cargo.toml) b=t4-chat-host ;;
+  */android-host/Cargo.toml) b=t4-android-host ;;
+  *) echo "unexpected manifest: $manifest" >&2; exit 1 ;;
+esac
+mkdir -p "$t/release" && printf '#!/bin/sh\n' > "$t/release/$b" && chmod +x "$t/release/$b" && echo build >> "$CARGO_LOG"
 CARGO
 chmod +x "$tmp/bin/cargo"
 # It also writes into the agents' own folders (~/.claude, ~/.pi/agent) and herdr-core's templates: a throwaway home here.
 # The node itself goes on PATH before HOME moves, since a version manager's shim reads HOME.
-export PATH="$tmp/bin:$(dirname "$(node -p process.execPath)"):$PATH" CARGO_LOG="$tmp/cargo.log"
+real_ps=$(command -v ps)
+mkdir -p "$tmp/ps-bin"
+{
+printf '#!/bin/sh\n'
+cat <<PS
+case " \$* " in
+  *" -ww -eo args= "*)
+    if [ -f "$tmp/ps-mode" ]; then
+      mode=\$(cat "$tmp/ps-mode")
+      if [ "\$mode" = fail ]; then exit 1; fi
+      if [ "\$mode" = current ]; then printf ' %s\n' "$app/data/herdr-t4/android-host/current/t4-android-host"; exit 0; fi
+    fi
+    if [ -f "$tmp/ps-fixture" ]; then cat "$tmp/ps-fixture"; exit 0; fi
+    ;;
+esac
+exec "$real_ps" "\$@"
+PS
+} > "$tmp/ps-bin/ps"
+chmod +x "$tmp/ps-bin/ps"
+export PATH="$tmp/ps-bin:$tmp/bin:$(dirname "$(node -p process.execPath)"):$PATH" CARGO_LOG="$tmp/cargo.log"
 export HOME="$tmp/user" XDG_CONFIG_HOME="$tmp/user/.config"
 unset PI_CODING_AGENT_DIR PI_CONFIG_DIR CLAUDE_CONFIG_DIR CODEX_HOME
 mkdir -p "$HOME/.claude" "$HOME/.pi/agent" "$XDG_CONFIG_HOME/herdr-core/templates"
@@ -251,6 +282,32 @@ ok grep -qxE "command: env 'HERDR_APP_HOME=.*' '.*/data/herdr-t4/chat-host/curre
 ok test "$(host_builds)" = "$built""hold2 hold3 "
 ok test "$(readlink "$host_home/current")" = "${built% }"
 ok test "$(wc -l < "$CARGO_LOG")" -eq "$builds"
+android_home="$app/data/herdr-t4/android-host"
+android_builds() { find "$android_home" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -exec basename {} \; | sort | tr '\n' ' '; }
+built_android=$(android_builds)
+ok test "$(readlink "$android_home/current")" = "${built_android% }"
+ok test -x "$android_home/${built_android% }/t4-android-host"
+for n in 1001 1002; do mkdir -p "$android_home/$n"; printf '#!/bin/sh\n' > "$android_home/$n/t4-android-host"; chmod +x "$android_home/$n/t4-android-host"; done
+sh -c 'sleep 60; :' "$android_home/1002/t4-android-host" &
+android_host=$!
+android_build_count=$(wc -l < "$CARGO_LOG")
+out=$(update)
+ok test ! -e "$android_home/1001"
+ok test -x "$android_home/1002/t4-android-host"
+ok test "$(readlink "$android_home/current")" = "${built_android% }"
+ok test "$(wc -l < "$CARGO_LOG")" -eq "$android_build_count"
+kill "$android_host"; wait "$android_host" 2>/dev/null || :
+for n in 1003 1004; do mkdir -p "$android_home/$n"; printf '#!/bin/sh\n' > "$android_home/$n/t4-android-host"; chmod +x "$android_home/$n/t4-android-host"; done
+printf 'fail\n' > "$tmp/ps-mode"
+update >/dev/null
+ok test -d "$android_home/1003"
+printf 'current\n' > "$tmp/ps-mode"
+update >/dev/null
+ok test -d "$android_home/1004"
+rm -f "$tmp/ps-mode"
+update >/dev/null
+ok test ! -e "$android_home/1003"
+ok test ! -e "$android_home/1004"
 is '[.floating[].id] | join(",")' "$layout" tabs-keys,t4-chat-commands
 ok cmp -s "$tmp/claude.md" "$HOME/.claude/CLAUDE.md"
 
@@ -306,6 +363,20 @@ printf '%s\n' "$out" | grep -F 'cargo build failed (above), the one installed be
 rm -rf "$no_cargo/home/data/herdr-t4"
 out=$(XDG_CACHE_HOME="$no_cargo/cache" PATH="$no_cargo/bin:$PATH" HERDR_APP_HOME="$no_cargo/home" "$src/scripts/update.sh" 2>/dev/null)
 is '[.floating[].id] | join(",")' "$no_cargo/home/layouts/herdr-t4.json" tabs-keys
+no_android="$tmp/no-android"
+cp -R "$app/." "$no_android"
+rm -rf "$no_android/data/herdr-t4/android-host"
+out=$(XDG_CACHE_HOME="$no_cargo/cache" PATH="$no_cargo/bin:$PATH" HERDR_APP_HOME="$no_android" "$src/scripts/update.sh" 2>/dev/null)
+ok test ! -e "$no_android/data/herdr-t4/android-host"
+printf '%s\n' "$out" | grep -F "android host: cargo build failed (above), and no build was installed before" >/dev/null || { echo "FAIL check-update: a missing Android host build wasn't reported: $out"; fail=1; }
+mkdir -p "$no_android/data/herdr-t4/android-host/older"
+printf '#!/bin/sh\n' > "$no_android/data/herdr-t4/android-host/older/t4-android-host"
+chmod +x "$no_android/data/herdr-t4/android-host/older/t4-android-host"
+ln -sfn older "$no_android/data/herdr-t4/android-host/current"
+out=$(XDG_CACHE_HOME="$no_cargo/cache" PATH="$no_cargo/bin:$PATH" HERDR_APP_HOME="$no_android" "$src/scripts/update.sh" 2>/dev/null)
+ok test "$(readlink "$no_android/data/herdr-t4/android-host/current")" = older
+printf '%s\n' "$out" | grep -F "android host: cargo build failed (above), the one installed before stays" >/dev/null || { echo "FAIL check-update: a kept Android host build wasn't reported: $out"; fail=1; }
+rm -rf "$no_android/data/herdr-t4/android-host"
 # Pi's lock extension the old chat shipped goes with it (from git: this checkout no longer has it).
 if shipped=$(git -C "$src" show a2801e8:chat/extension/herdr-chat-lock.ts 2>/dev/null); then
   shipped_home="$tmp/shipped"
@@ -343,8 +414,10 @@ bad_src_home="$tmp/bad-source-home"
 mkdir -p "$bad_src/scripts" "$bad_src_home"
 cp "$src/scripts/update.sh" "$bad_src/scripts/"
 cp -R "$src/layouts" "$src/mods" "$src/extras" "$bad_src/"
-mkdir -p "$bad_src/packages/chat-host"
-cp -R "$src/packages/chat-host/Cargo.toml" "$src/packages/chat-host/Cargo.lock" "$src/packages/chat-host/src" "$bad_src/packages/chat-host/"
+for pkg in chat-host android-host; do
+  mkdir -p "$bad_src/packages/$pkg"
+  cp -R "$src/packages/$pkg/Cargo.toml" "$src/packages/$pkg/Cargo.lock" "$src/packages/$pkg/src" "$bad_src/packages/$pkg/"
+done
 cp "$src/keys.json" "$bad_src/"
 cp -R "$app/." "$bad_src_home"
 rm "$bad_src/mods/t4-tabs/main.js"

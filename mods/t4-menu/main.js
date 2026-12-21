@@ -160,7 +160,7 @@ function items(p, git, agents = null) {
     case "new-tab": {
       const sp = spaces().find((s) => s.id === tg.space);
       if (!sp) return [];
-      return grouped([["Terminal", "tab.new", { space: sp.id }, newTabKey(sp)]],
+      return grouped([["Terminal", "tab.new", { space: sp.id }, newTabKey(sp)], ...(sp.machine == null ? [["Android emulator", "android", { space: sp.id }]] : [])],
         agents ? agents.map((a) => [a.name, "new-agent", { space: sp.id, program: a }]) : [["Checking installed agents…", "none", { disabled: true }]]);
     }
     case "space": {
@@ -192,6 +192,7 @@ function items(p, git, agents = null) {
 function menuIcon(command, label, args) {
   if (command === "none") return null;
   if (command === "tab.new" && label === "Terminal") return "mods/t4-menu/icons/terminal.svg";
+  if (command === "android") return "mods/t4-menu/icons/smartphone.svg";
   const name = command === "copy" ? "copy" : command.startsWith("t4-tabs.pin:") ? "pin" : command.startsWith("t4-tabs.unpin:") ? "pin-off"
     : command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command === "space.new" && args?.folder ? "folder"
     : command.endsWith(".new") ? "plus" : command === "worktree" ? (args?.action === "remove" ? "x" : "git-branch") : command.startsWith("t4-spaces.reconnect:") || command === "continue" ? "server" : command === "chat" || command === "open-chat" ? "message-square"
@@ -267,6 +268,7 @@ export default class Menu extends View {
     else if (it[1] === "terminal") run(it[2].command);
     else if (it[1] === "continue") run(`t4-tabs.continue:${encodeURIComponent(it[2].address)}:${encodeURIComponent(it[2].machine)}`);
     else if (it[1] === "new-agent") run(`t4-tabs.new-agent:${encodeURIComponent(it[2].space)}:${encodeURIComponent(it[2].program.name)}`);
+    else if (it[1] === "android") run(`t4-tabs.android:${encodeURIComponent(it[2].space)}`);
     else if (it[1] === "tab.new") { const sp = spaces().find((s) => it[2].space ? s.id === it[2].space : s.active); if (sp) startTab(sp); }
     else run(it[1], it[2]);
   }
