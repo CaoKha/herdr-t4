@@ -15,7 +15,8 @@ use crate::input::{InputAction, adb_input_args};
 use crate::render::{DeviceSize, png_size};
 use crate::state::{Connect, Session};
 use crate::tools::{
-    AdbState, Avd, boot_completed, parse_adb_devices, parse_avd_name, parse_avds, parse_sdk,
+    AdbState, Avd, boot_completed, parse_adb_devices, parse_avd_name, parse_avds,
+    parse_boot_avd_name, parse_sdk,
 };
 
 const LIST_TIMEOUT: Duration = Duration::from_secs(15);
@@ -636,20 +637,40 @@ fn running_sessions(adb: &Path) -> Result<Vec<Session>, String> {
         if device.state != AdbState::Device || !device.serial.starts_with("emulator-") {
             continue;
         }
-        let name_args = [
-            "-s".to_owned(),
-            device.serial.clone(),
-            "emu".to_owned(),
-            "avd".to_owned(),
-            "name".to_owned(),
-        ];
-        let Ok(answer) = run_command(adb, name_args, ADB_TIMEOUT) else {
-            continue;
-        };
-        if answer.code != 0 {
-            continue;
+        let mut found = None;
+        for prop in ["ro.boot.qemu.avd_name", "ro.kernel.qemu.avd_name"] {
+            let args = [
+                "-s".to_owned(),
+                device.serial.clone(),
+                "shell".to_owned(),
+                "getprop".to_owned(),
+                prop.to_owned(),
+            ];
+            let Ok(answer) = run_command(adb, args, ADB_TIMEOUT) else {
+                continue;
+            };
+            if answer.code == 0
+                && let Some(avd_id) = parse_boot_avd_name(&answer.stdout_text())
+            {
+                found = Some(avd_id);
+                break;
+            }
         }
-        if let Some(avd_id) = parse_avd_name(&answer.stdout_text()) {
+        if found.is_none() {
+            let args = [
+                "-s".to_owned(),
+                device.serial.clone(),
+                "emu".to_owned(),
+                "avd".to_owned(),
+                "name".to_owned(),
+            ];
+            if let Ok(answer) = run_command(adb, args, ADB_TIMEOUT)
+                && answer.code == 0
+            {
+                found = parse_avd_name(&answer.stdout_text());
+            }
+        }
+        if let Some(avd_id) = found {
             running.push(Session {
                 serial: device.serial,
                 avd_id,
@@ -849,7 +870,8 @@ mod tests {
             "adb",
             r#"case "$*" in
   "devices -l") printf 'List of devices attached\nemulator-5554\tdevice\n' ;;
-  "-s emulator-5554 emu avd name") printf 'medium_phone\nOK\n' ;;
+  "-s emulator-5554 shell getprop ro.boot.qemu.avd_name") exit 0 ;;
+  "-s emulator-5554 shell getprop ro.kernel.qemu.avd_name") printf 'medium_phone\n' ;;
   *) exit 2 ;;
 esac"#,
         );
@@ -900,7 +922,7 @@ esac"#,
                 r#"printf '%s\n' "adb $*" >> '{}'
 case "$*" in
   "devices -l") printf 'List of devices attached\nemulator-5554\tdevice\n' ;;
-  "-s emulator-5554 emu avd name") printf 'medium_phone\nOK\n' ;;
+  "-s emulator-5554 shell getprop ro.boot.qemu.avd_name") printf 'medium_phone\n' ;;
   "-s emulator-5554 shell getprop sys.boot_completed") printf '1\n' ;;
   "-s emulator-5554 exec-out screencap -p") printf '\211PNG\r\n\032\n\000\000\000\rIHDR\000\000\000\001\000\000\000\002' ;;
   *) exit 0 ;;

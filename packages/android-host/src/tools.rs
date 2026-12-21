@@ -99,6 +99,11 @@ pub fn parse_sdk(stdout: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+pub fn parse_boot_avd_name(stdout: &str) -> Option<String> {
+    let line = stdout.trim();
+    (!line.is_empty()).then(|| line.to_owned())
+}
+
 pub fn boot_completed(stdout: &str) -> bool {
     stdout.trim() == "1"
 }
@@ -187,6 +192,16 @@ mod tests {
             Some("/opt/sdk".to_owned())
         );
         assert_eq!(parse_sdk("version: 1\n"), None);
+    }
+
+    #[test]
+    fn parses_boot_avd_name_property() {
+        assert_eq!(
+            parse_boot_avd_name("medium_phone\n"),
+            Some("medium_phone".to_owned())
+        );
+        assert_eq!(parse_boot_avd_name("\n"), None);
+        assert_eq!(parse_boot_avd_name("KO_Test\n"), Some("KO_Test".to_owned()));
     }
 
     #[test]

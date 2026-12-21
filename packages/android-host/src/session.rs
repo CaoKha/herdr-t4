@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use crossterm::event::{KeyEvent, KeyEventKind, MouseButton, MouseEventKind};
 
 use crate::input::{
-    AttachedKey, InputAction, InputText, PickerKey, attached_key, picker_key, plan_touch,
+    AttachedKey, DeviceKey, InputAction, InputText, PickerKey, attached_key, picker_key, plan_touch,
 };
 use crate::render::{CellPoint, ImageRect, fit_image};
 use crate::runtime::{Backend, Frame, ProbeFailure, Tools, WorkerEvent};
@@ -223,7 +223,7 @@ impl<B: Backend> App<B> {
 
     fn attached_hint(&self) -> String {
         if self.live.confirm_stop {
-            "Stop the emulator? Press F3 again to stop; any other key cancels.".to_owned()
+            "Stop the emulator? Press Enter to confirm; any other key cancels.".to_owned()
         } else if let Some(notice) = &self.live.notice {
             notice.clone()
         } else {
@@ -348,7 +348,7 @@ impl<B: Backend> App<B> {
         if self.live.confirm_stop {
             self.live.confirm_stop = false;
             match attached_key(key) {
-                Some(AttachedKey::Stop) => {
+                Some(AttachedKey::Device(DeviceKey::Enter)) => {
                     if let DeviceState::Attached { session, tools } = &self.state {
                         let session = session.clone();
                         let tools = tools.clone();
@@ -1130,6 +1130,15 @@ mod tests {
             app.handle_key(key(KeyCode::F(3), KeyModifiers::NONE), now),
             Flow::Continue
         );
+        assert!(app.backend.calls.is_empty());
+        assert_eq!(
+            app.handle_key(key(KeyCode::F(3), KeyModifiers::NONE), now),
+            Flow::Continue
+        );
+        assert_eq!(
+            app.handle_key(key(KeyCode::Enter, KeyModifiers::NONE), now),
+            Flow::Continue
+        );
         assert_eq!(
             app.backend.calls.last().unwrap(),
             &Call::Stop(3, tools(), session())
@@ -1265,7 +1274,7 @@ mod tests {
         );
         app.backend.calls.clear();
         app.handle_key(key(KeyCode::F(3), KeyModifiers::NONE), now);
-        app.handle_key(key(KeyCode::F(3), KeyModifiers::NONE), now);
+        app.handle_key(key(KeyCode::Enter, KeyModifiers::NONE), now);
         assert_eq!(
             app.backend.calls.last().unwrap(),
             &Call::Stop(3, tools(), connected.clone())
