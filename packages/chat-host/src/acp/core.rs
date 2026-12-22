@@ -61,11 +61,16 @@ pub struct Defaults {
 #[derive(Debug)]
 enum Session {
     /// Not open yet: the one to load, if any.
-    Pending(Option<String>),
+    Pending { session: Option<String>, opening: Opening },
     /// `saved`: a new run can load it, which the agent allows once a prompt has gone to it.
     Open { id: String, saved: bool },
-    /// The agent couldn't open one: it takes no message.
-    Failed { session: Option<String> },
+}
+
+#[derive(Debug)]
+enum Opening {
+    Resume,
+    StartNew,
+    Failed,
 }
 
 #[derive(Debug)]
@@ -221,7 +226,7 @@ impl<P: Profile> Acp<P> {
     pub fn new(cwd: PathBuf, session: Option<String>, defaults: Defaults) -> Self {
         Self {
             cwd,
-            session: Session::Pending(session),
+            session: Session::Pending { session, opening: Opening::Resume },
             turn: Turn::Idle,
             waiting: VecDeque::new(),
             streaming: None,
@@ -239,8 +244,10 @@ impl<P: Profile> Acp<P> {
 
     fn open_session(&mut self, out: &mut Writes) {
         match &self.session {
-            Session::Pending(Some(id)) => self.rpc.call(Call::Load { session_id: id, cwd: &self.cwd, mcp_servers: [] }, Effect::Open { loaded: true }, out),
-            Session::Pending(None) | Session::Open { .. } | Session::Failed { .. } => self.rpc.call(Call::New { cwd: &self.cwd, mcp_servers: [] }, Effect::Open { loaded: false }, out),
+            Session::Pending { session: Some(id), opening: Opening::Resume } => self.rpc.call(Call::Load { session_id: id, cwd: &self.cwd, mcp_servers: [] }, Effect::Open { loaded: true }, out),
+            Session::Pending { opening: Opening::Resume | Opening::StartNew | Opening::Failed, .. } | Session::Open { .. } => {
+                self.rpc.call(Call::New { cwd: &self.cwd, mcp_servers: [] }, Effect::Open { loaded: false }, out)
+            }
         }
     }
 
@@ -289,13 +296,9 @@ impl<P: Profile> Acp<P> {
 
     /// The agent can't take messages: what waits goes back, and what's sent later says so.
     fn fail(&mut self, tl: &mut Timeline) {
-        let old = std::mem::replace(&mut self.session, Session::Failed { session: None });
-        let session = match old {
-            Session::Pending(session) => session,
-            Session::Open { id, saved: true } => Some(id),
-            Session::Open { saved: false, .. } | Session::Failed { .. } => None,
-        };
-        self.session = Session::Failed { session };
+        if let Session::Pending { opening, .. } = &mut self.session {
+            *opening = Opening::Failed;
+        }
         for id in self.waiting.drain(..) {
             tl.unsend(id);
         }
@@ -318,7 +321,11 @@ impl<P: Profile> Acp<P> {
                         return Ok(());
                     }
                 };
-                let Some(id) = opened.session_id.clone().or_else(|| if let Session::Pending(id) = &mut self.session { id.take() } else { None }) else {
+                let pending = match &mut self.session {
+                    Session::Pending { session, opening: Opening::Resume } if loaded => session.take(),
+                    Session::Pending { opening: Opening::Resume | Opening::StartNew | Opening::Failed, .. } | Session::Open { .. } => None,
+                };
+                let Some(id) = opened.session_id.clone().or(pending) else {
                     tl.notice(Level::Error, format!("{} opened a session without an id.", P::NAME), None);
                     self.fail(tl);
                     return Ok(());
@@ -373,7 +380,9 @@ impl<P: Profile> Acp<P> {
                 self.end_replay(tl);
                 tl.reset();
                 tl.notice(Level::Warning, format!("Couldn't resume the {} session ({why}); started a new one.", P::NAME), None);
-                self.session = Session::Pending(None);
+                if let Session::Pending { opening, .. } = &mut self.session {
+                    *opening = Opening::StartNew;
+                }
                 self.open_session(out);
             }
             Effect::Open { loaded: false } => {
@@ -556,7 +565,7 @@ impl<P: Profile> Adapter for Acp<P> {
 
     fn session(&self) -> Option<&str> {
         match &self.session {
-            Session::Pending(session) | Session::Failed { session } => session.as_deref(),
+            Session::Pending { session, .. } => session.as_deref(),
             Session::Open { id, saved: true } => Some(id),
             Session::Open { saved: false, .. } => None,
         }
@@ -574,7 +583,7 @@ impl<P: Profile> Adapter for Acp<P> {
                 let UpdateEvent { session_id, update } = read(params)?;
                 if self.own(&session_id) {
                     self.on_update(update, tl);
-                } else if matches!(&self.session, Session::Pending(Some(id)) if *id == session_id) {
+                } else if matches!(&self.session, Session::Pending { session: Some(id), opening: Opening::Resume } if *id == session_id) {
                     // A load replays the session before it answers, as it streamed.
                     match update {
                         Update::User { content: Content::Text { text } } => {
@@ -597,7 +606,7 @@ impl<P: Profile> Adapter for Acp<P> {
     /// ACP has no steer: a message waits for the prompt under way.
     fn send(&mut self, text: String, _how: How, from: Option<String>, tl: &mut Timeline, out: &mut Writes) -> ItemId {
         let id = tl.send(text, from, matches!(self.turn, Turn::Running { .. }));
-        if let Session::Failed { .. } = self.session {
+        if let Session::Pending { opening: Opening::Failed, .. } = &self.session {
             tl.unsend(id);
             tl.notice(Level::Error, format!("{} has no session open: start the chat again.", P::NAME), None);
             return id;

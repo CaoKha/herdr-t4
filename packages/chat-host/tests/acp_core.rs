@@ -225,6 +225,17 @@ fn an_agent_that_wont_start_keeps_the_session_it_was_continuing() {
 }
 
 #[test]
+fn a_signed_out_agent_keeps_the_session_it_was_continuing() {
+    let (mut rig, open) = Rig::<Omp>::starting(Some("old"), Defaults::default());
+    rig.refuse(&open);
+    let wrote = rig.wrote();
+    assert_eq!(wrote.iter().map(method).collect::<Vec<_>>(), ["session/new"]);
+    rig.refuse(&wrote[0]);
+    assert_eq!(rig.acp.session(), Some("old"));
+    assert_eq!(rig.acp.tui_args(), ["--resume", "old"]);
+}
+
+#[test]
 fn thinking_text_and_tool_calls_show_in_order_each_in_its_own_row() {
     let mut rig = Rig::<Omp>::open();
     let prompt = rig.prompted("go");

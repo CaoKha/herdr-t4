@@ -404,6 +404,17 @@ fn a_codex_that_wont_start_keeps_the_session_it_was_continuing() {
 }
 
 #[test]
+fn a_signed_out_codex_keeps_the_session_it_was_continuing() {
+    let (mut rig, open) = Rig::starting(Some("old"));
+    rig.refuse(&open, -32000);
+    let wrote = rig.wrote();
+    assert_eq!(Rig::methods(&wrote), ["thread/start"]);
+    rig.refuse(&wrote[0], -32000);
+    assert_eq!(rig.codex.session(), Some("old"));
+    assert_eq!(rig.codex.tui_args(), ["resume", "--no-daemon", "old"]);
+}
+
+#[test]
 fn a_message_the_host_didnt_send_shows_as_itself() {
     let mut rig = Rig::open();
     let one = rig.running("one", "u-1");
