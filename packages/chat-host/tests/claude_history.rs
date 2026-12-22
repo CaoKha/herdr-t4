@@ -18,6 +18,37 @@ fn rec(uuid: &str, parent: Option<&str>, kind: &str, content: Value, extra: Valu
     r.to_string()
 }
 
+/// One call of the API message `message`: each block of a message has its own record.
+fn call(uuid: &str, parent: &str, message: &str, tool: &str) -> String {
+    let content = json!([{ "type": "tool_use", "id": tool, "name": "Bash", "input": { "command": "make" } }]);
+    rec(uuid, Some(parent), "assistant", json!(null), json!({ "message": { "id": message, "role": "assistant", "content": content } }))
+}
+
+fn result(uuid: &str, parent: &str, tool: &str, output: &str) -> String {
+    rec(uuid, Some(parent), "user", json!([{ "type": "tool_result", "tool_use_id": tool, "content": output }]), json!({}))
+}
+
+/// A message Claude got while it worked.
+fn queued(uuid: &str, parent: &str, prompt: Value, mode: &str, origin: Value) -> String {
+    let attachment = json!({ "type": "queued_command", "prompt": prompt, "commandMode": mode, "origin": origin });
+    rec(uuid, Some(parent), "attachment", json!(null), json!({ "attachment": attachment }))
+}
+
+fn said(uuid: &str, parent: Option<&str>, kind: &str, text: &str) -> String {
+    rec(uuid, parent, kind, json!([{ "type": "text", "text": text }]), json!({}))
+}
+
+fn resumed(lines: &[String]) -> Timeline {
+    let dir = std::env::temp_dir().join(format!("t4-chat-history-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).expect("a scratch folder");
+    let file = dir.join("s-1.jsonl");
+    std::fs::write(&file, lines.join("\n")).expect("the transcript");
+    let (mut claude, mut tl, mut out) = (Claude::new(Some("s-1".into())).with_history(file), Timeline::default(), Writes::default());
+    claude.initialize(&mut tl, &mut out);
+    let _ = std::fs::remove_dir_all(&dir);
+    tl
+}
+
 /// What the timeline shows, one line per item.
 fn shown(tl: &Timeline) -> Vec<String> {
     tl.items()
@@ -55,15 +86,8 @@ fn a_resumed_session_shows_its_active_branch_first() {
         rec("u6", Some("u5"), "user", json!("Caveat: ..."), json!({ "isMeta": true })),
         rec("a5", Some("u6"), "assistant", json!([{ "type": "tool_use", "id": "tu2", "name": "Bash", "input": { "command": "make" } }]), none.clone()),
     ];
-    let dir = std::env::temp_dir().join(format!("t4-chat-history-{}", uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&dir).expect("a scratch folder");
-    let file = dir.join("s-1.jsonl");
-    std::fs::write(&file, lines.join("\n")).expect("the transcript");
-    let (mut claude, mut tl, mut out) = (Claude::new(Some("s-1".into())).with_history(file), Timeline::default(), Writes::default());
-    claude.initialize(&mut tl, &mut out);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(
-        shown(&tl),
+        shown(&resumed(&lines)),
         [
             "user: [image]",
             "notice: Compacted the conversation.",
@@ -75,6 +99,48 @@ fn a_resumed_session_shows_its_active_branch_first() {
             &format!("tool: {:?}", ToolStatus::Stopped),
         ]
     );
+}
+
+#[test]
+fn parallel_calls_each_show_with_their_result() {
+    let calls = [said("u1", None, "user", "go"), call("a1", "u1", "m", "t1"), call("a2", "a1", "m", "t2")];
+    let (first, second) = (result("r1", "a1", "t1", "A"), result("r2", "a2", "t2", "B"));
+    // The reply hangs off the result saved last, so either call can be the one off its chain.
+    for (results, last) in [([first.clone(), second.clone()], "r2"), ([second, first], "r1")] {
+        let tl = resumed(&[&calls[..], &results, &[said("a3", Some(last), "assistant", "done")]].concat());
+        assert_eq!(shown(&tl), ["user: go", "tool: Ok", "tool: Ok", "text: done"], "{last} last");
+        let outputs: Vec<&str> = tl.items().iter().filter_map(|it| if let Body::Tool(t) = &it.body { Some(t.output.as_str()) } else { None }).collect();
+        assert_eq!(outputs, ["A", "B"], "{last} last");
+    }
+}
+
+#[test]
+fn a_message_sent_while_claude_works_shows_in_its_place() {
+    let (text, blocks) = (json!("also fix b"), json!([{ "type": "text", "text": "also fix b" }]));
+    for (prompt, origin) in [(text.clone(), json!({ "kind": "human" })), (blocks, json!({ "kind": "human" })), (text, json!(null))] {
+        let tl = resumed(&[
+            said("u1", None, "user", "go"),
+            call("a1", "u1", "m", "t1"),
+            result("r1", "a1", "t1", "A"),
+            queued("q1", "r1", prompt, "prompt", origin.clone()),
+            said("a2", Some("q1"), "assistant", "done"),
+        ]);
+        assert_eq!(shown(&tl), ["user: go", "tool: Ok", "user: also fix b", "text: done"], "origin {origin}");
+    }
+}
+
+#[test]
+fn what_an_agent_or_a_task_says_isnt_the_persons_message() {
+    let note = json!("<task-notification>\n<task-id>x</task-id>\n<status>completed</status>\n</task-notification>");
+    let (task, peer) = (json!({ "kind": "task-notification" }), json!({ "kind": "peer" }));
+    let tl = resumed(&[
+        said("u1", None, "user", "go"),
+        rec("u2", Some("u1"), "user", note.clone(), json!({ "origin": task })),
+        queued("q1", "u2", note, "task-notification", task),
+        queued("q2", "q1", json!("<agent-message from=\"helper\">b is fixed</agent-message>"), "prompt", peer),
+        said("a1", Some("q2"), "assistant", "done"),
+    ]);
+    assert_eq!(shown(&tl), ["user: go", "text: done"]);
 }
 
 #[test]

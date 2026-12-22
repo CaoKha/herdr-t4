@@ -1,4 +1,5 @@
 //! A Claude Code session's transcript, which a chat that resumes the session shows first: `--resume` replays nothing.
+use crate::text::Text;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -18,7 +19,7 @@ pub fn transcript(config: &Path, cwd: &Path, id: &str) -> Option<PathBuf> {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Link {
+struct Link<'a> {
     #[serde(rename = "type")]
     kind: String,
     uuid: Option<String>,
@@ -26,43 +27,74 @@ struct Link {
     logical_parent_uuid: Option<String>,
     #[serde(default)]
     is_sidechain: bool,
+    #[serde(borrow)]
+    message: Option<Message<'a>>,
+}
+
+#[derive(Deserialize)]
+struct Message<'a> {
+    #[serde(borrow)]
+    id: Option<Text<'a>>,
+}
+
+impl Link<'_> {
+    /// The API message an `assistant` record is a part of: each of its blocks has a record.
+    fn api_message(&self) -> Option<&str> {
+        self.message.as_ref().filter(|_| self.kind == "assistant")?.id.as_deref()
+    }
 }
 
 /// The lines of the transcript's active branch, oldest first: back from its last message along `parentUuid`, and through
-/// a compaction along `logicalParentUuid`. A sub-agent's (`isSidechain`) aren't on it.
+/// a compaction along `logicalParentUuid`. A sub-agent's (`isSidechain`) aren't on it. Parallel calls make the transcript
+/// a tree, so the calls and results that walk misses are taken by their API message.
 pub(crate) fn branch(text: &str) -> Vec<&str> {
-    let mut by_uuid = HashMap::new();
-    let mut leaf = None;
-    for line in text.lines() {
-        let Ok(link) = serde_json::from_str::<Link>(line) else { continue };
-        let Some(uuid) = link.uuid.clone().filter(|_| !link.is_sidechain) else { continue };
-        if matches!(link.kind.as_str(), "user" | "assistant" | "system" | "attachment") {
-            leaf = Some(uuid.clone());
-        }
-        by_uuid.insert(uuid, (link, line));
+    let records: Vec<(Link, &str)> =
+        text.lines().filter_map(|line| Some((serde_json::from_str::<Link>(line).ok()?, line))).filter(|(link, _)| !link.is_sidechain).collect();
+    let by_uuid: HashMap<&str, usize> = records.iter().enumerate().filter_map(|(i, (link, _))| Some((link.uuid.as_deref()?, i))).collect();
+    let find = |uuid: Option<&str>| by_uuid.get(uuid?).copied();
+    let mut on_chain = vec![false; records.len()];
+    let mut messages = HashSet::new();
+    let mut at = records.iter().rposition(|(link, _)| link.uuid.is_some() && matches!(link.kind.as_str(), "user" | "assistant" | "system" | "attachment"));
+    while let Some(i) = at.filter(|&i| !std::mem::replace(&mut on_chain[i], true)) {
+        let link = &records[i].0;
+        messages.extend(link.api_message());
+        at = find(link.parent_uuid.as_deref().or(link.logical_parent_uuid.as_deref()));
     }
-    let mut chain = Vec::new();
-    let mut seen = HashSet::new();
-    let mut at = leaf;
-    while let Some(uuid) = at.filter(|u| seen.insert(u.clone())) {
-        let Some((link, line)) = by_uuid.get(&uuid) else { break };
-        chain.push(*line);
-        at = link.parent_uuid.clone().or_else(|| link.logical_parent_uuid.clone());
-    }
-    chain.reverse();
-    chain
+    let missed = |link: &Link, line: &str| {
+        let of_result = || records[find(link.parent_uuid.as_deref()).filter(|_| link.kind == "user" && has_result(line))?].0.api_message();
+        link.api_message().or_else(of_result).is_some_and(|message| messages.contains(message))
+    };
+    records.iter().zip(&on_chain).filter(|((link, line), on)| **on || missed(link, line)).map(|((_, line), _)| *line).collect()
 }
 
-/// What the person typed, from a `user` record: not a tool's result, a meta record, a compaction's summary, a local
-/// command's output or an interruption; a command as `/name args`, but not `/clear`, which starts a transcript.
+fn has_result(line: &str) -> bool {
+    serde_json::from_str::<Value>(line).is_ok_and(|rec| rec["message"]["content"].as_array().is_some_and(|blocks| blocks.iter().any(is_result)))
+}
+
+fn is_result(block: &Value) -> bool {
+    block["type"] == "tool_result"
+}
+
+/// What the person typed, from a `user` record, or the `attachment` that a message sent while Claude works is saved as:
+/// not a tool's result, a meta record, a compaction's summary, a local command's output, an interruption, or what another
+/// agent or a background task says; a command as `/name args`, but not `/clear`, which starts a transcript.
 pub(crate) fn prompt(rec: &Value) -> Option<String> {
     let flag = |k: &str| rec[k].as_bool().unwrap_or(false);
-    if rec["type"] != "user" || flag("isMeta") || flag("isCompactSummary") {
+    let attachment = &rec["attachment"];
+    let (content, origin) = if rec["type"] == "user" && !flag("isMeta") && !flag("isCompactSummary") {
+        (&rec["message"]["content"], &rec["origin"])
+    } else if attachment["type"] == "queued_command" && attachment["commandMode"] == "prompt" {
+        (&attachment["prompt"], &attachment["origin"])
+    } else {
+        return None;
+    };
+    // The chat's own messages and an older CLI's have no origin.
+    if !origin.is_null() && origin["kind"] != "human" {
         return None;
     }
-    let text = match &rec["message"]["content"] {
+    let text = match content {
         Value::String(s) => s.clone(),
-        Value::Array(blocks) if !blocks.iter().any(|b| b["type"] == "tool_result") => {
+        Value::Array(blocks) if !blocks.iter().any(is_result) => {
             let text = blocks.iter().filter(|b| b["type"] == "text").filter_map(|b| b["text"].as_str()).collect::<Vec<_>>().join("\n");
             if text.trim().is_empty() && blocks.iter().any(|b| b["type"] == "image") { "[image]".to_owned() } else { text }
         }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-22
+
+- A Claude Code chat that carries on a conversation shows calls Claude made at once as finished, each with its output, and a message you sent while Claude worked. A background task's notification no longer shows as your message.
+
 ## 2026-12-21
 
 - In a local space, the tab bar's `+` menu gains **Android emulator**: it opens a terminal tab that lists, starts headless or attaches an Android Virtual Device, shows the device screen in the terminal (about two captures a second, not video), and forwards single-touch clicks, drags, long presses, printable ASCII typing, Enter/Backspace/Tab/arrows and Back/Home/Recents keys. `F3` stops the emulator after confirmation; quitting leaves it running so the next Android tab reattaches. Build, install, launch and logcat remain ordinary terminals (`android run`, `adb logcat`); remote spaces omit the row and a deleted folder warns. See [Android emulator](docs/user/android.md). Update builds the host with Rust's `cargo` under `data/herdr-t4/android-host/`; without a build the row warns, and an older build goes once no running host uses it.
