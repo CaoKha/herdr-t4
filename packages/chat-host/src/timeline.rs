@@ -436,6 +436,9 @@ impl Timeline {
                 at += 1;
             }
             shown = shown.split_off(at);
+            if shown.starts_with('\n') {
+                shown.remove(0);
+            }
             shortened = true;
         }
         if let Some(t) = self.tool_mut(id) {

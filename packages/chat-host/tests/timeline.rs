@@ -189,11 +189,19 @@ fn a_long_single_line_is_shortened_and_kept_whole() {
     assert!(!tl.take_changes().iter().any(|c| matches!(c, Change::Output(..))));
 
     let wide = tl.add_tool(None, call("wide"));
-    let output = format!("a{}", "é".repeat(10_000));
+    let output = format!("a{}", "€".repeat(10_000));
     tl.finish_tool(wide, true, &output);
     let t = tool(&tl, wide);
-    assert!(t.shortened && t.output.len() <= SHOWN_BYTES && output.ends_with(&t.output));
+    assert!(t.shortened && t.output.len() < SHOWN_BYTES && t.output.starts_with('€') && output.ends_with(&t.output));
     assert!(matches!(tl.take_changes().pop(), Some(Change::Output(id, full)) if id == wide && full.len() == output.len()));
+
+    let boundary = tl.add_tool(None, call("boundary"));
+    let output = format!("{}\n{}", "a".repeat(100), "b".repeat(16_383));
+    tl.finish_tool(boundary, true, &output);
+    let t = tool(&tl, boundary);
+    assert_eq!((t.lines, t.shortened, t.output.len(), t.output.starts_with('\n')), (2, true, 16_383, false));
+    assert!(output.ends_with(&t.output));
+    assert!(matches!(tl.take_changes().pop(), Some(Change::Output(id, full)) if id == boundary && full.len() == output.len()));
 }
 
 #[test]
