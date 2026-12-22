@@ -63,6 +63,8 @@ PS
 } > "$tmp/ps-bin/ps"
 chmod +x "$tmp/ps-bin/ps"
 export PATH="$tmp/ps-bin:$tmp/bin:$(dirname "$(node -p process.execPath)"):$PATH" CARGO_LOG="$tmp/cargo.log"
+# mise keeps its trust under HOME, so its other shims (jq) would refuse the config once HOME moves.
+export MISE_TRUSTED_CONFIG_PATHS="${XDG_CONFIG_HOME:-$HOME/.config}/mise"
 export HOME="$tmp/user" XDG_CONFIG_HOME="$tmp/user/.config"
 unset PI_CODING_AGENT_DIR PI_CONFIG_DIR CLAUDE_CONFIG_DIR CODEX_HOME
 mkdir -p "$HOME/.claude" "$HOME/.pi/agent" "$XDG_CONFIG_HOME/herdr-core/templates"
