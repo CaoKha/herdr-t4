@@ -189,6 +189,41 @@ fn each_runs_error_is_said_once_and_a_run_after_it_starts_clean() {
 }
 
 #[test]
+fn a_failed_compaction_keeps_its_notice_and_the_next_compaction_starts_a_new_one() {
+    let mut rig = Rig::busy();
+    let compacting = json!({ "type": "system", "subtype": "status", "status": "compacting" });
+    let failed = json!({ "type": "system", "subtype": "status", "status": null, "compact_result": "failed", "compact_error": "too long" });
+
+    rig.rec(compacting.clone());
+    let first = rig.tl.items().last().expect("the Compacting notice").id;
+    rig.rec(failed);
+    assert_eq!(rig.tl.items().len(), 1, "the result replaces the Compacting notice in place");
+    assert_eq!(rig.tl.items()[0].id, first);
+    assert_eq!(rig.notices(Level::Error), ["Compacting failed: too long"]);
+    assert!(rig.notices(Level::Info).is_empty());
+
+    let (_, sent) = rig.send("carry on", How::Send, None);
+    rig.echo(&sent);
+    rig.rec(compacting);
+    assert_eq!(rig.tl.items().len(), 3);
+    assert_eq!(rig.tl.items()[0].id, first, "the old failure stays where it happened");
+    assert_eq!(rig.notices(Level::Error), ["Compacting failed: too long"]);
+    assert!(matches!(&rig.tl.items()[1].body, Body::User { text, .. } if text == "carry on"));
+    assert_eq!(rig.notices(Level::Info), ["Compacting the conversation…"]);
+}
+
+#[test]
+fn a_successful_compaction_changes_its_notice_in_place() {
+    let mut rig = Rig::busy();
+    rig.rec(json!({ "type": "system", "subtype": "status", "status": "compacting" }));
+    let id = rig.tl.items().last().expect("the Compacting notice").id;
+    rig.rec(json!({ "type": "system", "subtype": "compact_boundary" }));
+    assert_eq!(rig.tl.items().len(), 1);
+    assert_eq!(rig.tl.items()[0].id, id);
+    assert_eq!(rig.notices(Level::Info), ["Compacted the conversation."]);
+}
+
+#[test]
 fn settings_change_once_claude_says_yes() {
     let mut rig = Rig::new();
     rig.claude.set(Setting::Model, "opus".into(), &mut rig.tl, &mut rig.out);

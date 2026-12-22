@@ -464,22 +464,36 @@ impl Timeline {
         }
     }
 
-    pub fn notice(&mut self, level: Level, text: impl Into<String>, key: Option<&'static str>) {
-        let text = text.into();
-        let keyed = key.and_then(|k| self.items.iter_mut().rev().find(|it| matches!(it.body, Body::Notice { key: Some(x), .. } if x == k)));
-        match keyed {
-            Some(it) => {
-                it.body = Body::Notice { level, text, key };
+    fn keyed_notice(&self, key: &str) -> Option<usize> {
+        self.items.iter().rposition(|it| matches!(it.body, Body::Notice { key: Some(k), .. } if k == key))
+    }
+
+    fn put_notice(&mut self, at: Option<usize>, level: Level, text: String, key: Option<&'static str>) {
+        let body = Body::Notice { level, text, key };
+        match at {
+            Some(at) => {
+                let it = &mut self.items[at];
+                it.body = body;
                 self.changes.push(Change::Put(it.id));
             }
             None => {
-                self.push(Body::Notice { level, text, key });
+                self.push(body);
             }
         }
     }
 
+    pub fn notice(&mut self, level: Level, text: impl Into<String>, key: Option<&'static str>) {
+        let at = key.and_then(|k| self.keyed_notice(k));
+        self.put_notice(at, level, text.into(), key);
+    }
+
+    pub(crate) fn finish_notice(&mut self, key: &str, level: Level, text: impl Into<String>) {
+        let at = self.keyed_notice(key);
+        self.put_notice(at, level, text.into(), None);
+    }
+
     pub fn clear_notice(&mut self, key: &str) {
-        if let Some(at) = self.items.iter().rposition(|it| matches!(it.body, Body::Notice { key: Some(k), .. } if k == key)) {
+        if let Some(at) = self.keyed_notice(key) {
             self.remove(at);
         }
     }
