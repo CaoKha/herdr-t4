@@ -490,15 +490,14 @@ impl Claude {
                     tl.notice(Level::Info, "Compacting the conversation…", Some(COMPACT));
                 } else if compact_result == Some(CompactResult::Failed) {
                     let why = compact_error.as_deref().unwrap_or("no reason given");
-                    tl.notice(Level::Error, format!("Compacting failed: {why}"), Some(COMPACT));
+                    tl.finish_notice(COMPACT, Level::Error, format!("Compacting failed: {why}"));
                 }
                 if let Some(mode) = permission_mode {
                     tl.update_state(|s| s.mode = Some(mode));
                 }
             }
             System::CompactBoundary => {
-                tl.clear_notice(COMPACT);
-                tl.notice(Level::Info, "Compacted the conversation.", None);
+                tl.finish_notice(COMPACT, Level::Info, "Compacted the conversation.");
             }
             System::ApiRetry { attempt, max_retries, error, error_status } => {
                 let tries = match (attempt, max_retries) {
