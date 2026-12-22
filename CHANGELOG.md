@@ -3,6 +3,7 @@
 ## 2026-12-22
 
 - A Claude Code chat that carries on a conversation shows calls Claude made at once as finished, each with its output, and a message you sent while Claude worked. A background task's notification no longer shows as your message.
+- A chat that can't start keeps the conversation it was continuing: starting it again resumes that conversation and **Continue as terminal** opens it, instead of starting a new empty conversation.
 
 ## 2026-12-21
 

@@ -109,10 +109,15 @@ impl Current {
 #[derive(Debug)]
 enum Thread {
     /// Codex hasn't opened it: the one to resume, if any.
-    Pending(Option<String>),
+    Pending { session: Option<String>, opening: Opening },
     /// `saved`: Codex has written it, so a new run can resume it. A new thread is written at its first turn.
     Open { id: String, saved: bool },
-    /// Codex couldn't open one: it takes no message.
+}
+
+#[derive(Debug)]
+enum Opening {
+    Resume,
+    StartNew,
     Failed,
 }
 
@@ -275,7 +280,7 @@ impl Codex {
         Self {
             cwd,
             skills: Vec::new(),
-            thread: Thread::Pending(session),
+            thread: Thread::Pending { session, opening: Opening::Resume },
             turn: Turn::Idle,
             retrying: false,
             waiting: VecDeque::new(),
@@ -290,8 +295,10 @@ impl Codex {
 
     fn open_thread(&mut self, out: &mut Writes) {
         match &self.thread {
-            Thread::Pending(Some(id)) => self.rpc.call(Call::ThreadResume { thread_id: id, exclude_turns: true, cwd: &self.cwd }, Effect::Open { resumed: true }, out),
-            Thread::Pending(None) | Thread::Open { .. } | Thread::Failed => self.rpc.call(Call::ThreadStart { cwd: &self.cwd }, Effect::Open { resumed: false }, out),
+            Thread::Pending { session: Some(id), opening: Opening::Resume } => self.rpc.call(Call::ThreadResume { thread_id: id, exclude_turns: true, cwd: &self.cwd }, Effect::Open { resumed: true }, out),
+            Thread::Pending { opening: Opening::Resume | Opening::StartNew | Opening::Failed, .. } | Thread::Open { .. } => {
+                self.rpc.call(Call::ThreadStart { cwd: &self.cwd }, Effect::Open { resumed: false }, out)
+            }
         }
     }
 
@@ -388,7 +395,9 @@ impl Codex {
 
     /// Codex can't take messages: what waits goes back, and what's sent later says so.
     fn fail(&mut self, tl: &mut Timeline) {
-        self.thread = Thread::Failed;
+        if let Thread::Pending { opening, .. } = &mut self.thread {
+            *opening = Opening::Failed;
+        }
         for (id, _) in self.waiting.drain(..) {
             tl.unsend(id);
         }
@@ -489,7 +498,9 @@ impl Codex {
             }
             Effect::Open { resumed: true } => {
                 tl.notice(Level::Warning, format!("Couldn't resume the Codex session ({why}); started a new one."), None);
-                self.thread = Thread::Pending(None);
+                if let Thread::Pending { opening, .. } = &mut self.thread {
+                    *opening = Opening::StartNew;
+                }
                 self.open_thread(out);
             }
             Effect::Open { resumed: false } => {
@@ -802,9 +813,9 @@ impl Adapter for Codex {
 
     fn session(&self) -> Option<&str> {
         match &self.thread {
-            Thread::Pending(session) => session.as_deref(),
+            Thread::Pending { session, .. } => session.as_deref(),
             Thread::Open { id, saved: true } => Some(id),
-            Thread::Open { saved: false, .. } | Thread::Failed => None,
+            Thread::Open { saved: false, .. } => None,
         }
     }
 
@@ -826,7 +837,7 @@ impl Adapter for Codex {
 
     fn send(&mut self, text: String, how: How, from: Option<String>, tl: &mut Timeline, out: &mut Writes) -> ItemId {
         let id = tl.send(text, from, !matches!(self.turn, Turn::Idle));
-        if let Thread::Failed = self.thread {
+        if let Thread::Pending { opening: Opening::Failed, .. } = &self.thread {
             tl.unsend(id);
             tl.notice(Level::Error, "Codex has no conversation open: start the chat again.", None);
             return id;
