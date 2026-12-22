@@ -1,5 +1,5 @@
 use serde_json::json;
-use t4_chat_host::timeline::{Ask, Body, Call, Change, Choice, ChoiceKind, Done, ItemId, Known, Level, Model, SHOWN_LINES, Status, Timeline, Tool, ToolStatus};
+use t4_chat_host::timeline::{Ask, Body, Call, Change, Choice, ChoiceKind, Done, ItemId, Known, Level, Model, SHOWN_BYTES, SHOWN_LINES, Status, Timeline, Tool, ToolStatus};
 
 fn call(title: &str) -> Call {
     Call::Known(Known { name: "Bash".into(), title: Some(title.into()), paths: vec![], edits: false, input: json!({}) })
@@ -161,12 +161,47 @@ fn a_long_output_keeps_its_last_lines() {
     let output: String = (1..=50).map(|i| format!("line {i}\r\n")).collect();
     tl.finish_tool(id, false, &output);
     let t = tool(&tl, id);
-    assert_eq!((t.status, t.lines, t.output.lines().count(), t.output.lines().last()), (ToolStatus::Failed, 50, SHOWN_LINES, Some("line 50")));
+    assert_eq!((t.status, t.lines, t.shortened, t.output.lines().count(), t.output.lines().last()), (ToolStatus::Failed, 50, true, SHOWN_LINES, Some("line 50")));
     let Some(Change::Output(at, full)) = tl.take_changes().pop() else { panic!("the whole output is there for the host's file") };
     assert_eq!((at, full.lines().count()), (id, 50));
     let short = tl.add_tool(None, call("ls"));
     tl.finish_tool(short, true, "one");
+    assert_eq!((tool(&tl, short).output.as_str(), tool(&tl, short).shortened), ("one", false));
     assert!(!tl.take_changes().iter().any(|c| matches!(c, Change::Output(..))));
+}
+
+#[test]
+fn a_long_single_line_is_shortened_and_kept_whole() {
+    let mut tl = busy();
+    let id = tl.add_tool(None, call("long"));
+    let output = "x".repeat(5_000_000);
+    tl.finish_tool(id, true, &output);
+    let t = tool(&tl, id);
+    assert_eq!((t.lines, t.shortened, t.output.len()), (1, true, SHOWN_BYTES));
+    assert!(output.ends_with(&t.output));
+    let Some(Change::Output(at, full)) = tl.take_changes().pop() else { panic!("the whole output is there for the host's file") };
+    assert_eq!((at, full.len()), (id, 5_000_000));
+
+    let few = tl.add_tool(None, call("short"));
+    tl.finish_tool(few, true, "one\ntwo\nthree");
+    let t = tool(&tl, few);
+    assert_eq!((t.lines, t.shortened, t.output.as_str()), (3, false, "one\ntwo\nthree"));
+    assert!(!tl.take_changes().iter().any(|c| matches!(c, Change::Output(..))));
+
+    let wide = tl.add_tool(None, call("wide"));
+    let output = format!("a{}", "€".repeat(10_000));
+    tl.finish_tool(wide, true, &output);
+    let t = tool(&tl, wide);
+    assert!(t.shortened && t.output.len() < SHOWN_BYTES && t.output.starts_with('€') && output.ends_with(&t.output));
+    assert!(matches!(tl.take_changes().pop(), Some(Change::Output(id, full)) if id == wide && full.len() == output.len()));
+
+    let boundary = tl.add_tool(None, call("boundary"));
+    let output = format!("{}\n{}", "a".repeat(100), "b".repeat(16_383));
+    tl.finish_tool(boundary, true, &output);
+    let t = tool(&tl, boundary);
+    assert_eq!((t.lines, t.shortened, t.output.len(), t.output.starts_with('\n')), (2, true, 16_383, false));
+    assert!(output.ends_with(&t.output));
+    assert!(matches!(tl.take_changes().pop(), Some(Change::Output(id, full)) if id == boundary && full.len() == output.len()));
 }
 
 #[test]

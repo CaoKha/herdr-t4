@@ -374,6 +374,7 @@ function pane(entry = null, terms = []) {
     { id: 5, kind: "ask", ask: "permission", tool: "Bash", call: 4, title: "rm -rf x", input: {}, choices: [{ label: "Allow", kind: "allow" }, { label: "Deny", kind: "deny" }] },
     { id: 6, kind: "notice", level: "error", text: "boom" },
     { id: 7, kind: "notice", level: "info", text: "compacted" },
+    { id: 10, kind: "tool", parent: null, call: { name: "Bash", title: "minified", paths: [], edits: false, input: {} }, status: "ok", output: "tail", lines: 1, shortened: true },
   ];
   host.sockets[0].push(JSON.stringify({ t: "snapshot", items, queue: [{ id: 8, text: "later", from: null, queued: true }], state: { models: [], modes: [], usage: {} }, status: { phase: "busy" } }));
   await settle();
@@ -381,27 +382,34 @@ function pane(entry = null, terms = []) {
   const tree = () => v_root(rows(p, t, p.chat), composer(p, t, p.chat));
   const v_root = (...kids) => { const r = element(); kids.flat().forEach((k) => r.child(k)); return r; };
   let drawn = tree();
-  for (const id of ["item-1", "item-2-row", "item-3", "item-4-row", "item-5", "item-6", "item-7", "working", "queued-8", "t4-chat-stop"]) assert.ok(kit.find(drawn, id), id);
+  for (const id of ["item-1", "item-2-row", "item-3", "item-4-row", "item-5", "item-6", "item-7", "item-10-row", "working", "queued-8", "t4-chat-stop"]) assert.ok(kit.find(drawn, id), id);
   assert.ok(kit.strings(drawn).includes("From lead") && kit.strings(drawn).includes("Plan it"));
   assert.equal(kit.find(drawn, "item-4-output"), null, "shut");
   kit.fire(kit.find(drawn, "item-4-row"), "on_click", {}, cx);
   drawn = tree();
   assert.ok(kit.strings(kit.find(drawn, "item-4-output")).includes("… 3 earlier lines · Show all in a terminal"));
+  kit.fire(kit.find(drawn, "item-10-row"), "on_click", {}, cx);
+  drawn = tree();
+  assert.ok(kit.strings(kit.find(drawn, "item-10-output")).includes("… earlier output · Show all in a terminal"));
   // The whole output, in a terminal under the chat while its host runs; a link in the text, in the browser or Files.
   ran.length = 0;
   p.pane = "p2";
   host.spaces = [{ id: "s:1", active: true }];
   kit.fire(kit.find(drawn, "item-4-whole"), "on_click", {}, cx);
+  kit.fire(kit.find(drawn, "item-10-whole"), "on_click", {}, cx);
   kit.fire(kit.find(drawn, "item-3-text"), "on_link_click", "src/a.js#L3", cx);
   kit.fire(kit.find(drawn, "item-1-text"), "on_link_click", "https://example.com/x", cx);
   kit.fire(kit.find(drawn, "item-3-text"), "on_link_click", "javascript:alert(1)", cx);
   assert.deepEqual(plain(ran), [["pane.split", { direction: "down", pane: "p2", argv: ["less", "-R", "+G", "/app/data/herdr-t4/chats/c-1.out/4.txt"] }],
+    ["pane.split", { direction: "down", pane: "p2", argv: ["less", "-R", "+G", "/app/data/herdr-t4/chats/c-1.out/10.txt"] }],
     ["t4-tabs.open-file:s%3A1:%2Fw%2Fsrc%2Fa.js", null], ["open_url", "https://example.com/x"]]);
   assert.deepEqual(notes.splice(0), ["Link not opened"]);
   p.stand = { phase: "ended" };
   drawn = tree();
   assert.ok(!kit.find(drawn, "item-4-whole") && kit.strings(kit.find(drawn, "item-4-output")).includes("… 3 earlier lines"), "its host gone, the file is too");
+  assert.ok(!kit.find(drawn, "item-10-whole") && kit.strings(kit.find(drawn, "item-10-output")).includes("… earlier output"), "its host gone, the file is too");
   p.stand = { phase: "linked" };
+  p.toggle("item-10", cx);
   p.pane = null;
   kit.fire(kit.find(drawn, "item-5-choice-1"), "on_click", {}, cx);
   kit.fire(kit.find(drawn, "queued-8-cancel"), "on_click", {}, cx);

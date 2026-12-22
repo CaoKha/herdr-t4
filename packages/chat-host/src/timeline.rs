@@ -6,6 +6,8 @@ use std::sync::Arc;
 
 /// A tool's output in its card: its last lines. The rest is in the host's file, opened in a terminal.
 pub const SHOWN_LINES: usize = 20;
+/// The most of a tool's output its card keeps, whichever comes first with `SHOWN_LINES`.
+pub const SHOWN_BYTES: usize = 16 * 1024;
 
 /// A message or an item, named once by the timeline and never reused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -108,9 +110,11 @@ pub struct Tool {
     pub parent: Option<ItemId>,
     pub call: Call,
     pub status: ToolStatus,
-    /// The output's last lines.
+    /// The output's last lines, up to `SHOWN_BYTES`.
     pub output: String,
     pub lines: usize,
+    /// Its card shows only part of the output; the whole is in the host's file.
+    pub shortened: bool,
 }
 
 impl Tool {
@@ -410,7 +414,7 @@ impl Timeline {
     /// While nothing works (a late call after a stop), nothing shows as running.
     pub fn add_tool(&mut self, parent: Option<ItemId>, call: Call) -> ItemId {
         let status = if self.busy() { ToolStatus::Running } else { ToolStatus::Stopped };
-        self.push(Body::Tool(Tool { parent, call, status, output: String::new(), lines: 0 }))
+        self.push(Body::Tool(Tool { parent, call, status, output: String::new(), lines: 0, shortened: false }))
     }
 
     /// More of the call is known.
@@ -424,12 +428,26 @@ impl Timeline {
     pub fn finish_tool(&mut self, id: ItemId, ok: bool, output: &str) {
         let output = output.trim_end_matches(['\r', '\n']);
         let lines: Vec<&str> = if output.is_empty() { Vec::new() } else { output.lines().collect() };
+        let mut shown = lines[lines.len().saturating_sub(SHOWN_LINES)..].join("\n");
+        let mut shortened = lines.len() > SHOWN_LINES;
+        if shown.len() > SHOWN_BYTES {
+            let mut at = shown.len() - SHOWN_BYTES;
+            while !shown.is_char_boundary(at) {
+                at += 1;
+            }
+            shown = shown.split_off(at);
+            if shown.starts_with('\n') {
+                shown.remove(0);
+            }
+            shortened = true;
+        }
         if let Some(t) = self.tool_mut(id) {
             t.status = if ok { ToolStatus::Ok } else { ToolStatus::Failed };
-            t.output = lines[lines.len().saturating_sub(SHOWN_LINES)..].join("\n");
+            t.output = shown;
             t.lines = lines.len();
+            t.shortened = shortened;
             self.changes.push(Change::Put(id));
-            if lines.len() > SHOWN_LINES {
+            if shortened {
                 self.changes.push(Change::Output(id, output.into()));
             }
         }

@@ -102,11 +102,13 @@ function tool(view, t, id, it) {
       .children(paths.map((p, i) => fileLink(view, t, `${id}-path-${i}`, p)))))
     .when(open && Boolean(it.output), (v) => {
       const shown = it.output.split("\n").length;
+      const shortened = it.shortened ?? it.lines > shown;
+      const earlier = it.lines > shown ? `… ${it.lines - shown} earlier lines` : "… earlier output";
       // The whole output is the host's file, there while the host that wrote it runs.
-      const earlier = `… ${it.lines - shown} earlier lines`, whole = view.stand.phase === "linked";
+      const whole = view.stand.phase === "linked";
       return v.child(v_flex().id(`${id}-output`).ml(28).mt(2).mb(6).pb(8).max_h(256).overflow_y_scroll()
         .font_family(mono()).text_size(ui(13)).text_color(t.dim)
-        .when(it.lines > shown, (o) => o.child(!whole ? div().text_color(t.muted).child(earlier)
+        .when(shortened, (o) => o.child(!whole ? div().text_color(t.muted).child(earlier)
           : div().id(`${id}-whole`).cursor_pointer().text_color(t.muted).hover((s) => s.underline().text_color(t.foreground))
             .on_click((_e, cx) => view.showOutput(it.id, cx)).child(`${earlier} · Show all in a terminal`)))
         .child(div().child(it.output)));
