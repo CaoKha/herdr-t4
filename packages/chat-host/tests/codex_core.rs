@@ -197,6 +197,36 @@ fn a_steer_goes_into_the_turn_and_one_too_late_starts_the_next() {
 }
 
 #[test]
+fn a_stopped_steer_refused_after_the_turn_ended_does_not_start_a_turn() {
+    let mut rig = Rig::open();
+    rig.running("one", "u-1");
+    let (steer, wrote) = rig.send("also", How::Steer);
+    rig.codex.stop(&mut rig.tl, &mut rig.out);
+    assert_eq!(Rig::methods(&rig.wrote()), ["turn/interrupt"]);
+    rig.turn("turn/completed", "u-1", "completed");
+    rig.wrote();
+    rig.refuse(&wrote[0], -32600);
+    assert!(rig.tl.sent(steer).is_none(), "the steered message is dropped");
+    assert!(rig.notices(Level::Error).is_empty() && rig.notices(Level::Warning).is_empty());
+    let wrote = rig.wrote();
+    assert!(wrote.is_empty(), "nothing starts after a stop: {wrote:?}");
+}
+
+#[test]
+fn a_stopped_steer_refused_before_the_turn_ended_does_not_start_a_turn() {
+    let mut rig = Rig::open();
+    rig.running("one", "u-1");
+    let (steer, wrote) = rig.send("also", How::Steer);
+    rig.codex.stop(&mut rig.tl, &mut rig.out);
+    rig.wrote();
+    rig.refuse(&wrote[0], -32600);
+    rig.turn("turn/completed", "u-1", "completed");
+    assert!(rig.tl.sent(steer).is_none(), "the steered message is dropped");
+    let wrote = rig.wrote();
+    assert!(wrote.is_empty(), "nothing starts after a stop: {wrote:?}");
+}
+
+#[test]
 fn a_steer_codex_took_and_never_showed_goes_with_its_turn() {
     let mut rig = Rig::open();
     rig.running("one", "u-1");
