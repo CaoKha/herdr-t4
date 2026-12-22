@@ -162,6 +162,7 @@ struct Sent {
     id: ItemId,
     /// Codex took the request: a turn that ends without echoing it drops it.
     taken: bool,
+    stopped: bool,
 }
 
 #[derive(Debug)]
@@ -337,7 +338,7 @@ impl Codex {
                 let Some((id, m)) = std::iter::from_fn(|| self.waiting.pop_front()).find_map(|(id, _)| Some((id, tl.sent(id)?))) else { return };
                 let summary = self.current.summary.is_none().then_some("auto");
                 self.rpc.call(Call::TurnStart { thread_id: thread, input: input(m, &self.skills), client_user_message_id: id.to_string(), summary }, Effect::Start(id), out);
-                self.sent.push(Sent { id, taken: false });
+                self.sent.push(Sent { id, taken: false, stopped: false });
                 self.turn = Turn::Starting { stop: false };
                 for (id, _) in &self.waiting {
                     tl.hold(*id);
@@ -349,7 +350,7 @@ impl Codex {
                 for (id, m) in steers.into_iter().filter_map(|(id, _)| Some((id, tl.sent(id)?))) {
                     let call = Call::TurnSteer { thread_id: thread, expected_turn_id: turn, input: input(m, &self.skills), client_user_message_id: id.to_string() };
                     self.rpc.call(call, Effect::Steer(id), out);
-                    self.sent.push(Sent { id, taken: false });
+                    self.sent.push(Sent { id, taken: false, stopped: false });
                 }
             }
             Turn::Loading | Turn::Starting { .. } => {}
@@ -520,14 +521,17 @@ impl Codex {
                 self.flush(tl, out);
             }
             Effect::Steer(id) => {
+                let stopped = self.sent.iter().any(|s| s.id == id && s.stopped);
                 self.sent.retain(|s| s.id != id);
-                if error.code == INVALID_REQUEST {
+                if error.code == INVALID_REQUEST && !stopped {
                     // The turn ended first: the message starts the next one.
                     self.waiting.push_front((id, How::Send));
                     self.flush(tl, out);
                 } else {
                     tl.unsend(id);
-                    tl.notice(Level::Error, format!("Codex didn't take the message: {why}"), None);
+                    if error.code != INVALID_REQUEST {
+                        tl.notice(Level::Error, format!("Codex didn't take the message: {why}"), None);
+                    }
                 }
             }
             Effect::Interrupt => {
@@ -906,6 +910,9 @@ impl Adapter for Codex {
     fn stop(&mut self, tl: &mut Timeline, out: &mut Writes) {
         for (id, _) in self.waiting.drain(..) {
             tl.unsend(id);
+        }
+        for s in self.sent.iter_mut().filter(|s| !s.taken) {
+            s.stopped = true;
         }
         match &mut self.turn {
             Turn::Loading | Turn::Idle => {}

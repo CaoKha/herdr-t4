@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- In a Codex chat, Stop no longer starts a new turn with a message steered just before it; that message is unsent like other messages waiting when Stop is pressed.
 - A tool's output in a chat is shortened to a small part even when it is one very long line, and **Show all in a terminal** opens the whole output; a few normal lines still show whole.
 - A Claude Code chat that carries on a conversation shows calls Claude made at once as finished, each with its output, and a message you sent while Claude worked. A background task's notification no longer shows as your message.
 - A chat that can't start keeps the conversation it was continuing: starting it again resumes that conversation and **Continue as terminal** opens it, instead of starting a new empty conversation.
