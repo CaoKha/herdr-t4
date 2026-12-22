@@ -392,6 +392,18 @@ fn a_thread_codex_wont_open_takes_no_message() {
 }
 
 #[test]
+fn a_codex_that_wont_start_keeps_the_session_it_was_continuing() {
+    let mut rig = Rig { codex: Codex::new("/w".into(), Some("old".into())), tl: Timeline::default(), out: Writes::default() };
+    rig.codex.initialize(&mut rig.tl, &mut rig.out);
+    let init = rig.wrote().remove(0);
+    rig.refuse(&init, -32000);
+    assert_eq!(rig.codex.session(), Some("old"));
+    assert_eq!(rig.codex.tui_args(), ["resume", "--no-daemon", "old"]);
+    let (msg, wrote) = rig.send("hi", How::Send);
+    assert!(wrote.is_empty() && rig.tl.sent(msg).is_none());
+}
+
+#[test]
 fn a_message_the_host_didnt_send_shows_as_itself() {
     let mut rig = Rig::open();
     let one = rig.running("one", "u-1");

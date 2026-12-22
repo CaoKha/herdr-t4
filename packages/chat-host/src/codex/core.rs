@@ -113,7 +113,7 @@ enum Thread {
     /// `saved`: Codex has written it, so a new run can resume it. A new thread is written at its first turn.
     Open { id: String, saved: bool },
     /// Codex couldn't open one: it takes no message.
-    Failed,
+    Failed { session: Option<String> },
 }
 
 /// `stop`: the person asked to stop it.
@@ -291,7 +291,7 @@ impl Codex {
     fn open_thread(&mut self, out: &mut Writes) {
         match &self.thread {
             Thread::Pending(Some(id)) => self.rpc.call(Call::ThreadResume { thread_id: id, exclude_turns: true, cwd: &self.cwd }, Effect::Open { resumed: true }, out),
-            Thread::Pending(None) | Thread::Open { .. } | Thread::Failed => self.rpc.call(Call::ThreadStart { cwd: &self.cwd }, Effect::Open { resumed: false }, out),
+            Thread::Pending(None) | Thread::Open { .. } | Thread::Failed { .. } => self.rpc.call(Call::ThreadStart { cwd: &self.cwd }, Effect::Open { resumed: false }, out),
         }
     }
 
@@ -388,7 +388,13 @@ impl Codex {
 
     /// Codex can't take messages: what waits goes back, and what's sent later says so.
     fn fail(&mut self, tl: &mut Timeline) {
-        self.thread = Thread::Failed;
+        let old = std::mem::replace(&mut self.thread, Thread::Failed { session: None });
+        let session = match old {
+            Thread::Pending(session) => session,
+            Thread::Open { id, saved: true } => Some(id),
+            Thread::Open { saved: false, .. } | Thread::Failed { .. } => None,
+        };
+        self.thread = Thread::Failed { session };
         for (id, _) in self.waiting.drain(..) {
             tl.unsend(id);
         }
@@ -802,9 +808,9 @@ impl Adapter for Codex {
 
     fn session(&self) -> Option<&str> {
         match &self.thread {
-            Thread::Pending(session) => session.as_deref(),
+            Thread::Pending(session) | Thread::Failed { session } => session.as_deref(),
             Thread::Open { id, saved: true } => Some(id),
-            Thread::Open { saved: false, .. } | Thread::Failed => None,
+            Thread::Open { saved: false, .. } => None,
         }
     }
 
@@ -826,7 +832,7 @@ impl Adapter for Codex {
 
     fn send(&mut self, text: String, how: How, from: Option<String>, tl: &mut Timeline, out: &mut Writes) -> ItemId {
         let id = tl.send(text, from, !matches!(self.turn, Turn::Idle));
-        if let Thread::Failed = self.thread {
+        if let Thread::Failed { .. } = self.thread {
             tl.unsend(id);
             tl.notice(Level::Error, "Codex has no conversation open: start the chat again.", None);
             return id;

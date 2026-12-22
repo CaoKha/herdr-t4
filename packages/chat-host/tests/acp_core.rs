@@ -213,6 +213,18 @@ fn an_agent_that_wont_start_takes_no_message_and_says_why() {
 }
 
 #[test]
+fn an_agent_that_wont_start_keeps_the_session_it_was_continuing() {
+    let mut rig = Rig::<Omp> { acp: Acp::new("/w".into(), Some("old".into()), Defaults::default()), tl: Timeline::default(), out: Writes::default() };
+    rig.acp.initialize(&mut rig.tl, &mut rig.out);
+    let init = rig.wrote().remove(0);
+    rig.refuse(&init);
+    assert_eq!(rig.acp.session(), Some("old"));
+    assert_eq!(rig.acp.tui_args(), ["--resume", "old"]);
+    let (msg, wrote) = rig.send("hi");
+    assert!(wrote.is_empty() && rig.tl.sent(msg).is_none());
+}
+
+#[test]
 fn thinking_text_and_tool_calls_show_in_order_each_in_its_own_row() {
     let mut rig = Rig::<Omp>::open();
     let prompt = rig.prompted("go");

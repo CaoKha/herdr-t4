@@ -65,7 +65,7 @@ enum Session {
     /// `saved`: a new run can load it, which the agent allows once a prompt has gone to it.
     Open { id: String, saved: bool },
     /// The agent couldn't open one: it takes no message.
-    Failed,
+    Failed { session: Option<String> },
 }
 
 #[derive(Debug)]
@@ -240,7 +240,7 @@ impl<P: Profile> Acp<P> {
     fn open_session(&mut self, out: &mut Writes) {
         match &self.session {
             Session::Pending(Some(id)) => self.rpc.call(Call::Load { session_id: id, cwd: &self.cwd, mcp_servers: [] }, Effect::Open { loaded: true }, out),
-            Session::Pending(None) | Session::Open { .. } | Session::Failed => self.rpc.call(Call::New { cwd: &self.cwd, mcp_servers: [] }, Effect::Open { loaded: false }, out),
+            Session::Pending(None) | Session::Open { .. } | Session::Failed { .. } => self.rpc.call(Call::New { cwd: &self.cwd, mcp_servers: [] }, Effect::Open { loaded: false }, out),
         }
     }
 
@@ -289,7 +289,13 @@ impl<P: Profile> Acp<P> {
 
     /// The agent can't take messages: what waits goes back, and what's sent later says so.
     fn fail(&mut self, tl: &mut Timeline) {
-        self.session = Session::Failed;
+        let old = std::mem::replace(&mut self.session, Session::Failed { session: None });
+        let session = match old {
+            Session::Pending(session) => session,
+            Session::Open { id, saved: true } => Some(id),
+            Session::Open { saved: false, .. } | Session::Failed { .. } => None,
+        };
+        self.session = Session::Failed { session };
         for id in self.waiting.drain(..) {
             tl.unsend(id);
         }
@@ -550,9 +556,9 @@ impl<P: Profile> Adapter for Acp<P> {
 
     fn session(&self) -> Option<&str> {
         match &self.session {
-            Session::Pending(session) => session.as_deref(),
+            Session::Pending(session) | Session::Failed { session } => session.as_deref(),
             Session::Open { id, saved: true } => Some(id),
-            Session::Open { saved: false, .. } | Session::Failed => None,
+            Session::Open { saved: false, .. } => None,
         }
     }
 
@@ -591,7 +597,7 @@ impl<P: Profile> Adapter for Acp<P> {
     /// ACP has no steer: a message waits for the prompt under way.
     fn send(&mut self, text: String, _how: How, from: Option<String>, tl: &mut Timeline, out: &mut Writes) -> ItemId {
         let id = tl.send(text, from, matches!(self.turn, Turn::Running { .. }));
-        if let Session::Failed = self.session {
+        if let Session::Failed { .. } = self.session {
             tl.unsend(id);
             tl.notice(Level::Error, format!("{} has no session open: start the chat again.", P::NAME), None);
             return id;
