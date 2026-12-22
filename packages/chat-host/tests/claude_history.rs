@@ -2,7 +2,7 @@
 use serde_json::{Value, json};
 use t4_chat_host::adapter::{Adapter, Writes};
 use t4_chat_host::claude::Claude;
-use t4_chat_host::timeline::{Body, Timeline, ToolStatus};
+use t4_chat_host::timeline::{Body, Call, Timeline, ToolStatus};
 
 /// A label's UUID, as transcripts name records.
 fn id(label: &str) -> String {
@@ -109,8 +109,9 @@ fn parallel_calls_each_show_with_their_result() {
     for (results, last) in [([first.clone(), second.clone()], "r2"), ([second, first], "r1")] {
         let tl = resumed(&[&calls[..], &results, &[said("a3", Some(last), "assistant", "done")]].concat());
         assert_eq!(shown(&tl), ["user: go", "tool: Ok", "tool: Ok", "text: done"], "{last} last");
-        let outputs: Vec<&str> = tl.items().iter().filter_map(|it| if let Body::Tool(t) = &it.body { Some(t.output.as_str()) } else { None }).collect();
-        assert_eq!(outputs, ["A", "B"], "{last} last");
+        let tools = tl.items().iter().filter_map(|it| if let Body::Tool(t) = &it.body { Some(t) } else { None });
+        let calls: Vec<(bool, &str)> = tools.map(|t| (matches!(t.call, Call::Known(_)), t.output.as_str())).collect();
+        assert_eq!(calls, [(true, "A"), (true, "B")], "{last} last: each call is read, with its output");
     }
 }
 
