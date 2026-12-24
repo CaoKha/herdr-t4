@@ -1,5 +1,7 @@
 # Files
 
+The layout doesn't place this page ([ADR 0025](../../adr/0025-files-is-not-in-the-panel.md)); this holds for one that gives it a `files` slot in `panel-body`, and for the menus and tree Review shares.
+
 The Files surface (`t4-files`): header, tree, search, menus, reading limits and the host facts it relies on. The tree row is shared with Review. The [RECIPE](../../../RECIPE.md) says what Files does; the decision is [ADR 0018](../../adr/0018-files-follow-t4-surfaces.md); tabs and their lifecycle are in [space-panel](space-panel.md). Shared sizes are in [t4-tokens](../t4-tokens.md).
 
 Sources: T3 `09a54f01` `files/fileSurfaceChrome.tsx`, `FileBrowserPanel.tsx`, `FileBreadcrumbs.tsx`, Pierre `style.js`.
@@ -132,3 +134,11 @@ Only a missing file returns `null`; an empty file returns `""`. Binary and inval
 `t4-files.open:<path>`, `t4-files.search:<words>`, `t4-files.close`.
 
 A hidden Files hears no command, so a chat's file link goes through `t4-tabs.open-file:<space>:<absolute path>` (only from a space on this machine): t4-tabs writes `t4.openFile` and shows the Files page, and Files opens it once that space's Files shows, relative to its root, or says it is outside the root. A request older than 10 s is dropped, so one left by a space switch or a restart doesn't open late. The line a link names is dropped.
+
+## Tabs, where the layout has Files
+
+- One tab per file and at most one generic Files; a tab's menu adds Copy path (file or folder).
+- `+` Files adds or selects the full-width tree. Opening a file replaces generic Files, or selects the file's existing tab.
+- All file tabs share one tree. Selecting a tab bumps its `reveal`: Files clears the search and reveals the file. Opening a file from the tree or search results isn't a selection and keeps the search.
+- Per space, the three most recently shown file tabs keep their preview, Editor and position; older ones reload at the top.
+- A deleted or renamed file keeps its tab, showing the path and root, with Locate and Try again.

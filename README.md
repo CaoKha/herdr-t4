@@ -24,7 +24,8 @@
 - **The sidebar is Lists only**: Spaces over Agents. There's no Inbox, so no cards, Settle, Snooze, Mark unread, Inbox search or Filter by space. An agent's menu is Pin or Unpin, Rename, Copy address, Send back and Close pane.
 - **Clean up** has Idle shells and Left behind only.
 - **The tab bar** always shows the space's tabs; there's no breadcrumb about the agent in view.
-- **No Details, no Actions**: the tab bar ends with `+` and the panel toggle. Open in is in Files' header, Review's ranges in Review's toolbar.
+- **No Details, no Actions**: the tab bar ends with `+` and the panel toggle. Review's ranges are in Review's toolbar.
+- **No Files**: the space panel has no file browser. A file named in a chat opens in your own app for it.
 - `cmd-shift-l` (switch sidebar), `cmd-shift-s` (Settle) and `cmd-shift-b` (Details) are not bound.
 
 Everything, in detail: [the guide](docs/user/guide.md) and [the extras](docs/user/extras.md).

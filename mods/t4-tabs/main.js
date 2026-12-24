@@ -26,6 +26,7 @@ import { button as drawButton, radiusOf, tint as ghostTint, GROUP_GAP, keepPress
 import { nameText } from "./measured-text.js";
 import { tab } from "./tab.js";
 import { ui, zoom, fitBlock } from "./layout-settings.js";
+import { openUrl } from "./open-url.js";
 import { MENU_W, menuHeight } from "./menu-row.js";
 
 // The tab bar's row, as layouts/herdr-t4.json has it.
@@ -65,6 +66,11 @@ function fairCap(wants, room) {
 // draw order (check-navigation.cjs).
 let brain = null;
 const nav = () => brain ??= navigation();
+// A file in the person's own app for it, as Herdr opens a path clicked in a terminal.
+async function openOutside(space, path) {
+  const far = spaces().find(s => s.id === space)?.machine, r = far ? null : await openUrl(path).catch(() => null);
+  if (r?.code !== 0) notify({ title: "File not opened", body: far ? `${path} is on another machine.` : path, level: "warning" });
+}
 
 // A tab nobody named reads as its lead pane: the agent in it, else the focused one.
 const leadOf = (mine) => mine.find(p => p.status != null) ?? mine.find(p => p.focused) ?? mine[0];
@@ -127,13 +133,15 @@ export default class Tabs extends View {
         // Any other of the panel's surfaces by its slot's name (`files`, `pulls`, `issues`, a page mod's own).
         else if (panelState().pages.includes(command)) togglePanel(command);
         else if (command === "panel") togglePanel();
-        // `open-file:<space>:<absolute path>`: a chat's file link, shown in Files, which alone knows the space's root.
+        // `open-file:<space>:<absolute path>`: a chat's file link, shown in Files where the layout has it, else in the person's
+        // own app for it.
         else if (command.startsWith("open-file:")) {
           const [space, path] = command.slice("open-file:".length).split(":").map(decodeURIComponent);
-          if (path && panelState().pages.includes("files")) {
+          if (!path) continue;
+          if (panelState().pages.includes("files")) {
             setShared(KEY.openFile, { space, path, n: Date.now() });
             showPage("files");
-          }
+          } else cx.spawn(() => openOutside(space, path));
         }
         // An agent's menu (t4-menu) and an Agents row's pin.
         else if (command.startsWith("unpin:")) this.unpin(command.slice("unpin:".length), cx);

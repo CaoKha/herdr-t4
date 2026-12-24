@@ -287,11 +287,11 @@ export default class WorkspaceChrome extends View {
       .when(Boolean(w?.buttons), el => el.child(h_flex().flex_none().items_center().children([["minimize", "Minimize", "−", "win-min"], ["maximize", w.maximized ? "Restore" : "Maximize", w.maximized ? "❐" : "□", w.maximized ? "win-restore" : "win-max"], ["close", "Close window", "×", "win-close"]].map(([cmd, label, text, icon]) => own(drawButton(t, `panel-window-${cmd}`, { size: "sm", label, ...(w.platform === "windows" ? { icon: `mods/t4-chrome/icons/${icon}.svg` } : { text }) }).w(28).px(0).on_click(() => run(`window.${cmd}`))))))));
   }
 
-  // What + and Open a surface offer: Files, then each page surface this layout has (any other slot of panel-body), named and in
+  // What + and Open a surface offer: each page this layout has (any other slot of panel-body), named and in
   // PAGES' order, Review greyed with its reason when it can't read here.
   pageItems(s) {
     const order = Object.keys(PAGES), rank = id => id in PAGES ? order.indexOf(id) : order.length;
-    return ["files", ...s.pages.filter(id => id !== "files" && id !== "panel-empty")].sort((a, b) => rank(a) - rank(b)).map(id => {
+    return s.pages.filter(id => id !== "panel-empty").sort((a, b) => rank(a) - rank(b)).map(id => {
       const [label, art, colored, key] = PAGES[id] ?? [id, "folder-tree", false, undefined];
       return { label, key, icon: colored ? image(`mods/t4-chrome/icons/${art}.svg`).size(16) : `mods/t4-chrome/icons/${art}.svg`, act: () => showPage(id),
         ...(id === "review" ? { disabled: Boolean(this.reviewReason), reason: this.reviewReason } : {}) };

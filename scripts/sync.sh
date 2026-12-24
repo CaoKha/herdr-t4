@@ -68,7 +68,7 @@ share field mods/t4-files mods/t4-pulls mods/t4-issues
 share known-agents mods/t4-tabs mods/t4-menu
 share paging mods/t4-pulls mods/t4-issues
 share page mods/t4-pulls mods/t4-issues
-share open-url mods/t4-pulls mods/t4-issues extras/mods/pulls-review extras/mods/review
+share open-url mods/t4-tabs mods/t4-pulls mods/t4-issues extras/mods/pulls-review extras/mods/review
 share composer mods/t4-pulls mods/t4-issues
 # The checks' fake elements and loader, beside each mod's checks: a standalone repo has no shared/.
 share check-kit mods/t4-actions mods/t4-chrome mods/t4-files mods/t4-new-menu mods/t4-pane mods/t4-picker mods/t4-spaces mods/t4-tabs extras/mods/pulls-review extras/mods/review mods/t4-pulls mods/t4-issues mods/t4-chat

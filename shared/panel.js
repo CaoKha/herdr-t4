@@ -23,9 +23,9 @@ function newBorn(space = activeSpaceId()) {
 // where the layout has that slot.
 const isFile = (id) => id === "files" || id.startsWith("file:");
 
-/** `space`'s tabs and the active one; a page surface's only where its slot is installed. */
+/** `space`'s tabs and the active one, only those whose slot the layout has. */
 export function surfacesFor(space = activeSpaceId(), slots = panelSlots()) {
-  const kept = shared(KEY.panels)?.[space], tabs = (kept?.tabs ?? []).filter(t => isFile(t.id) || slots.includes(t.id));
+  const kept = shared(KEY.panels)?.[space], tabs = (kept?.tabs ?? []).filter(t => slots.includes(slot(t.id)));
   return { tabs, active: tabs.some(t => t.id === kept?.active) ? kept.active : tabs[0]?.id ?? null };
 }
 

@@ -150,10 +150,14 @@ if [ "$retire" = true ]; then
   keys_input="$staging/keys-input.json"
 fi
 
-# New chat's key, which older versions bound: a tab's + menu starts chats now. Only the binding they shipped goes.
-retired='def retired: .key as $k | ($k == "cmd-i" or $k == "ctrl-alt-i") and .value == "mod.open:new-chat";'
+# Keys older versions bound: New chat's, as a tab's + menu starts chats now, and that of Files, no longer in the panel. Only
+# the bindings they shipped go.
+retired='def why: if .value == "mod.open:new-chat" and (.key | . == "cmd-i" or . == "ctrl-alt-i") then "a tab'"'"'s + menu starts a chat now"
+    elif .value == "t4-tabs.files" and (.key | . == "cmd-shift-e" or . == "ctrl-alt-shift-e") then "Files is no longer in the space panel"
+    else null end;
+  def retired: why != null;'
 removed_keys="$removed_keys$(jq -r "$retired"'.["layout:herdr-t4"]? | objects | to_entries[] | select(retired)
-  | "\nremoved: \(.key) = \(.value) in layout:herdr-t4 (a tab'"'"'s + menu starts a chat now)"' "$keys_input")"
+  | "\nremoved: \(.key) = \(.value) in layout:herdr-t4 (\(why))"' "$keys_input")"
 removed_keys=${removed_keys#"
 "}
 jq "$retired"'if (.["layout:herdr-t4"]? | type) == "object" then .["layout:herdr-t4"] |= with_entries(select(retired | not)) else . end' "$keys_input" > "$staging/keys-retired.json"
