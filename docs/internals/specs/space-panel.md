@@ -24,7 +24,7 @@ On a layout jump to a known space, restore the destination's panel slot, visibil
 
 - `+`'s menu: left-aligned, 6 below; opened by keyboard, it computes the same position from the head's width and scroll. 220 wide, rows × 28 + 8 high; rows from t4-tokens "Menu rows".
 - Rows: Review (R) when installed, Pull requests (P), Issues (I). Letters pick, arrows skip greyed rows, Enter runs; letters with modifiers, or with an input focused, pass through. Review greyed with its reason when unavailable; no "checking" flash.
-- In a page, `cmd-t` opens this menu under `+` and `cmd-w` closes the active tab, never the terminal: both through `keys.json`'s `mod:review` / `mod:t4-pulls` contexts (`t4-chrome.surface-menu`, `review.close`, `t4-pulls.close`), not `on_key_down`.
+- In a page, `cmd-t` opens this menu under `+` and `cmd-w` closes the active tab, never the terminal: both through `keys.json`'s `mod:review` / `mod:t4-pulls` / `mod:t4-issues` contexts (`t4-chrome.surface-menu`, `review.close`, `t4-pulls.close`, `t4-issues.close`), not `on_key_down`.
 
 ## Empty page
 

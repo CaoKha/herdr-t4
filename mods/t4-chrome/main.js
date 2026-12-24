@@ -287,7 +287,7 @@ export default class WorkspaceChrome extends View {
       .when(Boolean(w?.buttons), el => el.child(h_flex().flex_none().items_center().children([["minimize", "Minimize", "−", "win-min"], ["maximize", w.maximized ? "Restore" : "Maximize", w.maximized ? "❐" : "□", w.maximized ? "win-restore" : "win-max"], ["close", "Close window", "×", "win-close"]].map(([cmd, label, text, icon]) => own(drawButton(t, `panel-window-${cmd}`, { size: "sm", label, ...(w.platform === "windows" ? { icon: `mods/t4-chrome/icons/${icon}.svg` } : { text }) }).w(28).px(0).on_click(() => run(`window.${cmd}`))))))));
   }
 
-  // What + and Open a surface offer: each page this layout has (any other slot of panel-body), named and in
+  // What + and Open a surface offer: each page this layout has (panel-body's slots but the empty page), named and in
   // PAGES' order, Review greyed with its reason when it can't read here.
   pageItems(s) {
     const order = Object.keys(PAGES), rank = id => id in PAGES ? order.indexOf(id) : order.length;

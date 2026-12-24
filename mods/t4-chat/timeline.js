@@ -115,7 +115,7 @@ function tool(view, t, id, it) {
     });
 }
 
-/** The files a turn changed, each opening in Files, and its changes in Review. */
+/** The files a turn changed, each opening as its link would, and its changes in Review. */
 function changes(view, t, id, paths) {
   return v_flex().id(id).pb(8).px(2).gap(2).text_size(ui(12))
     .child(h_flex().gap(6).items_center()

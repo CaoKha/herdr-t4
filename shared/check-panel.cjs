@@ -130,6 +130,10 @@ const tabs = () => p.panelState().tabs.map(t => (t.id === p.panelState().active 
   saved['t4.panels'].old = { tabs: [{ id: 'files', born: 1 }, { id: 'file:a.js', path: 'a.js', born: 2 }, { id: 'pulls', born: 3 }], active: 'file:a.js', open: true };
   const without = p.surfacesFor('old', ['panel-empty', 'pulls']);
   assert.deepEqual([without.tabs.map(t => t.id).join(), without.active, p.surfacesFor('old', ['files', 'panel-empty']).active], ['pulls', 'pulls', 'file:a.js']);
+  // One of them showed as the layout changed, and Herdr fell back to the empty page: the first frame shows the tab now lit.
+  { const was = { ...ui }; machines.old = null; Object.assign(ui, { space: 'old', page: 'panel-empty', open: true, wide: false, end: 0, slots: ['panel-empty', 'pulls'] });
+    p.syncPanel({}); assert.deepEqual([ui.open, ui.page, tabs()], [true, 'pulls', '*pulls']);
+    Object.assign(ui, was); delete machines.old; }
   ui.slots.push('issues');
   p.showPage('issues'); assert.deepEqual([ui.open, ui.page, tabs()], [true, 'issues', 'files pulls *issues']);
   p.togglePanel('issues'); assert.equal(ui.open, false);

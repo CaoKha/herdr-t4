@@ -273,6 +273,8 @@ export function syncPanel(view) {
       return id;
     }
     if (!first) sizeWindowEnd(want.open, id);
+    // A layout that lost the page last shown opens on the empty one, under the next tab lit.
+    else if (s.open && s.page !== want.page) run("layout.select", { stack: "panel-body", child: want.page });
   }
   if (view.panelPending) {
     if (!same(view.panelPending.want, s) && Date.now() < view.panelPending.until) return id;
