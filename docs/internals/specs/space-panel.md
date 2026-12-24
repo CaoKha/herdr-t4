@@ -1,6 +1,6 @@
 # Space panel
 
-The right-hand space panel's head (`t4-chrome` `part:"panel"`), its surface tabs, empty page and tab lifecycle. Files, Review, Pull requests and Issues pages have their own specs, [files](files.md), [review](review.md), [pulls](pulls.md) and [issues](issues.md). Decisions: [ADR 0017](../../adr/0017-space-panel-surfaces.md); stored state: [storage](../storage.md) (`t4.panels`). Shared sizes are in [t4-tokens](../t4-tokens.md).
+The right-hand space panel's head (`t4-chrome` `part:"panel"`), its surface tabs, empty page and tab lifecycle. Review, Pull requests and Issues pages have their own specs, [review](review.md), [pulls](pulls.md) and [issues](issues.md). Decisions: [ADR 0017](../../adr/0017-space-panel-surfaces.md); stored state: [storage](../storage.md) (`t4.panels`). Shared sizes are in [t4-tokens](../t4-tokens.md).
 
 Sources: T3 `09a54f01` `RightPanelTabs.tsx`, `ui/panel-tab-close-button.tsx`, `RightPanelEmptyState`.
 
@@ -23,8 +23,8 @@ On a layout jump to a known space, restore the destination's panel slot, visibil
 ## Surface menu
 
 - `+`'s menu: left-aligned, 6 below; opened by keyboard, it computes the same position from the head's width and scroll. 220 wide, rows × 28 + 8 high; rows from t4-tokens "Menu rows".
-- Rows: Files (F), Review (R) when installed, Pull requests (P), Issues (I). Letters pick, arrows skip greyed rows, Enter runs; letters with modifiers, or with an input focused, pass through. Review greyed with its reason when unavailable; no "checking" flash.
-- In Files, Review or Pull requests, `cmd-t` opens this menu under `+` and `cmd-w` closes the active tab, never the terminal: both through `keys.json`'s `mod:t4-files` / `mod:review` / `mod:t4-pulls` contexts (`t4-chrome.surface-menu`, `t4-files.close`, `review.close`, `t4-pulls.close`), not `on_key_down`.
+- Rows: Review (R) when installed, Pull requests (P), Issues (I). Letters pick, arrows skip greyed rows, Enter runs; letters with modifiers, or with an input focused, pass through. Review greyed with its reason when unavailable; no "checking" flash.
+- In a page, `cmd-t` opens this menu under `+` and `cmd-w` closes the active tab, never the terminal: both through `keys.json`'s `mod:review` / `mod:t4-pulls` / `mod:t4-issues` contexts (`t4-chrome.surface-menu`, `review.close`, `t4-pulls.close`, `t4-issues.close`), not `on_key_down`.
 
 ## Empty page
 
@@ -34,15 +34,11 @@ On a layout jump to a known space, restore the destination's panel slot, visibil
 
 ## Tabs and their lifecycle
 
-- No fixed pages: one tab per file, at most one generic Files, one Review and one Pull requests.
-- `+` Files adds or selects the full-width tree. Opening a file replaces generic Files, or selects the file's existing tab.
-- All file tabs share one tree. Selecting a tab bumps its `reveal`: Files clears the search and reveals the file. Opening a file from the tree or search results isn't a selection and keeps the search.
+- No fixed pages: at most one tab for each page. Which pages there are, and which kept tabs show, follow the slots in the layout's `panel-body`.
 - Close with `×` or a middle click. Closing the active tab picks the right neighbour, else the left; closing another keeps the active one. Closing the last hides the panel; reopening shows the empty page.
-- Tab menu: Copy path (file or folder), Close, Close others, Close to the right, Close all; impossible items greyed; bulk closes in one step.
+- Tab menu: Close, Close others, Close to the right, Close all; impossible items greyed; bulk closes in one step.
 - A tab menu belongs to the space and tab instance (`id` and `born`) it was opened for. If the active space changes or the instance is gone, picking an item only dismisses the menu, even if that path was opened again. A surviving instance uses the current tab order for Close to the right.
 - Hiding or switching keeps everything; closing lets go: each mod drops what a gone tab instance (`born`) held. Review re-added starts at its default range and ignores requests sent to the closed one.
-- Per space, the three most recently shown file tabs keep their preview, Editor and position; older ones reload at the top.
-- A deleted or renamed file keeps its tab, showing the path and root, with Locate and Try again.
 - Each space keeps its tabs, active tab, open state and maximized state; unused spaces start closed and empty. Hiding keeps the tabs and leaves maximize; returning to the space restores it.
 - Terminal path clicks aren't done: the host has no link callback.
 

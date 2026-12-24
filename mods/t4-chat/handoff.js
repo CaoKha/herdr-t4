@@ -1,8 +1,8 @@
-// Where the chat sends what it can't show itself: a file to Files, the changes to Review, a long output to a terminal.
+// Where the chat sends what it can't show itself: a file to t4-tabs, the changes to Review, a long output to a terminal.
 
 /**
  * What a link in the agent's text points at. Links come from agent output, so only a web page and a local file open: a
- * file's path from the chat's folder `cwd` (or `home`, for `~/`), without the line a link may name (Files opens a file whole).
+ * file's path from the chat's folder `cwd` (or `home`, for `~/`), without the line a link may name (a file opens whole).
  * @returns {{ kind: "web", url: string } | { kind: "file", path: string } | { kind: "refused", url: string }}
  */
 export function linkTarget(url, cwd, home) {

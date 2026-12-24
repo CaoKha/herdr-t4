@@ -1,6 +1,6 @@
 # Herdr T4
 
-A calm, T3 Code-like window for Herdr App that saves your attention as agents multiply. The sidebar lists Spaces over Agents, across your other machines: working agents recede, the ones that need you stand out, and names and status marks are the same everywhere. Slim tabs and framed panes surround the work. Files and the optional pulls.review page share a right-hand space panel.
+A calm, T3 Code-like window for Herdr App that saves your attention as agents multiply. The sidebar lists Spaces over Agents, across your other machines: working agents recede, the ones that need you stand out, and names and status marks are the same everywhere. Slim tabs and framed panes surround the work. GitHub, Linear and the optional pulls.review page share a right-hand space panel.
 
 ![Herdr T4](preview.png)
 
@@ -50,17 +50,11 @@ A pane header shows the program icon, a meaningful name (left out when it is jus
 
 ### Space panel
 
-One right panel follows the space across its tabs; each space keeps its own surface tabs and open and maximized state. The head is T3's panel tab strip (a tab per file, at most one generic Files and one Review, then `+`, maximize, `panel-right`); an empty panel offers "Open a surface". Head and pages are one `chrome` surface, every row's ends 12px inside its column. As everywhere, a ghost button or tab lights at `foreground` 4% hovered and 7% on, in every theme. No rules run across the pages: only the tree column's left rule, at 60% of `border`. Spec: [space panel](docs/internals/specs/space-panel.md).
-
-### Files
-
-Drag a file or folder row into a terminal to paste its path without Enter. Herdr handles quoting, copying local files to remote terminals and rejecting unsupported drops; ordinary clicks and the Insert menu entry remain.
-
-Files shows the space's folder on its machine, read-only: a full-width tree, or with a file open the content on the left and the tree in a resizable column on the right. It stays anchored to the space's project folder while terminals work in subfolders, follows the space's live terminal folder when the space started in local `~` or moved outside its saved folder (staying anchored to the new folder in its subfolders), and resets open file tabs, search and menus when the root changes. The file header has breadcrumbs (`›` opens one folder menu that moves through folders in place, Back on top, as T3's), the Open in split, and Preview/Code, Wrap and Tree toggles, their icons 14px as T3's file toolbar. Open in is T3's header split (`shared/button.js` `split()`): 24 high, one `input` outline round the icon and the chevron with a full-height rule between them, no fill at rest, each half filling on its own when hovered. The content is on the theme's `background`, the header and the tree's column on the panel's `chrome`, a faint rule where they meet, as T3's code beside its file tree. The tree has no chevrons: open and closed folder icons, Pierre file icons in theme colours, ignored entries dim. Search filters the same tree. Content is a Markdown preview, the native read-only `Editor`, or an image. Herdr colours code on the UI thread and a new editor starts at the top, so a file is coloured as it opens; in a larger file, text rewritten while it shows goes in plain and is coloured once it holds still, never once scrolled while plain; past a size limit it stays plain under an amber notice with **Highlight anyway**. Spec: [files](docs/internals/specs/files.md).
+One right panel follows the space across its tabs; each space keeps its own surface tabs and open and maximized state. The head is T3's panel tab strip (one tab per page, then `+`, maximize, `panel-right`); an empty panel offers "Open a surface". Head and pages are one `chrome` surface, every row's ends 12px inside its column. As everywhere, a ghost button or tab lights at `foreground` 4% hovered and 7% on, in every theme. No rules run across the pages: only the tree column's left rule, at 60% of `border`. Spec: [space panel](docs/internals/specs/space-panel.md).
 
 ### Optional Review
 
-Review is for the [pulls.review fork](https://github.com/JinJieBeWater/pulls.review/tree/multi-repo) (CLI `jin.review`), reading the repository where the tab works, on the space's machine through the `jin.review` there ([remote transport](docs/internals/specs/review.md#remote-transport)). Its 32px toolbar (as Files' file header, its centre level with the work column's pane header) has the range menu (Changes, Uncommitted, Outgoing, Incoming with counts, then Commits), the branch comparison target or a commit's SHA with `‹ ›`, Analyze, a fold menu, settings and the navigation toggle. Its buttons' icons are 14px; the diff is on `background`, the toolbar and the navigation column on `chrome`, as in Files; nothing on the page is ruled or outlined: no rule under the toolbar, file headers or summary, hunk rows on `foreground` 5%, note cards on 4%. With two or more groups, a row of group tabs runs under the toolbar, the current one lit as the panel's tabs; the navigation column lists the current group's files as Files' tree rows, with reviewed boxes, drag-to-terminal and Files' shared right-click menu. Deleted files only copy their path and cannot drag; subgroups have neither action. Right-click preserves the current file and reviewed state. Without a repository, or remote, it says `Review`, and recovers when the tab's terminal moves into a repository; an empty range says `No changes`. Spec: [review](docs/internals/specs/review.md).
+Review is for the [pulls.review fork](https://github.com/JinJieBeWater/pulls.review/tree/multi-repo) (CLI `jin.review`), reading the repository where the tab works, on the space's machine through the `jin.review` there ([remote transport](docs/internals/specs/review.md#remote-transport)). Its 32px toolbar (its centre level with the work column's pane header) has the range menu (Changes, Uncommitted, Outgoing, Incoming with counts, then Commits), the branch comparison target or a commit's SHA with `‹ ›`, Analyze, a fold menu, settings and the navigation toggle. Its buttons' icons are 14px; the diff is on `background`, the toolbar and the navigation column on `chrome`; nothing on the page is ruled or outlined: no rule under the toolbar, file headers or summary, hunk rows on `foreground` 5%, note cards on 4%. With two or more groups, a row of group tabs runs under the toolbar, the current one lit as the panel's tabs; the navigation column lists the current group's files as a tree with no chevrons (open and closed folder icons, Pierre file icons in theme colours), with reviewed boxes, drag-to-terminal (the path, without Enter) and a right-click menu: Open, Reveal, Open with, Copy path and Insert. Deleted files only copy their path and cannot drag; subgroups have neither action. Right-click preserves the current file and reviewed state. Without a repository, or remote, it says `Review`, and recovers when the tab's terminal moves into a repository; an empty range says `No changes`. Spec: [review](docs/internals/specs/review.md).
 
 ### Popups, dialogs and Home
 
@@ -137,7 +131,7 @@ Every control is a Tab stop clicked by Enter or Space, with a 2px inset `accent`
 | --- | --- |
 | `cmd-alt-b` | `t4-tabs.panel`, hide/restore the space panel |
 | `cmd-b` | `t4-tabs.toggle-sidebar` |
-| `cmd-shift-g` / `cmd-shift-e` | `t4-tabs.review` / `t4-tabs.files`, toggle Review / Files |
+| `cmd-shift-g` | `t4-tabs.review`, toggle Review |
 | `cmd-shift-z` | `t4-tabs.undo`, while Unpin's Undo is live |
 | `cmd-p` | `mod.open:t4-picker` |
 | `cmd-shift-r` / `ctrl-alt-r` | `t4-tabs.cleanup` |
@@ -152,8 +146,8 @@ Every control is a Tab stop clicked by Enter or Space, with a 2px inset `accent`
 | `cmd-1…9`, `ctrl-alt-1…9` | `t4-tabs.tab:<n>`, displayed tabs |
 | `cmd-shift-]` / `[`, `ctrl-tab` / `ctrl-shift-tab`, `ctrl-alt-]` / `[` | `t4-tabs.tab-next` / `tab-prev`, wrap |
 
-Key labels follow Herdr's platform (`cmd` is Super off macOS). `keys.linux.json` binds the same commands with no `cmd` key, for Linux: `cmd-` becomes `ctrl-alt-`, a command that already has a `ctrl-alt` key keeps only that, and `cmd-alt-b`, `cmd-]` / `[` and `cmd-t` become `ctrl-alt-shift-p`, `ctrl-alt-j` / `k` and `ctrl-alt-c`. `cmd-d` stays Herdr's split. In Files or Review, `cmd-t` opens the panel's `+` menu and `cmd-w` closes the active surface tab, never the terminal. With a popup or dialog owning the keyboard, the four close keys close the overlay instead.
-While Files or Review has keyboard focus, the two pane-close keys only dismiss menus. Closing a terminal pane with these keys requires returning focus to the terminal.
+Key labels follow Herdr's platform (`cmd` is Super off macOS). `keys.linux.json` binds the same commands with no `cmd` key, for Linux: `cmd-` becomes `ctrl-alt-`, a command that already has a `ctrl-alt` key keeps only that, and `cmd-alt-b`, `cmd-]` / `[` and `cmd-t` become `ctrl-alt-shift-p`, `ctrl-alt-j` / `k` and `ctrl-alt-c`. `cmd-d` stays Herdr's split. In a panel page, `cmd-t` opens the panel's `+` menu and `cmd-w` closes the active surface tab, never the terminal. With a popup or dialog owning the keyboard, the four close keys close the overlay instead.
+While Review has keyboard focus, the two pane-close keys only dismiss menus. Closing a terminal pane with these keys requires returning focus to the terminal.
 
 ## Built from
 
@@ -187,9 +181,9 @@ root: row, background=canvas, terminal_menu=t4-menu
 └─ panel: column [weight1,min480,hidden], chrome
    ├─ panel-head: t4-chrome {part:"panel"} [40], padding[0,12]
    ├─ panel-body: stack, active=panel-empty
-   │  ├─ files: t4-files
    │  ├─ panel-empty: t4-chrome {part:"surface-empty"}
    │  ├─ pulls: t4-pulls
+   │  ├─ issues: t4-issues
    │  └─ review: review [optional]
 floating root: tabs-keys:t4-tabs {part:"keys"}, bottom/end, visually empty
 floating root: t4-chat-commands:t4-chat {role:"commands"}, bottom/start, visually empty [only with the chat's host]
@@ -197,7 +191,7 @@ floating root: t4-chat-commands:t4-chat {role:"commands"}, bottom/start, visuall
 
 Sidebar, work and panel columns are `resizable:false` inside, keeping their outside dividers. `spaces` gets `{newMenu:"t4-new-menu"}`. `main` and `home-main` share the pane frame settings above. The floating `tabs-keys` copy owns commands, Home and per-space panel sync; other `t4-tabs` copies share navigation.
 
-Required mods: `t4-chrome`, `t4-spaces`, `t4-agents`, `t4-tabs`, `t4-pane`, `t4-home`, `t4-files`, `t4-new-menu`, `t4-picker`, `t4-actions`, `t4-menu`. Adapt the matching shipped mods where they exist. Home and Files are new. Keep the shipped `workspace-status` and program artwork. UI icons are Lucide (24 grid, 1.75 stroke) in each mod's own `icons/`; Files and Review trees use T3/Pierre shapes. A mod can't import outside its folder: shared modules live in `shared/` and `scripts/sync.sh` copies them.
+Required mods: `t4-chrome`, `t4-spaces`, `t4-agents`, `t4-tabs`, `t4-pane`, `t4-home`, `t4-new-menu`, `t4-picker`, `t4-actions`, `t4-menu`. Adapt the matching shipped mods where they exist. Home is new. `t4-files` is optional: a read-only file page for a layout that adds a `files` slot ([spec](docs/internals/specs/files.md)). Keep the shipped `workspace-status` and program artwork. UI icons are Lucide (24 grid, 1.75 stroke) in each mod's own `icons/`; Files and Review trees use T3/Pierre shapes. A mod can't import outside its folder: shared modules live in `shared/` and `scripts/sync.sh` copies them.
 
 ### Install
 
@@ -236,7 +230,7 @@ Record transitions at the default sidebar width. On returning from Home or switc
 4. Status marks agree between Agents rows, tabs, zoom segments and the sub-agent list; a done dot goes once seen and comes back after an unwanted view by Herdr's pick.
 5. Closing active and background tabs, last and split panes lands where described, keeps unread neighbours and asks before stopping a program; close keys over an overlay never close the tab beneath.
 6. Starting an agent in Home's shell leaves an ordinary space with the agent and a clean next Home, space numbers stable. Go to: previous pane and name matches first, remote metadata and keyboard access while the terminal retains its Tab key. New: pick a live space to open a tab at its current location. Close a space's last terminal, find its Project below the live spaces, and reopen it on the same machine in the same folder. Once opened, it appears with the live spaces as a single entry. Worktree folds keep grouping and numbering.
-7. Space panel and Files: every open, replace, duplicate, close, bulk, hide, maximize and eviction rule; local and remote; menus and clipboard; disabled, missing, long and many files; panel versus terminal keys.
+7. Space panel: every open, close, bulk, hide and maximize rule; panel versus terminal keys.
 8. Review ranges, bases, remotes, commits, groups, reviewed state, `j`/`k`, Analyze, Unicode, binary, empty and error: tree and diff in one order, no unasked analysis, safe wrapping, opaque sticky headers, correct checkbox alpha.
 9. Clean up: with two idle shells in scope, a program in a space with no agent, and a program in a space with an agent, open Clean up from the footer button and both shortcut bindings. The Idle shells block reads 2 and opens to their names; only the first program is a card under Left behind, naming its process. Stop it with `Stop`: it goes, the dialog stays, and its space now shows under `closes` if nothing else is left there. Close the rest, then check that the current tab stays and the space that loses its last pane closes. Run it again with nothing in scope: no dialog, a toast.
 10. Wallpaper: pictures load from disk at start; `+` menu and drops; the framing card grows upward with a fixed footer; four modes, paper on light themes, EXIF; any picture framed without conversion; zoom about the pointer with the slider in step; Apply, Cancel, retry, two Homes, late work and Delete, with no source edits or resurrection; framing survives restart, cache, theme and resize; light/dark switches picture and background in one frame; odd file names work.

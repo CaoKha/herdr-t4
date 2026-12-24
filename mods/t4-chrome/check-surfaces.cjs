@@ -112,6 +112,7 @@ const mod = (p) => { props = p; const v = new c.Mod(); v.init({}, cx); return v;
   assert.equal(menu.height, 2 * 28 + 8, 'as tall as its rows');
   assert.deepEqual([...head.pageItems({ pages: ['panel-empty', 'issues', 'files', 'notes', 'review', 'pulls'] }).map(i => i.label)], ['Files', 'Review', 'Pull requests', 'Issues', 'notes'],
     'every page slot, named ones in their order, another mod\'s by its id');
+  assert.deepEqual([...head.pageItems({ pages: ['panel-empty', 'issues', 'pulls'] }).map(i => i.label)], ['Pull requests', 'Issues'], 'no Files where the layout has no slot for it');
   // A press on + : under its box.
   calls.length = 0; const add = find(root, 'surface-add');
   add.handlers["on_mouse_down:left"]({ bounds: { x: 500, y: 10, width: 48, height: 48 } }, cx); add.handlers.on_click({}, cx);

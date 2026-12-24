@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-24
+
+- **Files** is no longer in the space panel, with its key (`cmd-shift-e`, `ctrl-alt-shift-e` on Linux), which update takes out. Its open tabs go; your files are untouched.
+- In a chat, a file's link opens in your own app for it. A file on another machine gets a notice instead.
+
 ## 2026-12-22
 
 - In a Codex chat, Stop no longer starts a new turn with a message steered just before it; that message is unsent like other messages waiting when Stop is pressed.

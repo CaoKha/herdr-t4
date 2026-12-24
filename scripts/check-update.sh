@@ -99,7 +99,7 @@ reject_preflight() {
 mkdir -p "$app/mods/t4-tabs" "$app/mods/mine" "$app/mods/pulls-review" "$app/layouts" "$app/themes"
 touch "$app/mods/t4-tabs/stale.js" "$app/mods/t4-tabs/check-old.cjs" "$app/mods/t4-tabs/jsconfig.json" "$app/mods/mine/main.js" "$app/themes/t3-code-dark.json"
 echo '{"open":"herdr"}' > "$app/mods/pulls-review/config.json"
-echo '{"global":{"a":"b"},"layout:herdr-t4":{"cmd-p":"old","cmd-x":"mine","cmd-i":"mod.open:new-chat","cmd-k":"mod.open:new-chat"},"mod:new-chat":{"escape":"overlay.close"}}' > "$app/keys.json"
+echo '{"global":{"a":"b"},"layout:herdr-t4":{"cmd-p":"old","cmd-x":"mine","cmd-i":"mod.open:new-chat","cmd-shift-e":"t4-tabs.files","cmd-j":"t4-tabs.files","cmd-k":"mod.open:new-chat"},"mod:new-chat":{"escape":"overlay.close"}}' > "$app/keys.json"
 chmod 640 "$app/keys.json"
 review='{"id":"my-review","type":"block","size":{"px":0},"window_drag":true,"content":{"mod":"pulls-review","props":{"block":"my-review","toggle":false}}}'
 jq --argjson review "$review" '.theme = "win98" | (.. | objects | .focus? | objects | .color) = "accent"
@@ -222,6 +222,8 @@ is '[.. | strings | select(. == "mod.open:new-chat")] | length' "$app/keys.json"
 is 'has("mod:new-chat")' "$app/keys.json" false
 printf '%s\n' "$out" | grep -F 'removed: the mod:new-chat section' >/dev/null || { echo "FAIL check-update: a removed key section wasn't said: $out"; fail=1; }
 is .agy "$app/data/herdr-t4/chat-host/agents.json" "$tmp/old-agy"
+is '.["layout:herdr-t4"] | [.["cmd-shift-e"], .["cmd-j"]] | join(",")' "$app/keys.json" ,t4-tabs.files
+printf '%s\n' "$out" | grep -F 'removed: cmd-shift-e = t4-tabs.files in layout:herdr-t4 (Files is no longer in the space panel)' >/dev/null || { echo "FAIL check-update: Files' removed key wasn't said: $out"; fail=1; }
 printf '%s\n' "$out" | grep -F 'removed: cmd-k = mod.open:new-chat in layout:herdr-t4' >/dev/null || { echo "FAIL check-update: a removed key wasn't said: $out"; fail=1; }
 printf '%s\n' "$out" | grep -F "removed the old chat's $app/mods/chat" >/dev/null || { echo "FAIL check-update: the old chat's removal wasn't said: $out"; fail=1; }
 
@@ -234,10 +236,10 @@ is .global.a "$linux/keys.json" b
 is '.["layout:herdr-t4"]["ctrl-alt-p"]' "$linux/keys.json" mod.open:t4-picker
 is '[.[] | keys[] | select(startswith("cmd-"))] | length' "$linux/keys.json" 0
 
-# The Review extra's review is a space panel page after the layout's own (Files, Pull requests, Issues); no id twice.
+# The Review extra's review is a space panel page after the layout's own (Pull requests, Issues); no id twice.
 pages='[.. | objects | select(.id? == "panel-body") | .children[].id] | join(",")'
 unique='[.. | objects | .id? | strings] | length == (unique | length)'
-is "$pages" "$layout" files,panel-empty,pulls,issues,review
+is "$pages" "$layout" panel-empty,pulls,issues,review
 is "$unique" "$layout" true
 
 # The chat: its block, once, and sub-agents: an hc template per agent on PATH naming its host (one that isn't the chat's
@@ -439,14 +441,14 @@ update >/dev/null
 is "$review_blocks" "$layout" "$(printf '%s\n' "$legacy" | jq -cS '[.]')"
 is '(.. | objects | select(.content?.mod? == "t4-theme-export"))' "$layout" "$(printf '%s\n' "$export_block" | jq -cS .)"
 is '(.. | objects | select(.id? == "panel-body") | .active)' "$layout" review
-is "$pages" "$layout" files,panel-empty,pulls,issues,review
+is "$pages" "$layout" panel-empty,pulls,issues,review
 is "$unique" "$layout" true
 
 # Uninstall the extras while the layout still names them, including the Review bar in the tab row.
 rm -rf "$app/mods/pulls-review" "$app/mods/review" "$app/mods/t4-theme-export"
 update >/dev/null
 is '[.. | objects | .mod? | strings | select(. == "pulls-review" or . == "review" or . == "t4-theme-export")]' "$layout" '[]'
-is "$pages" "$layout" files,panel-empty,pulls,issues
+is "$pages" "$layout" panel-empty,pulls,issues
 is '(.. | objects | select(.id? == "panel-body") | .active)' "$layout" panel-empty
 ok test ! -e "$app/mods/pulls-review"
 ok test ! -e "$app/mods/review"

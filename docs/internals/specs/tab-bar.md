@@ -92,7 +92,7 @@ Shaped as T3 `chat/PanelLayoutControls.tsx`: 28×28 ghost `sm` buttons, 16px `pl
 
 The floating `tabs-keys` copy handles these even with the sidebar hidden or the panel maximized; the keyed ones are in the RECIPE's key table.
 
-- `t4-tabs.{panel,review,files,pulls,issues,home,settings,new,next,prev,undo,cleanup,toggle-sidebar}`, `t4-tabs.new:<space>`
+- `t4-tabs.{panel,review,pulls,issues,home,settings,new,next,prev,undo,cleanup,toggle-sidebar}`, `t4-tabs.new:<space>`
 - `t4-tabs.close-tab:<id>`, `t4-tabs.close-pane:<id>`, `t4-tabs.cleanup-now:<serial>`
 - `t4-tabs.pin:<address>`, `unpin:<address>` (Unpin offers Undo); `repin:<from>:<to>`, the chat's when its agent changes terminal: the pin moves in place, before the old terminal ends and pruning would drop it.
 - `t4-tabs.space:<n>`, `space-next`, `space-prev`, `tab:<n>`, `tab-next`, `tab-prev`

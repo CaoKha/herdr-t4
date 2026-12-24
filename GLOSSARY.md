@@ -80,13 +80,13 @@ A space's content awaiting review, and the single closable Review tab that shows
 _Avoid_: diff, changes, review pane
 
 **Space panel**:
-The single panel on the right of the window, made of file tabs, the generic Files tab and an optional single Review tab. Its content follows the space across terminal tabs; open state, maximize, tab list and current item are kept per space, the width once for the whole window. Hiding keeps it, closing releases it.
+The single panel on the right of the window, made of at most one tab for each page the layout has: Pull requests, Issues and, with the extra, Review. Its content follows the space across terminal tabs; open state, maximize, tab list and current item are kept per space, the width once for the whole window. Hiding keeps it, closing releases it.
 _Avoid_: side panel, panel bar
 
 **Navigation column**:
-The column to the right of the content in a space panel tab: a column header plus the file tree. Files and Review each keep their own width and open state.
+The column to the right of the content in a space panel tab: a column header plus a list or the file tree. Each page keeps its own width and open state.
 _Avoid_: aside, sidebar, file bar
 
 **Files**:
-The shared read-only file tree and preview in the space panel; each file gets a tab, and the generic Files tab shows the full-width tree.
+The read-only file tree and preview, a space panel page the layout doesn't place; where one does, each file gets a tab, and the generic Files tab shows the full-width tree.
 _Avoid_: file browser, file explorer

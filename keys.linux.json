@@ -38,7 +38,6 @@
     "ctrl-shift-tab": "t4-tabs.tab-prev",
     "ctrl-alt-[": "t4-tabs.tab-prev",
     "ctrl-alt-b": "t4-tabs.toggle-sidebar",
-    "ctrl-alt-shift-e": "t4-tabs.files",
     "ctrl-alt-shift-g": "t4-tabs.review",
     "ctrl-alt-shift-u": "t4-tabs.pulls",
     "ctrl-alt-shift-i": "t4-tabs.issues",

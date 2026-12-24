@@ -414,7 +414,7 @@ function keysBlock(f, over = {}) {
   });
   vm.runInContext([source, kit.strip(read("pins.js")), kit.strip(read("notice.js")), kit.strip(read("main.js")).replace("export default class", "globalThis.Mod = class")].join("\n"), scope);
   const mod = new scope.Mod();
-  mod.init({}, { ...f.cx, focus_handle() {}, spawn: fn => fn(f.cx) });
+  mod.init({}, { ...f.cx, focus_handle() {}, spawn: fn => fn({ ...f.cx, spawn: fn => fn(f.cx) }) });
   const send = async name => { pending.shift()(name); await flush(); };
   send.advance = () => mod.navigation.advance();
   return send;
@@ -426,6 +426,19 @@ async function checkCleanupDispatch() {
   assert.equal(f.overlays.length, 1, "the keys block dispatches cleanup");
   await send(closeAnswer(f.overlays[0]));
   assert.equal(f.calls[0]?.[0], "tab.close", "the keys block dispatches the confirmation too");
+}
+
+// A file handed over: it shows in Files where the layout has it, else in the person's own app.
+async function checkOpenFile() {
+  const f = fixture(), asked = [];
+  let pages = ["files"], code = 0;
+  const send = keysBlock(f, { openUrl: async path => { asked.push(path); return { code }; }, notify: n => asked.push(n.body), spaces: () => [{ id: "here", machine: null }, { id: "far", machine: "box" }], panelState: () => ({ pages }),
+    setShared: (key, { space, path }) => asked.push([key, space, path]), showPage: page => asked.push(page) });
+  await send("open-file:here:%2Fw%2Fa%3Ab.js");
+  assert.deepEqual(asked, [["t4.openFile", "here", "/w/a:b.js"], "files"]);
+  pages = []; asked.length = 0;
+  await send("open-file:here:%2Fw%2Fa.js"); code = 4; await send("open-file:here:%2Fw%2Fb.js"); await send("open-file:far:%2Fw%2Fa.js");
+  assert.deepEqual(asked, ["/w/a.js", "/w/b.js", "/w/b.js", "/w/a.js is on another machine."], "one that can't be opened says so");
 }
 
 async function check() {
@@ -1455,7 +1468,7 @@ async function checkPruningAndLinearScans() {
 }
 
 (async () => {
-  const additions = { bookmarks: checkBookmarks, cleanup: checkCleanup, dispatch: checkCleanupDispatch, missingFolder: checkNewTabMissingFolder, pruningAndLinear: checkPruningAndLinearScans };
+  const additions = { bookmarks: checkBookmarks, cleanup: checkCleanup, dispatch: checkCleanupDispatch, openFile: checkOpenFile, missingFolder: checkNewTabMissingFolder, pruningAndLinear: checkPruningAndLinearScans };
   if (process.argv[2]) { await additions[process.argv[2]](); return; }
   for (const verify of Object.values(additions)) await verify();
   await check();

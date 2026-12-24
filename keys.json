@@ -1,7 +1,6 @@
 {
   "layout:herdr-t4": {
     "cmd-b": "t4-tabs.toggle-sidebar",
-    "cmd-shift-e": "t4-tabs.files",
     "cmd-shift-g": "t4-tabs.review",
     "cmd-shift-u": "t4-tabs.pulls",
     "cmd-shift-i": "t4-tabs.issues",

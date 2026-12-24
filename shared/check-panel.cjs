@@ -17,7 +17,7 @@ const context = vm.createContext({ KEY: { panels: 't4.panels' }, GROUP_GAP: 4, l
 // has the toggle where it ends up. Checked at every step below.
 const endFits = () => assert.equal(ui.end, ui.open ? 0 : 4 + 28 + (ui.buttons ? 8 + 3 * 28 : 0), `window-end for a panel ${ui.open ? 'open' : 'closed'}`);
 for (const f of ['git.js', 'terminal-context.js', 'surfaces.js', 'panel.js']) vm.runInContext(fs.readFileSync(`${__dirname}/${f}`, 'utf8').replace(/^import [^;]*;\n/gm, '').replace(/^export /gm, ''), context);
-const p = vm.runInContext('({ panelState, showPage, openFile, closeSurface, togglePanel, toggleWide, restorePanel, syncPanel, activateSurface, resetFilesTabs, reviewRepo, openReview, reviewShown })', context);
+const p = vm.runInContext('({ panelState, showPage, openFile, closeSurface, togglePanel, toggleWide, restorePanel, syncPanel, activateSurface, resetFilesTabs, reviewRepo, openReview, reviewShown, surfacesFor })', context);
 for (const k of ['showPage', 'openFile', 'closeSurface', 'togglePanel', 'toggleWide', 'restorePanel', 'syncPanel', 'activateSurface']) { const f = p[k]; p[k] = (...a) => { const r = f(...a); endFits(); return r; }; }
 const tabs = () => p.panelState().tabs.map(t => (t.id === p.panelState().active ? '*' : '') + t.id).join(' ');
 
@@ -126,6 +126,14 @@ const tabs = () => p.panelState().tabs.map(t => (t.id === p.panelState().active 
   p.togglePanel('pulls'); assert.equal(ui.open, false);
   // Issues (t4-issues) likewise.
   assert.equal(p.showPage('issues'), false);
+  // Tabs kept for a page the layout no longer has don't show.
+  saved['t4.panels'].old = { tabs: [{ id: 'files', born: 1 }, { id: 'file:a.js', path: 'a.js', born: 2 }, { id: 'pulls', born: 3 }], active: 'file:a.js', open: true };
+  const without = p.surfacesFor('old', ['panel-empty', 'pulls']);
+  assert.deepEqual([without.tabs.map(t => t.id).join(), without.active, p.surfacesFor('old', ['files', 'panel-empty']).active], ['pulls', 'pulls', 'file:a.js']);
+  // One of them showed as the layout changed, and Herdr fell back to the empty page: the first frame shows the tab now lit.
+  { const was = { ...ui }; machines.old = null; Object.assign(ui, { space: 'old', page: 'panel-empty', open: true, wide: false, end: 0, slots: ['panel-empty', 'pulls'] });
+    p.syncPanel({}); assert.deepEqual([ui.open, ui.page, tabs()], [true, 'pulls', '*pulls']);
+    Object.assign(ui, was); delete machines.old; }
   ui.slots.push('issues');
   p.showPage('issues'); assert.deepEqual([ui.open, ui.page, tabs()], [true, 'issues', 'files pulls *issues']);
   p.togglePanel('issues'); assert.equal(ui.open, false);

@@ -580,7 +580,7 @@ export default class Chat extends View {
     cx.notify();
   }
 
-  /** A link in the agent's text: a web page in the browser, a file in Files; anything else says why it doesn't open. */
+  /** A link in the agent's text: a web page in the browser, a file where t4-tabs opens it; anything else says why it doesn't open. */
   openLink(url, cx) {
     const to = linkTarget(url, this.cwd, home());
     if (to.kind === "web") cx.open_url(to.url);
@@ -588,7 +588,7 @@ export default class Chat extends View {
     else notify({ title: "Link not opened", body: `${to.url || "An empty link"}: only web pages and files open.`, level: "warning" });
   }
 
-  // A hidden Files hears no command: t4-tabs shows it and hands it the path. The chat is in the space in view.
+  // t4-tabs opens it, in Files or the person's own app. The chat is in the space in view.
   openFile(path, _cx) {
     const space = spaces().find((s) => s.active);
     if (space) run(`t4-tabs.open-file:${encodeURIComponent(space.id)}:${encodeURIComponent(path)}`);

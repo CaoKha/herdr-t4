@@ -193,7 +193,6 @@
           "type": "stack",
           "active": "panel-empty",
           "children": [
-            { "id": "files", "type": "block", "content": { "mod": "t4-files" } },
             { "id": "panel-empty", "type": "block", "content": { "mod": "t4-chrome", "props": { "part": "surface-empty" } } },
             { "id": "pulls", "type": "block", "content": { "mod": "t4-pulls" } },
             { "id": "issues", "type": "block", "content": { "mod": "t4-issues" } }
